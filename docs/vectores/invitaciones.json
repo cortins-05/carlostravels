@@ -1,0 +1,399 @@
+{
+  "valid": [
+    {
+      "name": "https",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Casa"
+    },
+    {
+      "name": "app scheme",
+      "link": "carlostravels://unirse?v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Casa"
+    },
+    {
+      "name": "accents and spaces",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Los%20Mu%C3%B1oz%20y%20compa%C3%B1%C3%ADa",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Los Mu\u00f1oz y compa\u00f1\u00eda"
+    },
+    {
+      "name": "emoji",
+      "link": "carlostravels://unirse?v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Viajeros%20%F0%9F%A7%B3",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Viajeros \ud83e\uddf3"
+    },
+    {
+      "name": "raw plus is a plus, never a space",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=A+B",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "A+B"
+    },
+    {
+      "name": "encoded plus",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=A%2BB",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "A+B"
+    },
+    {
+      "name": "reserved characters",
+      "link": "carlostravels://unirse?v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Uno%20%26%20dos%20%3D%20%233%20100%25",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Uno & dos = #3 100%"
+    },
+    {
+      "name": "markup is only text",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=%3Cimg%20src%3Dx%20onerror%3Da%28%29%3E",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "<img src=x onerror=a()>"
+    },
+    {
+      "name": "lowercase percent digits",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Mu%c3%b1oz",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Mu\u00f1oz"
+    },
+    {
+      "name": "unknown parameters are ignored",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&x=1&utm_source=a&flag",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Casa"
+    },
+    {
+      "name": "any order and empty segments",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#&n=Casa&&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&v=1&",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Casa"
+    },
+    {
+      "name": "uppercase UUID is accepted and lowercased",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3F2B8C1A-9D4E-4A6B-8C2F-1E5D7A9B0C3D&n=Casa",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Casa"
+    },
+    {
+      "name": "surrounding whitespace from pasting is trimmed",
+      "link": "  \nhttps://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa \r\n",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Casa"
+    },
+    {
+      "name": "40 characters",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "name": "40 emoji are 40 characters",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00"
+    },
+    {
+      "name": "outer spaces of the name are kept",
+      "link": "carlostravels://unirse?v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=%20Casa%20",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": " Casa "
+    }
+  ],
+  "invalid": [
+    {
+      "name": "empty",
+      "link": "",
+      "error": "not_invitation"
+    },
+    {
+      "name": "plain text",
+      "link": "hola",
+      "error": "not_invitation"
+    },
+    {
+      "name": "http",
+      "link": "http://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa",
+      "error": "not_invitation"
+    },
+    {
+      "name": "other host",
+      "link": "https://example.com/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa",
+      "error": "not_invitation"
+    },
+    {
+      "name": "host with suffix",
+      "link": "https://cortins-05.github.io.example.com/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa",
+      "error": "not_invitation"
+    },
+    {
+      "name": "user info",
+      "link": "https://cortins-05.github.io@example.com/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa",
+      "error": "not_invitation"
+    },
+    {
+      "name": "port",
+      "link": "https://cortins-05.github.io:444/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa",
+      "error": "not_invitation"
+    },
+    {
+      "name": "other path",
+      "link": "https://cortins-05.github.io/otra/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa",
+      "error": "not_invitation"
+    },
+    {
+      "name": "path without final slash",
+      "link": "https://cortins-05.github.io/carlostravels/unirse#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa",
+      "error": "not_invitation"
+    },
+    {
+      "name": "data in the query",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/?v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa",
+      "error": "not_invitation"
+    },
+    {
+      "name": "query before the fragment",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/?a=1#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa",
+      "error": "not_invitation"
+    },
+    {
+      "name": "other scheme",
+      "link": "carlostravel://unirse?v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa",
+      "error": "not_invitation"
+    },
+    {
+      "name": "javascript scheme",
+      "link": "javascript:alert(1)//v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa",
+      "error": "not_invitation"
+    },
+    {
+      "name": "other action",
+      "link": "carlostravels://borrar?v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa",
+      "error": "not_invitation"
+    },
+    {
+      "name": "app link with path",
+      "link": "carlostravels://unirse/x?v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa",
+      "error": "not_invitation"
+    },
+    {
+      "name": "uppercase scheme",
+      "link": "CARLOSTRAVELS://unirse?v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa",
+      "error": "not_invitation"
+    },
+    {
+      "name": "second fragment",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa#x",
+      "error": "not_invitation"
+    },
+    {
+      "name": "raw space inside",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Mi casa",
+      "error": "not_invitation"
+    },
+    {
+      "name": "raw accent",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Mu\u00f1oz",
+      "error": "not_invitation"
+    },
+    {
+      "name": "raw control character",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Ca\tsa",
+      "error": "not_invitation"
+    },
+    {
+      "name": "longer than 2048",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&x=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "error": "not_invitation"
+    },
+    {
+      "name": "bad percent digits",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=%ZZ",
+      "error": "encoding"
+    },
+    {
+      "name": "truncated escape",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa%4",
+      "error": "encoding"
+    },
+    {
+      "name": "not UTF-8",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=%FF",
+      "error": "encoding"
+    },
+    {
+      "name": "encoded surrogate",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=%ED%A0%80",
+      "error": "encoding"
+    },
+    {
+      "name": "overlong UTF-8",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=%C0%AF",
+      "error": "encoding"
+    },
+    {
+      "name": "bad escape in an ignored parameter",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&x=%G1",
+      "error": "encoding"
+    },
+    {
+      "name": "repeated v",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&v=1",
+      "error": "duplicate"
+    },
+    {
+      "name": "repeated f",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "error": "duplicate"
+    },
+    {
+      "name": "repeated n",
+      "link": "carlostravels://unirse?v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&n=Otra",
+      "error": "duplicate"
+    },
+    {
+      "name": "repeated unknown parameter",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&x=1&x=2",
+      "error": "duplicate"
+    },
+    {
+      "name": "repeated through an encoded key",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&%6E=Otra",
+      "error": "duplicate"
+    },
+    {
+      "name": "no version",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa",
+      "error": "version"
+    },
+    {
+      "name": "version 2",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa",
+      "error": "version"
+    },
+    {
+      "name": "version 01",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=01&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa",
+      "error": "version"
+    },
+    {
+      "name": "empty version",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa",
+      "error": "version"
+    },
+    {
+      "name": "no family",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&n=Casa",
+      "error": "family_id"
+    },
+    {
+      "name": "not a UUID",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=familia&n=Casa",
+      "error": "family_id"
+    },
+    {
+      "name": "UUID without hyphens",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a9d4e4a6b8c2f1e5d7a9b0c3d&n=Casa",
+      "error": "family_id"
+    },
+    {
+      "name": "UUID in braces",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=%7B3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d%7D&n=Casa",
+      "error": "family_id"
+    },
+    {
+      "name": "UUID with a non hexadecimal digit",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=gf2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa",
+      "error": "family_id"
+    },
+    {
+      "name": "UUID followed by a line break",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d%0A&n=Casa",
+      "error": "family_id"
+    },
+    {
+      "name": "no name",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "error": "name"
+    },
+    {
+      "name": "empty name",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=",
+      "error": "name"
+    },
+    {
+      "name": "only spaces",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=%20%20%20%C2%A0",
+      "error": "name"
+    },
+    {
+      "name": "41 characters",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "error": "name"
+    },
+    {
+      "name": "41 emoji",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80",
+      "error": "name"
+    },
+    {
+      "name": "NUL",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Ca%00sa",
+      "error": "name"
+    },
+    {
+      "name": "line break",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa%0Afalsa",
+      "error": "name"
+    },
+    {
+      "name": "delete character",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa%7F",
+      "error": "name"
+    },
+    {
+      "name": "C1 control",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa%C2%85",
+      "error": "name"
+    },
+    {
+      "name": "line separator",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa%E2%80%A8x",
+      "error": "name"
+    },
+    {
+      "name": "right to left override",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa%E2%80%AEgpj",
+      "error": "name"
+    }
+  ],
+  "build": [
+    {
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Casa",
+      "https": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa",
+      "app": "carlostravels://unirse?v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa"
+    },
+    {
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Los Mu\u00f1oz y compa\u00f1\u00eda",
+      "https": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Los%20Mu%C3%B1oz%20y%20compa%C3%B1%C3%ADa",
+      "app": "carlostravels://unirse?v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Los%20Mu%C3%B1oz%20y%20compa%C3%B1%C3%ADa"
+    },
+    {
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "A+B & C=#%",
+      "https": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=A%2BB%20%26%20C%3D%23%25",
+      "app": "carlostravels://unirse?v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=A%2BB%20%26%20C%3D%23%25"
+    },
+    {
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Viajeros \ud83e\uddf3",
+      "https": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Viajeros%20%F0%9F%A7%B3",
+      "app": "carlostravels://unirse?v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Viajeros%20%F0%9F%A7%B3"
+    },
+    {
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "a.b-c_d~e!*'()",
+      "https": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=a.b-c_d~e%21%2A%27%28%29",
+      "app": "carlostravels://unirse?v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=a.b-c_d~e%21%2A%27%28%29"
+    }
+  ]
+}

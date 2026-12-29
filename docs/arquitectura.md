@@ -94,6 +94,7 @@ https://cortins-05.github.io/carlostravels/unirse/#v=1&f=<familyId>&n=<nombre co
 - Todo lo que llega en un enlace es dato no fiable: `v` debe ser 1, `f` un UUID válido y `n` texto de 1 a 40 caracteres sin caracteres de control. Lo que no cumpla se rechaza con un mensaje claro. Un parámetro repetido también se rechaza; los desconocidos se ignoran.
 - Nunca se une nadie sin confirmar en pantalla, donde se ve el nombre de la familia. Si el móvil ya tiene viajes o pertenece a otra familia, se explica que sus viajes pasarán a compartirse con la nueva; no se borra nada.
 - Unirse a la familia en la que ya se está no cambia nada.
+- Las reglas exactas de validación y los casos de prueba están en `docs/vectores/` (`README.md` e `invitaciones.json`).
 - Mientras no haya sincronización conectada, la pantalla de familia dice que los viajes aún no se comparten.
 
 ## Fotos
