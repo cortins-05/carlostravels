@@ -12,6 +12,7 @@ enum TripTab: String, CaseIterable {
 /// What a link that has just arrived asks the person.
 enum InvitationPrompt: Equatable {
     case confirm(Family, JoinEffect)
+    case joined(Family)
     case rejected(String)
 }
 
@@ -35,6 +36,13 @@ final class AppModel {
     var showsError = false
     private(set) var errorMessage = ""
 
+    /// What has already been animated; changing it redraws nothing.
+    @ObservationIgnored var motion = MotionMemory()
+    /// The ticket being read right now.
+    var readingReceiptId: String?
+    /// Changes each time a ticket is confirmed, to stamp it.
+    private(set) var stamp: Int?
+
     @ObservationIgnored private lazy var receiptQueue = ReceiptQueue(model: self)
     @ObservationIgnored private var importTask: Task<Void, Never>?
 
@@ -48,7 +56,9 @@ final class AppModel {
         do {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-sampleData") {
-                return try SampleData.model()
+                let model = try SampleData.model()
+                model.motion.enabled = !ProcessInfo.processInfo.arguments.contains("-noAnimations")
+                return model
             }
             #endif
             let root = try FileManager.default.url(
@@ -79,7 +89,16 @@ final class AppModel {
         }
     }
 
+    func stampDone() {
+        stamp = (stamp ?? 0) + 1
+    }
+
+    func clearStamp() {
+        stamp = nil
+    }
+
     func open(_ tripId: String?) {
+        if tripId != openTripId { motion.startVisit() }
         openTripId = tripId
         reload()
     }
@@ -93,7 +112,11 @@ final class AppModel {
             report("No se ha podido guardar. Comprueba que queda espacio libre.")
             return false
         }
+        let before = tripState
         reload()
+        if let before, let after = tripState, before.trip.id == after.trip.id {
+            motion.added(before: MotionMemory.entryIds(before), after: MotionMemory.entryIds(after))
+        }
         receiptQueue.wake()
         return true
     }
@@ -134,7 +157,7 @@ final class AppModel {
 
     func join(_ invited: Family) {
         if family?.id != invited.id { saveFamily(invited) }
-        invitationPrompt = nil
+        invitationPrompt = family?.id == invited.id ? .joined(invited) : nil
     }
 
     func createFamily(name: String) {

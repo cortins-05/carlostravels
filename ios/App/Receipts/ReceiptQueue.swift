@@ -22,6 +22,7 @@ final class ReceiptQueue {
         } else {
             task?.cancel()
             task = nil
+            model.readingReceiptId = nil
         }
     }
 
@@ -52,10 +53,12 @@ final class ReceiptQueue {
     private func drain() async {
         while !Task.isCancelled, let found = next() {
             let (state, item) = found
+            model.readingReceiptId = item.id
             let result = await ReceiptReader.read(
                 model.files.reduced(item.receipt.value.mediaId), baseCurrency: state.trip.value.baseCurrency)
             // Cancelled means a newer task may already be running: leave `task` alone.
             if Task.isCancelled { return }
+            model.readingReceiptId = nil
             let proposal: ReceiptProposal?
             let ok: Bool
             switch result {

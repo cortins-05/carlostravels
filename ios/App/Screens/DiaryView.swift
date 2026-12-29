@@ -39,6 +39,10 @@ struct DiaryView: View {
     let state: TripState
     @Binding var day: String
     @Binding var sheet: TripSheet?
+    @Environment(AppModel.self) var model
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
+    /// Direction of the last day change.
+    @State var forward = true
 
     private var selected: String {
         if state.days.contains(day) { return day }
@@ -52,16 +56,10 @@ struct DiaryView: View {
             VStack(spacing: 14) {
                 ScreenHeader(title: state.trip.value.name, subtitle: subtitle)
                 dayTabs
-                dayTitle
-                if entries.isEmpty {
-                    EmptyState(
-                        symbol: "book", title: "Página en blanco",
-                        message: "Añade una foto, una nota, un lugar o un gasto de este día.")
-                }
-                LazyVStack(spacing: 18) {
-                    ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-                        row(entry, index: index)
-                    }
+                ZStack(alignment: .top) {
+                    page(entries)
+                        .id(selected)
+                        .transition(pageTransition)
                 }
             }
             .padding(.horizontal, 20)
@@ -78,6 +76,32 @@ struct DiaryView: View {
             .shadow(color: Theme.berry.opacity(0.35), radius: 8, y: 6)
             .padding(.bottom, 12)
         }
+    }
+
+    private func page(_ entries: [DiaryEntry]) -> some View {
+        VStack(spacing: 14) {
+            dayTitle
+            if entries.isEmpty {
+                EmptyState(
+                    symbol: "book", title: "Página en blanco",
+                    message: "Añade una foto, una nota, un lugar o un gasto de este día.")
+            }
+            LazyVStack(spacing: 18) {
+                ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                    row(entry, index: index).transition(Motion.peel(reduceMotion: reduceMotion))
+                }
+            }
+            .animation(Motion.remove, value: entries.map(\.id))
+        }
+    }
+
+    /// The new day slides in from its side; the old one fades away.
+    private var pageTransition: AnyTransition {
+        reduceMotion
+            ? .opacity
+            : .asymmetric(
+                insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
+                removal: .opacity)
     }
 
     private var subtitle: String {
@@ -103,7 +127,8 @@ struct DiaryView: View {
     private func dayTab(_ value: String) -> some View {
         let isSelected = value == selected
         return Button {
-            day = value
+            forward = value > selected
+            withAnimation(reduceMotion ? Motion.fade : Motion.page) { day = value }
         } label: {
             VStack(spacing: 0) {
                 Text(CalendarDay.short(value)).appFont(.bold, 15)
@@ -114,7 +139,7 @@ struct DiaryView: View {
             .background(isSelected ? Theme.paper : Color(uiColor: Theme.tabIdle), in: RoundedRectangle(cornerRadius: 10))
             .overlay(alignment: .bottom) { if isSelected { Theme.berry.frame(height: 3) } }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
@@ -136,26 +161,43 @@ struct DiaryView: View {
         case .photos(let photos):
             HStack(alignment: .top, spacing: 14) {
                 ForEach(Array(photos.enumerated()), id: \.element.id) { position, photo in
-                    PhotoCard(
-                        photo: photo, author: state.name(of: photo.value.authorId),
-                        angle: (position + index).isMultiple(of: 2) ? -2 : 2.5
-                    ) { sheet = .photo(id: photo.id) }
+                    entrance(.photo, photo.id) { landed in
+                        PhotoCard(
+                            photo: photo, author: state.name(of: photo.value.authorId),
+                            angle: (position + index).isMultiple(of: 2) ? -2 : 2.5, landed: landed
+                        ) { sheet = .photo(id: photo.id) }
+                    }
                 }
             }
             .padding(.top, 8)
         case .note(let note):
-            NoteCard(note: note.value, author: state.name(of: note.value.authorId)) {
-                sheet = .note(note, day: selected)
+            entrance(.note, note.id) { _ in
+                NoteCard(note: note.value, author: state.name(of: note.value.authorId)) {
+                    sheet = .note(note, day: selected)
+                }
             }
         case .place(let place):
-            PlaceCard(place: place.value, author: state.name(of: place.value.authorId)) {
-                sheet = .place(place, day: selected)
+            entrance(.stamp, place.id) { _ in
+                PlaceCard(place: place.value, author: state.name(of: place.value.authorId)) {
+                    sheet = .place(place, day: selected)
+                }
             }
         case .expense(let expense):
-            ExpenseCard(expense: expense.value, state: state) {
-                sheet = .expense(ExpenseDraft(record: expense))
+            entrance(.ticket, expense.id) { _ in
+                ExpenseCard(expense: expense.value, state: state) {
+                    sheet = .expense(ExpenseDraft(record: expense))
+                }
             }
         }
+    }
+
+    /// Animates only what has just been added.
+    private func entrance<Content: View>(
+        _ style: EntranceStyle, _ id: String, @ViewBuilder content: @escaping (Bool) -> Content
+    ) -> Entrance<Content> {
+        Entrance(
+            style, fresh: model.motion.isFresh(id), delay: MotionTiming.afterSheet,
+            entered: { model.motion.entered(id) }, content: content)
     }
 }
 
@@ -169,18 +211,20 @@ private struct PhotoCard: View {
     let photo: CarlosCore.Record<Photo>
     let author: String
     let angle: Double
+    let landed: Bool
     let open: () -> Void
 
     var body: some View {
         let caption = photo.value.caption.map { "\($0) · \(author)" } ?? author
         Button(action: open) {
-            Polaroid(caption: caption, angle: angle) {
+            Polaroid(caption: caption, angle: angle, landed: landed) {
                 Color.clear.aspectRatio(1.15, contentMode: .fit)
                     .overlay { LocalImage(url: model.files.thumbnail(photo.value.mediaId)) }
                     .clipped()
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
+        .photoSource(photo.id)
         .accessibilityLabel("Foto de \(author). \(photo.value.caption ?? "")")
     }
 }
@@ -203,7 +247,7 @@ private struct NoteCard: View {
             .background(Theme.sun)
             .rotationEffect(.degrees(-1))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
     }
 }
 
@@ -275,6 +319,6 @@ private struct ExpenseCard: View {
             .padding(14)
             .background(Theme.sky, in: RoundedRectangle(cornerRadius: 12))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
     }
 }

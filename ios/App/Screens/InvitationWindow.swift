@@ -35,6 +35,17 @@ private struct InvitationView: View {
         ScrollView {
             VStack(spacing: 18) {
                 switch prompt {
+                case .joined(let family):
+                    title("Ya sois familia")
+                    Entrance(.stamp, fresh: model.motion.enabled) { _ in
+                        Text(verbatim: family.name).appFont(.title, 34).foregroundStyle(Theme.berry)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 10)
+                            .overlay { RoundedRectangle(cornerRadius: 10).stroke(Theme.berry, lineWidth: 4) }
+                            .rotationEffect(.degrees(-5))
+                    }
+                    Button("Vale") { model.dismissInvitation() }.buttonStyle(ActionButtonStyle())
                 case .rejected(let message):
                     title("Enlace no válido")
                     text(message)
