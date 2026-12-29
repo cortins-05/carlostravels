@@ -1,0 +1,7 @@
+.env
+.env.*
+!.env.example
+datos*/
+data/
+copias/
+carlos-server

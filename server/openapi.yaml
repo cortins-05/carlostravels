@@ -1,0 +1,294 @@
+openapi: 3.1.0
+info:
+  title: Carlos Travels sync service
+  version: "1"
+  description: |
+    A mailbox for the phones of a family. It stores and hands out event batches
+    and media; it never merges or interprets trips.
+
+    Identifiers are lowercase UUIDs. Errors are `{"error": "<code>"}`.
+    Cursors are opaque. On `cursor_reset` the phone drops its cursor, pulls from
+    the beginning and uploads again what it holds locally, in new batches.
+
+    Common errors: 401 `unauthorized` (missing or revoked token), 400
+    `bad_request`, 507 `disk_full` or `quota_exceeded`, 500 `internal`.
+security:
+  - deviceToken: []
+paths:
+  /healthz:
+    get:
+      summary: Health, without data
+      security: []
+      responses:
+        "200": { description: '{"status":"ok"}' }
+        "503": { description: Database unavailable }
+  /v1/info:
+    get:
+      summary: Used by "Probar conexión"
+      security: []
+      responses:
+        "200":
+          description: Server identity, API version and limits
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  service: { type: string, const: carlostravels }
+                  apiVersion: { type: integer }
+                  minApiVersion: { type: integer }
+                  maxBatchBytes: { type: integer }
+                  maxChunkBytes: { type: integer }
+                  serverTime: { type: integer, description: UTC milliseconds }
+  /v1/pair:
+    post:
+      summary: Exchange a single-use code for a device token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, deviceId, deviceName]
+              properties:
+                code: { type: string, description: Dashes, spaces and lowercase are accepted }
+                deviceId: { $ref: "#/components/schemas/Uuid" }
+                deviceName: { type: string, minLength: 1, maxLength: 40 }
+                familyId: { $ref: "#/components/schemas/Uuid", description: Required with a bootstrap code }
+                familyName: { type: string, maxLength: 40, description: Required with a bootstrap code }
+      responses:
+        "201":
+          description: Paired. The token is shown only here.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+                  familyId: { $ref: "#/components/schemas/Uuid" }
+                  familyName: { type: string }
+        "400": { description: bad_request }
+        "403": { description: invalid_invitation (wrong, used or expired) }
+        "409": { description: family_exists, device_exists or too_many_devices }
+        "429": { description: rate_limited }
+  /v1/family:
+    get:
+      summary: Family, storage use and quota
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  familyId: { $ref: "#/components/schemas/Uuid" }
+                  name: { type: string }
+                  deviceId: { $ref: "#/components/schemas/Uuid" }
+                  activeDevices: { type: integer }
+                  usedBytes: { type: integer }
+                  quotaBytes: { type: integer }
+                  historyId:
+                    type: string
+                    description: Changes after a restore. Then upload again everything held locally.
+  /v1/invites:
+    post:
+      summary: Create a single-use invitation (10 minutes)
+      responses:
+        "201":
+          description: OK. link and serverUrl are present when the server knows its domain.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: string }
+                  expiresAt: { type: integer, description: UTC milliseconds }
+                  serverUrl: { type: string }
+                  link: { type: string, description: Invitation version 2 }
+        "429": { description: too_many_invitations }
+  /v1/devices:
+    get:
+      summary: Phones of the family, revoked ones included
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  devices:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        deviceId: { $ref: "#/components/schemas/Uuid" }
+                        name: { type: string }
+                        createdAt: { type: integer }
+                        lastSeenAt: { type: integer, description: Updated at most once an hour }
+                        revokedAt: { type: integer }
+                        current: { type: boolean }
+  /v1/devices/{deviceId}:
+    delete:
+      summary: Revoke a phone and its pending invitations
+      parameters: [{ $ref: "#/components/parameters/deviceId" }]
+      responses:
+        "204": { description: Revoked }
+        "404": { description: not_found }
+  /v1/changes:
+    get:
+      summary: Incremental pull in arrival order
+      parameters:
+        - { name: after, in: query, schema: { type: string }, description: Cursor of the previous page. Empty for everything. }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        "200":
+          description: A page. Ask again with cursor while more is true. A page holds at most about 8 MiB.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  batches:
+                    type: array
+                    items: { $ref: "#/components/schemas/Batch" }
+                  cursor: { type: string }
+                  more: { type: boolean }
+        "410": { description: cursor_reset }
+  /v1/trips:
+    get:
+      summary: Trips that have batches
+      responses:
+        "200": { description: '{"trips": ["uuid"]}' }
+  /v1/trips/{tripId}/batches:
+    get:
+      summary: Batches of a trip, without content
+      parameters: [{ $ref: "#/components/parameters/tripId" }]
+      responses:
+        "200": { description: '{"batches": [Batch without content]}' }
+  /v1/trips/{tripId}/batches/{deviceId}/{seq}:
+    parameters:
+      - { $ref: "#/components/parameters/tripId" }
+      - { $ref: "#/components/parameters/deviceId" }
+      - { name: seq, in: path, required: true, schema: { type: integer, minimum: 1, maximum: 99999999 } }
+    get:
+      summary: Exact bytes of a batch
+      responses:
+        "200": { description: The batch as uploaded }
+        "404": { description: not_found }
+    put:
+      summary: Upload an immutable batch (idempotent)
+      description: |
+        deviceId must be the caller's. The body is a JSON object with an integer
+        `v`. For v=1, deviceId and seq must match the path. Other versions are
+        stored untouched.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "201": { description: Stored }
+        "200": { description: Already stored with the same content }
+        "400": { description: bad_batch }
+        "403": { description: forbidden (another device's batch) }
+        "409": { description: conflict (same key, different content) }
+        "413": { description: too_large }
+  /v1/trips/{tripId}/media/{mediaId}:
+    parameters:
+      - { $ref: "#/components/parameters/tripId" }
+      - { $ref: "#/components/parameters/mediaId" }
+    get:
+      summary: Download the reduced photo (HEAD and Range supported)
+      responses:
+        "200": { description: Bytes, with ETag and X-Content-SHA256 }
+        "206": { description: Partial content }
+        "404": { description: not_found }
+  /v1/trips/{tripId}/originals/{mediaId}/{ext}:
+    parameters:
+      - { $ref: "#/components/parameters/tripId" }
+      - { $ref: "#/components/parameters/mediaId" }
+      - { name: ext, in: path, required: true, schema: { type: string, pattern: "^[a-z0-9]{1,8}$" } }
+    get:
+      summary: Download an original (HEAD and Range supported)
+      responses:
+        "200": { description: Bytes, with ETag and X-Content-SHA256 }
+        "206": { description: Partial content }
+        "404": { description: not_found }
+  /v1/uploads:
+    post:
+      summary: Start or resume an upload
+      description: |
+        Calling it again with the same data returns the same upload and the
+        offset to continue from. If offset equals size but complete is false,
+        send an empty PATCH to finish.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tripId, kind, mediaId, size, sha256]
+              properties:
+                tripId: { $ref: "#/components/schemas/Uuid" }
+                kind: { type: string, enum: [media, originals] }
+                mediaId: { $ref: "#/components/schemas/Uuid" }
+                ext: { type: string, description: Required for originals; jpg for media }
+                size: { type: integer, minimum: 1 }
+                sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+      responses:
+        "200":
+          description: State. complete=true means there is nothing left to send.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Upload" }
+        "409": { description: conflict (already stored with other content) }
+        "413": { description: too_large }
+        "429": { description: too_many_uploads }
+  /v1/uploads/{uploadId}:
+    patch:
+      summary: Append a chunk
+      parameters:
+        - { name: uploadId, in: path, required: true, schema: { type: string } }
+        - { name: Upload-Offset, in: header, required: true, schema: { type: integer, minimum: 0 } }
+      requestBody:
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: New state. complete=true once size and SHA-256 match.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Upload" }
+        "404": { description: not_found (finished or expired; POST /v1/uploads again) }
+        "409": { description: 'wrong_offset (with "offset") or upload_busy' }
+        "413": { description: too_large }
+        "422": { description: checksum_mismatch; the bytes are discarded, start again }
+components:
+  securitySchemes:
+    deviceToken: { type: http, scheme: bearer }
+  parameters:
+    tripId: { name: tripId, in: path, required: true, schema: { $ref: "#/components/schemas/Uuid" } }
+    deviceId: { name: deviceId, in: path, required: true, schema: { $ref: "#/components/schemas/Uuid" } }
+    mediaId: { name: mediaId, in: path, required: true, schema: { $ref: "#/components/schemas/Uuid" } }
+  schemas:
+    Uuid: { type: string, format: uuid, pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }
+    Batch:
+      type: object
+      properties:
+        tripId: { $ref: "#/components/schemas/Uuid" }
+        deviceId: { $ref: "#/components/schemas/Uuid" }
+        seq: { type: integer }
+        size: { type: integer }
+        sha256: { type: string }
+        content: { type: string, description: The exact uploaded text }
+    Upload:
+      type: object
+      properties:
+        uploadId: { type: string }
+        offset: { type: integer }
+        size: { type: integer }
+        complete: { type: boolean }
