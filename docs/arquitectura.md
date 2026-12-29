@@ -27,7 +27,7 @@ CarlosTravels/
 ```
 
 - Cada dispositivo escribe solo sus propios lotes y nunca modifica uno ya subido. Así no hay conflictos de escritura.
-- El tipo y los identificadores se repiten en `appProperties` (`kind`, `tripId`, `deviceId`, `seq`, `mediaId`) para poder buscar sin recorrer carpetas.
+- El tipo y los identificadores se repiten en `appProperties` (`kind`, `familyId`, `tripId`, `deviceId`, `seq`, `mediaId`) para poder buscar sin recorrer carpetas.
 - Drive admite carpetas y archivos con el mismo nombre: se debe tolerar que existan duplicados. Se busca por `appProperties`, no por ruta, y volver a aplicar un lote no cambia nada.
 
 ### Lote de eventos
@@ -79,6 +79,22 @@ Aclaraciones:
 - `width` y `height` son los de la versión reducida.
 - Primero se convierte el importe a moneda base y después se reparte.
 - Al hacer la foto de un ticket se crea siempre un `receipt`, también en móviles con IA.
+
+## Familia y emparejamiento
+
+Los móviles se agrupan en una familia: `familyId` (UUID) y `name`. El primer móvil la crea y los demás se unen con un código QR o con un enlace. El QR contiene ese mismo enlace:
+
+```
+https://cortins-05.github.io/carlostravels/unirse/#v=1&f=<familyId>&n=<nombre codificado con porcentajes, UTF-8>
+```
+
+- La página web solo ofrece abrir la app con `carlostravels://unirse?v=1&f=...&n=...` y explica qué hacer si no se abre. Los datos van en el fragmento (`#`), que el navegador no envía al servidor. Sin analítica ni recursos externos.
+- La app admite las tres vías: escanear el QR, abrir el enlace y pegarlo.
+- **La invitación no es una llave.** Dice a qué familia unirse; no contiene contraseñas ni permisos. El acceso a los datos lo da iniciar sesión con la cuenta de Google de la familia.
+- Todo lo que llega en un enlace es dato no fiable: `v` debe ser 1, `f` un UUID válido y `n` texto de 1 a 40 caracteres sin caracteres de control. Lo que no cumpla se rechaza con un mensaje claro. Un parámetro repetido también se rechaza; los desconocidos se ignoran.
+- Nunca se une nadie sin confirmar en pantalla, donde se ve el nombre de la familia. Si el móvil ya tiene viajes o pertenece a otra familia, se explica que sus viajes pasarán a compartirse con la nueva; no se borra nada.
+- Unirse a la familia en la que ya se está no cambia nada.
+- Mientras no haya sincronización conectada, la pantalla de familia dice que los viajes aún no se comparten.
 
 ## Fotos
 
