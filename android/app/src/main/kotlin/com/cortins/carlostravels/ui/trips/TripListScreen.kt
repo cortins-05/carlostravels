@@ -21,9 +21,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.cortins.carlostravels.R
 import com.cortins.carlostravels.domain.Dates
+import com.cortins.carlostravels.domain.Group
 import com.cortins.carlostravels.domain.Record
 import com.cortins.carlostravels.domain.Trip
 import com.cortins.carlostravels.ui.components.AppIcons
@@ -41,8 +44,10 @@ fun TripListScreen(
     onOpen: (String) -> Unit,
     onNew: () -> Unit,
     onProfile: () -> Unit,
-    familyName: String? = null,
-    onFamily: () -> Unit = {},
+    groups: List<Group> = emptyList(),
+    /** Group id of each trip that has one. */
+    tripGroups: Map<String, String> = emptyMap(),
+    onGroups: () -> Unit = {},
     /** Where the trips are and how far sharing has got; null while they are only here. */
     sharing: String? = null,
     /** Opens the progress screen; set only while something moves or waits. */
@@ -71,19 +76,37 @@ fun TripListScreen(
                     EmptyState(stringResource(R.string.trips_empty_title), stringResource(R.string.trips_empty_text))
                 }
             }
-            items(trips, key = { it.id }) { trip ->
-                Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Theme.colors.card)
-                        .clickable(role = Role.Button) { onOpen(trip.id) }.padding(16.dp),
-                ) {
-                    Text(trip.value.name, style = Type.heading(22))
-                    Text(Dates.range(trip.value.startDate, trip.value.endDate), style = Type.small, color = Theme.colors.muted)
+            // One block per group; a single one needs no heading.
+            val sections = (groups.map { group -> group.name to trips.filter { tripGroups[it.id] == group.id } } +
+                (null to trips.filter { trip -> groups.none { it.id == tripGroups[trip.id] } }))
+                .filter { it.second.isNotEmpty() }
+            for ((name, own) in sections) {
+                if (sections.size > 1 || groups.size > 1) {
+                    item {
+                        Text(
+                            name ?: stringResource(R.string.group_none),
+                            style = Type.hand(24), color = Theme.colors.berryAccent,
+                            modifier = Modifier.padding(top = 6.dp).semantics { heading() },
+                        )
+                    }
+                }
+                items(own, key = { it.id }) { trip ->
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Theme.colors.card)
+                            .clickable(role = Role.Button) { onOpen(trip.id) }.padding(16.dp),
+                    ) {
+                        Text(trip.value.name, style = Type.heading(22))
+                        Text(
+                            Dates.range(trip.value.startDate, trip.value.endDate),
+                            style = Type.small, color = Theme.colors.muted,
+                        )
+                    }
                 }
             }
         }
         SecondaryButton(
-            familyName?.let { stringResource(R.string.family_named, it) } ?: stringResource(R.string.family_title),
-            onClick = onFamily,
+            stringResource(R.string.groups_title),
+            onClick = onGroups,
             icon = AppIcons.Person,
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(horizontal = 16.dp),
         )

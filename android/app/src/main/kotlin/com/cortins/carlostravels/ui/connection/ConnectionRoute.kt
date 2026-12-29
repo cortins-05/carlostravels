@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,20 +64,25 @@ private fun Page.encoded(): String = when (this) {
     is Page.Wizard -> progress.encoded()
 }
 
-/** The whole of Conexión. Anything that can open it needs only this. */
+/** The whole of Conexión, for one group. Anything that can open it needs only this. */
 @Composable
 fun ConnectionRoute(
     container: AppContainer,
+    groupId: String,
     onClose: () -> Unit,
     resume: Boolean = false,
     onProgress: () -> Unit = {},
+    /** What was connected turned out to be another group: its id. */
+    onOther: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val connection = container.connection
-    val store = container.connectionStore
+    val groups by container.settings.groups.collectAsStateWithLifecycle()
+    // Left from another screen: there is nothing to connect.
+    val family = groups.firstOrNull { it.id == groupId } ?: return
+    val connection = container.connections.of(groupId)
+    val store = connection.store
     val state by connection.state.collectAsStateWithLifecycle()
-    val family by container.settings.family.collectAsStateWithLifecycle()
     var encoded by rememberSaveable {
         mutableStateOf(store.wizard?.takeIf { resume }?.let { Page.Wizard(it).encoded() } ?: "home")
     }
@@ -107,18 +113,18 @@ fun ConnectionRoute(
         }
     }
 
+    suspend fun connected(id: String) {
+        if (id == groupId) go(Page.Done) else onOther(id)
+        container.connections.of(id).sync()
+    }
+
     suspend fun signedIn() {
-        val found = connection.driveFamilies()
-        val own = family
-        // Nothing there yet, or only ours: nothing to ask.
-        val target = when {
-            own != null && (found.isEmpty() || found == listOf(own)) -> own
-            else -> null
-        }
-        if (target != null) {
-            connection.connectDrive(target)
-            go(Page.Done)
-            connection.sync()
+        // Those this phone is already in have their own page.
+        val found = connection.driveFamilies().filter { it.id == groupId || groups.none { own -> own.id == it.id } }
+        // Nothing there yet, or ours: nothing to ask.
+        if (found.isEmpty() || found.any { it.id == groupId }) {
+            connection.connectDrive(family)
+            connected(groupId)
         } else {
             busy = busy.copy(families = found)
         }
@@ -126,16 +132,22 @@ fun ConnectionRoute(
 
     /** Renewing a permission only syncs again; the first time there is also a family to settle. */
     suspend fun agreed() {
-        if (state.kind == Kind.DRIVE && page == Page.Home) connection.sync() else signedIn()
+        if (state.kind == Kind.DRIVE && page == Page.Home) {
+            connection.offer(null)
+            connection.sync()
+        } else {
+            signedIn()
+        }
     }
 
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         attempt {
-            container.googleAuth.consented(result.data)
+            connection.offer(container.googleAuth.consented(result.data))
             agreed()
         }
     }
 
+    CompositionLocalProvider(LocalGroupKind provides family.kind) {
     ConnectionScreen(
         state, page, busy, family,
         saved = store.wizard,
@@ -143,7 +155,7 @@ fun ConnectionRoute(
         actions = ConnectionActions(
             close = onClose,
             progress = onProgress,
-            saveIosClient = { typed -> family?.let { connection.keepIosClientId(it.id, typed) } },
+            saveIosClient = connection::keepIosClientId,
             go = ::go,
             choose = { kind ->
                 when {
@@ -195,25 +207,26 @@ fun ConnectionRoute(
             },
             signIn = {
                 attempt {
-                    val screen = container.googleAuth.consent()
+                    // A connected group only renews its own account.
+                    val signIn = container.googleAuth.signIn(state.account.takeIf { state.kind == Kind.DRIVE })
+                    val screen = signIn.screen
                     if (screen != null) {
                         consent.launch(IntentSenderRequest.Builder(screen.intentSender).build())
                     } else {
+                        connection.offer(signIn.tokens)
                         agreed()
                     }
                 }
             },
             otherAccount = {
-                attempt {
-                    connection.driveAccount()?.let { container.googleAuth.forget(it) }
-                    busy = Busy()
-                }
+                // The account chooser appears again at the next sign-in.
+                connection.offer(null)
+                busy = Busy()
             },
             useFamily = { chosen ->
                 attempt {
                     connection.connectDrive(chosen)
-                    go(Page.Done)
-                    connection.sync()
+                    connected(chosen.id)
                 }
             },
             checkAddress = { address ->
@@ -224,11 +237,10 @@ fun ConnectionRoute(
             },
             connect = { address, code ->
                 attempt {
-                    connection.connectServer(address, code)
-                    go(Page.Done)
-                    connection.sync()
+                    connected(connection.connectServer(address, code).id)
                 }
             },
         ),
     )
+    }
 }

@@ -124,8 +124,9 @@ class WorkScheduler(private val context: Context) : SyncScheduler {
 
 class SyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
-        val connection = (applicationContext as CarlosTravelsApp).container.connection
-        connection.sync()
-        return if (connection.state.value.problem?.temporary == true) Result.retry() else Result.success()
+        val connections = (applicationContext as CarlosTravelsApp).container.connections
+        connections.sync()
+        val again = connections.overview.value.any { connections.of(it.group.id).state.value.problem?.temporary == true }
+        return if (again) Result.retry() else Result.success()
     }
 }

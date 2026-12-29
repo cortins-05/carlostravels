@@ -26,12 +26,17 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import com.cortins.carlostravels.data.Profile
+import com.cortins.carlostravels.data.connection.ConnectionState
+import com.cortins.carlostravels.data.connection.GroupStatus
+import com.cortins.carlostravels.ui.groups.GroupsScreen
+import com.cortins.carlostravels.ui.groups.GroupsActions
 import com.cortins.carlostravels.MainActivity
 import com.cortins.carlostravels.data.Settings
 import com.cortins.carlostravels.data.ThemeMode
 import com.cortins.carlostravels.domain.Category
 import com.cortins.carlostravels.domain.Expense
-import com.cortins.carlostravels.domain.Family
+import com.cortins.carlostravels.domain.Group
 import com.cortins.carlostravels.domain.Note
 import com.cortins.carlostravels.domain.ReceiptItem
 import com.cortins.carlostravels.domain.Record
@@ -46,8 +51,6 @@ import com.cortins.carlostravels.ui.edit.Prefill
 import com.cortins.carlostravels.ui.expenses.ExpensesActions
 import com.cortins.carlostravels.ui.expenses.ExpensesScreen
 import com.cortins.carlostravels.ui.expenses.ReaderUi
-import com.cortins.carlostravels.ui.family.FamilyActions
-import com.cortins.carlostravels.ui.family.FamilyScreen
 import com.cortins.carlostravels.ui.map.LocalMapRenderer
 import com.cortins.carlostravels.ui.map.MapRenderer
 import com.cortins.carlostravels.ui.map.MapScreen
@@ -225,7 +228,10 @@ class DarkScreenshotTest {
     }
 
     private fun family(mode: ThemeMode = ThemeMode.AUTO): @Composable () -> Unit = {
-        FamilyScreen(Family("f", "Casa"), null, true, FamilyActions(), themeMode = mode, version = "0.2.0")
+        GroupsScreen(
+            listOf(GroupStatus(Group("f", "Casa"), ConnectionState())), null, GroupsActions(),
+            profile = Profile("Ana", "#0B5D53"), themeMode = mode, version = "0.3.0",
+        )
     }
 
     @Test
@@ -240,7 +246,7 @@ class DarkScreenshotTest {
     fun `my family with letters twice the size`() {
         show(fontScale = 2f, content = family(ThemeMode.DARK))
         both("tema-familia-letra-2")
-        compose.onNodeWithText("Versión 0.2.0").performScrollTo()
+        compose.onNodeWithText("Versión 0.3.0").performScrollTo()
     }
 
     @Test
@@ -308,8 +314,8 @@ class ThemeChoiceTest {
         assertEquals(ThemeMode.AUTO, settings.themeMode.value)
         compose.setContent {
             CarlosTravelsTheme {
-                FamilyScreen(
-                    null, null, false, FamilyActions(),
+                GroupsScreen(
+                    emptyList(), null, GroupsActions(),
                     themeMode = ThemeMode.AUTO, onThemeMode = settings::setThemeMode,
                 )
             }

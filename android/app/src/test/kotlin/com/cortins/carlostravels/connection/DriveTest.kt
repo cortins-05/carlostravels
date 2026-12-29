@@ -12,7 +12,7 @@ import com.cortins.carlostravels.data.sync.TokenProvider
 import com.cortins.carlostravels.data.sync.UploadSessions
 import com.cortins.carlostravels.data.sync.syncHttpClient
 import com.cortins.carlostravels.domain.EntityType
-import com.cortins.carlostravels.domain.Family
+import com.cortins.carlostravels.domain.Group
 import com.cortins.carlostravels.ui.connection.Answer
 import com.cortins.carlostravels.ui.connection.answer
 import java.io.File
@@ -50,7 +50,7 @@ class DriveTest {
 
     private val drive = FakeDrive()
     private val phones = mutableListOf<Phone>()
-    private val family = Family("22222222-2222-4222-8222-222222222222", "Los Pruebas")
+    private val family = Group("22222222-2222-4222-8222-222222222222", "Los Pruebas")
 
     /** Gives the fake's current token; after [invalidate] a new one. */
     private inner class Tokens(var current: String = "token-1") : TokenProvider {
@@ -237,18 +237,6 @@ class DriveTest {
         val b = connected("b")
         b.syncOk()
         assertEquals(0, b.connection.downloadOriginals())
-    }
-
-    @Test
-    fun `joining another family sends it everything without being asked`() = runBlocking {
-        val a = connected("a")
-        a.trip()
-        a.note("n", "de antes")
-        a.syncOk()
-        val asked = a.scheduler.changes
-        a.settings.saveFamily(Family("33333333-3333-4333-8333-333333333333", "Otra"))
-        withTimeout(5_000) { while (a.connection.state.value.pending == 0) delay(10) }
-        withTimeout(5_000) { while (a.scheduler.changes == asked) delay(10) }
     }
 
     @Test

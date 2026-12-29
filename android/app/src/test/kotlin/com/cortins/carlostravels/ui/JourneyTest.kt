@@ -228,12 +228,12 @@ class JourneyTest {
         await("¿Unirte a la familia «Casa»?")
         rotate()
         await("¿Unirte a la familia «Casa»?")
-        assertNull(app.container.settings.family.value)
+        assertNull(app.container.settings.groups.value.firstOrNull())
         press("Cancelar")
         gone("¿Unirte")
         rotate()
         assertEquals(0, count("¿Unirte"))
-        assertNull(app.container.settings.family.value)
+        assertNull(app.container.settings.groups.value.firstOrNull())
         assertNull(app.container.invitation.value)
     }
 
@@ -242,7 +242,7 @@ class JourneyTest {
         launch(invitation())
         await("¿Unirte a la familia «Casa»?")
         press("Unirme")
-        await("Invitar")
-        assertEquals("Casa", app.container.settings.family.value?.name)
+        await("Crear un grupo")
+        assertEquals("Casa", app.container.settings.groups.value.single().name)
     }
 }

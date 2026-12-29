@@ -105,6 +105,14 @@ class ImageStore(
     // Media ids come from synchronised data: never let one escape the folder.
     private fun safe(mediaId: String) = mediaId.filter { it.isLetterOrDigit() || it == '-' }
 
+    /** Every copy of a picture whose trip is being taken off this phone. */
+    fun delete(mediaId: String) {
+        val id = safe(mediaId)
+        file(mediaId).delete()
+        File(thumbDir, "$id.jpg").delete()
+        originalDir.listFiles { file -> file.name.substringBeforeLast('.') == id }?.forEach { it.delete() }
+    }
+
     /** Removes copies interrupted by the process dying. */
     fun cleanUpPartial() {
         // Every file is written under this suffix and renamed when complete, so nothing an

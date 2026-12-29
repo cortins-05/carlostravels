@@ -4,10 +4,7 @@ El mismo cuaderno con la luz de la mesilla. No es la app clara con los colores i
 
 ## Ajuste
 
-No hay una pantalla de Ajustes aparte: todo está en **Mi familia**, con una sola entrada desde la lista de viajes. Tiene dos apartados:
-
-1. **Nuestra familia** (lo propio de cada familia): nombre, invitar y unirse, y **Conexión**.
-2. **En este móvil** (no se comparte): **Apariencia**, originales solo por wifi, dónde están los datos, versión y atribuciones.
+No hay una pantalla de Ajustes aparte: todo está en **Grupos**, con una sola entrada desde la lista de viajes. Debajo de los grupos está el apartado **En este móvil** (no se comparte): tu nombre y color, **Apariencia**, dónde están los datos, versión y atribuciones. Lo propio de cada [grupo](grupos.md), incluido «originales solo por wifi», está en su página.
 
 **Apariencia** ofrece `Automático (como el móvil)`, `Claro` y `Oscuro`.
 

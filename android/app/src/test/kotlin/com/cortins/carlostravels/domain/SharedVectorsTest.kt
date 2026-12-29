@@ -2,6 +2,7 @@ package com.cortins.carlostravels.domain
 
 import java.io.File
 import kotlin.random.Random
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -230,7 +231,7 @@ class SharedVectorsTest {
     fun invitations() {
         val vectors = load("invitaciones.json")
         vectors.list("valid").forEach {
-            val family = Family(it.text("familyId")!!, it.text("familyName")!!)
+            val family = Group(it.text("familyId")!!, it.text("familyName")!!)
             assertEquals(it.text("name"), Invitation.Result.Ok(family), Invitation.parse(it.text("link")!!))
         }
         vectors.list("invalid").forEach {
@@ -238,7 +239,7 @@ class SharedVectorsTest {
             assertEquals(it.text("name"), Invitation.Result.Rejected(error), Invitation.parse(it.text("link")!!))
         }
         vectors.list("build").forEach {
-            val family = Family(it.text("familyId")!!, it.text("familyName")!!)
+            val family = Group(it.text("familyId")!!, it.text("familyName")!!)
             assertEquals(it.text("https"), Invitation.https(family))
             assertEquals(it.text("app"), Invitation.app(family))
         }
@@ -251,7 +252,7 @@ class SharedVectorsTest {
         fun kotlinx.serialization.json.JsonElement.server() = text("server")?.let { ServerInvitation(it, text("code")!!) }
         vectors.list("valid").forEach {
             val expected = Invitation.Result.Ok(
-                Family(it.text("familyId")!!, it.text("familyName")!!), it.server(), it.text("drive") == "true",
+                Group(it.text("familyId")!!, it.text("familyName")!!), it.server(), it.text("drive") == "true",
             )
             assertEquals(it.text("name"), expected, Invitation.parse(it.text("link")!!))
         }
@@ -260,7 +261,7 @@ class SharedVectorsTest {
             assertEquals(it.text("name"), Invitation.Result.Rejected(error), Invitation.parse(it.text("link")!!))
         }
         vectors.list("build").forEach {
-            val family = Family(it.text("familyId")!!, it.text("familyName")!!)
+            val family = Group(it.text("familyId")!!, it.text("familyName")!!)
             val drive = it.text("drive") == "true"
             assertEquals(it.text("https"), Invitation.https(family, it.server(), drive))
             assertEquals(it.text("app"), Invitation.app(family, it.server(), drive))
@@ -273,7 +274,7 @@ class SharedVectorsTest {
         val vectors = load("invitaciones-ios.json")
         vectors.list("valid").forEach {
             val expected = Invitation.Result.Ok(
-                Family(it.text("familyId")!!, it.text("familyName")!!),
+                Group(it.text("familyId")!!, it.text("familyName")!!),
                 drive = it.text("drive") == "true", iosClientId = it.text("iosClientId"),
             )
             assertEquals(it.text("name"), expected, Invitation.parse(it.text("link")!!))
@@ -283,10 +284,53 @@ class SharedVectorsTest {
             assertEquals(it.text("name"), Invitation.Result.Rejected(error), Invitation.parse(it.text("link")!!))
         }
         vectors.list("build").forEach {
-            val family = Family(it.text("familyId")!!, it.text("familyName")!!)
+            val family = Group(it.text("familyId")!!, it.text("familyName")!!)
             val client = it.text("iosClientId")
             assertEquals(it.text("https"), Invitation.https(family, drive = true, iosClientId = client))
             assertEquals(it.text("app"), Invitation.app(family, drive = true, iosClientId = client))
+        }
+    }
+
+    /** What the rules must read on a ticket; only the expected keys are compared. */
+    @Test
+    fun tickets() {
+        load("tickets.json").list("cases").forEach { case ->
+            val name = case.text("name")!!
+            val text = case.jsonObject.getValue("text").jsonArray.joinToString("\n") { it.jsonPrimitive.content }
+            val read = OcrReceiptParser.parse(text, case.text("base")!!)
+            val actual = mapOf(
+                "merchant" to read.merchant, "date" to read.date, "amountMinor" to read.amountMinor?.toString(),
+                "currency" to read.currency, "category" to read.category,
+                "totalByWord" to read.totalByWord.toString(),
+            )
+            for ((key, value) in case.jsonObject.getValue("expected").jsonObject) {
+                assertEquals("$name: $key", value.jsonPrimitive.contentOrNull, actual.getValue(key))
+            }
+        }
+    }
+
+    /** The kind of group, always last in the link. */
+    @Test
+    fun invitationsWithAGroupKind() {
+        val vectors = load("invitaciones-grupos.json")
+        fun kotlinx.serialization.json.JsonElement.group() = Group(
+            text("familyId")!!, text("familyName")!!,
+            if (text("kind") == "friends") GroupKind.FRIENDS else GroupKind.FAMILY,
+        )
+        fun kotlinx.serialization.json.JsonElement.server() = text("server")?.let { ServerInvitation(it, text("code")!!) }
+        vectors.list("valid").forEach {
+            val expected = Invitation.Result.Ok(it.group(), it.server(), it.text("drive") == "true", it.text("iosClientId"))
+            assertEquals(it.text("name"), expected, Invitation.parse(it.text("link")!!))
+        }
+        vectors.list("invalid").forEach {
+            val error = Invitation.Error.valueOf(it.text("error")!!.uppercase())
+            assertEquals(it.text("name"), Invitation.Result.Rejected(error), Invitation.parse(it.text("link")!!))
+        }
+        vectors.list("build").forEach {
+            val drive = it.text("drive") == "true"
+            val client = it.text("iosClientId")
+            assertEquals(it.text("https"), Invitation.https(it.group(), it.server(), drive, client))
+            assertEquals(it.text("app"), Invitation.app(it.group(), it.server(), drive, client))
         }
     }
 

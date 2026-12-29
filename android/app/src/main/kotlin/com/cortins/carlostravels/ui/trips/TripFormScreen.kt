@@ -25,8 +25,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.cortins.carlostravels.R
+import com.cortins.carlostravels.domain.Group
 import com.cortins.carlostravels.domain.Money
 import com.cortins.carlostravels.domain.TripState
+import com.cortins.carlostravels.ui.components.Chips
 import com.cortins.carlostravels.ui.components.AppIcons
 import com.cortins.carlostravels.ui.components.ColorPicker
 import com.cortins.carlostravels.ui.components.DateField
@@ -71,6 +73,10 @@ fun TripFormScreen(
     onSave: (TripDraft) -> Unit,
     onDelete: (() -> Unit)?,
     onClose: () -> Unit,
+    /** To choose from for a new trip; asked only when there is more than one. */
+    groups: List<Group> = emptyList(),
+    groupId: String? = null,
+    onGroup: (String) -> Unit = {},
 ) {
     var name by rememberSaveable { mutableStateOf(initial.name) }
     var start by rememberSaveable { mutableStateOf(initial.startDate) }
@@ -112,6 +118,12 @@ fun TripFormScreen(
             name, { name = it.take(60) }, stringResource(R.string.trip_name),
             error = if (submitted && name.isBlank()) stringResource(R.string.required_field) else null,
         )
+        if (groups.size > 1) {
+            Chips(
+                stringResource(R.string.group_of_trip), groups,
+                selected = { it.id == groupId }, text = { it.name }, onClick = { onGroup(it.id) },
+            )
+        }
         DateField(stringResource(R.string.start_date), start, {
             start = it
             if (end < it) end = it

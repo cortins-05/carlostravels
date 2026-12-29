@@ -90,8 +90,11 @@ class TripRepository(
      * Applies events written by other devices. Repeated or old events change nothing, and events
      * with a malformed stamp are ignored. Returns how many were left for later because their stamp
      * is too far ahead of this phone's clock: the caller must offer them again.
+     *
+     * An event about something held by a trip that [mayTouch] refuses is ignored, whatever trip
+     * it claims to be of.
      */
-    suspend fun applyRemote(events: List<Event>): Int {
+    suspend fun applyRemote(events: List<Event>, mayTouch: (tripId: String) -> Boolean = { true }): Int {
         var deferred = 0
         db.withTransaction {
             for (event in events) {
@@ -101,6 +104,8 @@ class TripRepository(
                     continue
                 }
                 clock.observe(event.hlc)
+                val held = dao.entity(event.entity, rowId(event.entity, event.tripId, event.entityId))?.tripId
+                if (held != null && held != event.tripId && !mayTouch(held)) continue
                 store(event, outbox = false)
             }
         }
@@ -108,6 +113,7 @@ class TripRepository(
     }
 
     private suspend fun store(event: Event, outbox: Boolean) {
+        val key = rowId(event.entity, event.tripId, event.entityId)
         val inserted = dao.insertEvent(
             EventRow(
                 event.id, event.entity, event.entityId, event.tripId, event.op, event.hlc,
@@ -115,7 +121,6 @@ class TripRepository(
             ),
         )
         if (inserted == -1L) return
-        val key = rowId(event.entity, event.tripId, event.entityId)
         val current = dao.entity(event.entity, key)?.let {
             EntityState(it.entity, it.entityId, it.tripId, it.hlc, it.deleted, parse(it.data))
         }
@@ -134,8 +139,25 @@ class TripRepository(
         ids.chunked(500).forEach { dao.markSent(it) }
     }
 
-    /** Queues everything this phone knows, other people's changes included, to be uploaded again. */
-    suspend fun requeueAll() = dao.requeueAll()
+    /** Queues everything known of these trips, other people's changes included, to be uploaded again. */
+    suspend fun requeue(tripIds: Collection<String>) {
+        tripIds.chunked(500).forEach { dao.requeue(it) }
+    }
+
+    /** Every trip the log speaks of, deleted ones included. */
+    suspend fun knownTripIds(): List<String> = dao.tripIds()
+
+    suspend fun knows(tripId: String): Boolean = dao.eventsOfTrip(tripId) > 0
+
+    /** Takes these trips off this phone, as if they had never arrived. */
+    suspend fun erase(tripIds: Collection<String>) = db.withTransaction {
+        tripIds.chunked(500).forEach {
+            dao.eraseEvents(it)
+            dao.eraseEntities(it)
+        }
+    }
+
+    suspend fun eraseMeta(prefix: String) = dao.eraseMeta(prefix)
 
     /**
      * Every identifier that appears anywhere in the log: what a photo was, is or pointed to before

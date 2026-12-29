@@ -108,7 +108,7 @@ class PlacePhotosTest {
     private fun newTrip(): String {
         type("Tu nombre", "Ana")
         compose.onNodeWithText("Empezar").performScrollTo().performClick()
-        await("Crear familia")
+        await("Crear un grupo")
         compose.onNodeWithText("Ahora no").performScrollTo().performClick()
         await("Nuevo viaje")
         tap("Nuevo viaje")

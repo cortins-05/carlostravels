@@ -6,7 +6,7 @@ Cuaderno de viajes para una familia o un grupo: diario con fotos, notas y lugare
 
 En desarrollo (versión 0.2.0). Conviene saberlo antes de usarla:
 
-- **Los viajes se comparten entre móviles si la familia elige dónde:** su Google Drive o un servidor propio, en *Mi familia → Conexión*. Sin elegirlo, cada móvil tiene sus propios datos. La app funciona sin red y sincroniza después.
+- **Grupos independientes:** la familia, unos amigos… cada uno con sus viajes. **Se comparten entre móviles si el grupo elige dónde:** su Google Drive o un servidor propio, en *Grupos → el grupo → Conexión*. Sin elegirlo, cada móvil tiene sus propios datos. ([cómo funcionan los grupos](docs/grupos.md)) La app funciona sin red y sincroniza después.
 - La sincronización está probada con el servidor de `server/` y con un Drive simulado. Con cuentas reales de Google todavía no.
 - La lectura de tickets depende del móvil: con IA en los que la tienen y con un lector de texto en los demás. Hay que revisar siempre lo leído.
 - La app de iPhone compila y pasa sus pruebas en el simulador, pero todavía no se ha probado en ningún iPhone.
@@ -68,12 +68,12 @@ Sin Mac, el flujo manual **iOS** de GitHub Actions compila, prueba y deja un IPA
 - En Android la app queda fuera de las copias de seguridad del sistema: al desinstalarla o perder el móvil, los viajes se pierden. En iPhone entran en la copia de seguridad del dispositivo, si la tienes activada.
 - Las fotos hechas con la cámara de la app se copian también a la galería o fototeca del móvil, que puede tener su propia copia en la nube.
 - **Android usa ML Kit** (lectura de tickets) y servicios de Google Play (lector de QR). Los tickets se leen en el móvil, pero ML Kit envía a Google métricas de uso y no ofrece una forma documentada de desactivarlo.
-- La ubicación del móvil se pide solo al añadir un lugar, para proponer el punto; nunca en segundo plano. Se guarda como el punto de ese lugar y se comparte solo con la familia.
-- Al compartir, los datos y las fotos van al Drive o al servidor que elija la familia.
+- La ubicación del móvil se pide solo al añadir un lugar, para proponer el punto; nunca en segundo plano. Se guarda como el punto de ese lugar y se comparte solo con el grupo del viaje.
+- Al compartir, los datos y las fotos van al Drive o al servidor que elija cada grupo, y nunca a otro.
 - El cambio de moneda se consulta en [Frankfurter](https://frankfurter.dev), que recibe solo las monedas y la fecha.
 - El mapa se descarga de [OpenFreeMap](https://openfreemap.org), que ve qué zonas se consultan.
 - Los botones para abrir un sitio en Google Maps o Apple Maps envían sus coordenadas a ese servicio.
-- El enlace de invitación contiene el nombre de la familia. Compártelo solo con quien deba unirse.
+- El enlace de invitación contiene el nombre del grupo. Compártelo solo con quien deba unirse.
 
 ## Servidor propio (opcional)
 

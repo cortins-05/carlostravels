@@ -10,6 +10,7 @@
     <string name="connection_local_text">No se comparte nada y no hay que preparar nada. Si desinstalas la app, se borra.</string>
     <string name="connection_drive_title">Google Drive</string>
     <string name="connection_drive_text">En el Drive de una cuenta de Google de la familia. Se prepara una vez, con calma.</string>
+    <string name="connection_drive_text_friends">En el Drive de una cuenta de Google del grupo. Se prepara una vez, con calma.</string>
     <string name="connection_server_title">Servidor propio</string>
     <string name="connection_server_text">En un ordenador de casa o un servidor vuestro. Para quien ya tenga uno.</string>
     <string name="connection_current">Lo que usas ahora</string>
@@ -34,6 +35,7 @@
     <string name="status_space">Ocupa %1$s en total.</string>
     <string name="status_space_quota">Ocupa %1$s de %2$s.</string>
     <string name="status_update">Algún móvil de la familia tiene una versión más nueva: actualiza la app para ver sus cambios.</string>
+    <string name="status_update_friends">Algún móvil del grupo tiene una versión más nueva: actualiza la app para ver sus cambios.</string>
     <string name="sync_now">Sincronizar ahora</string>
     <string name="test_connection">Probar conexión</string>
     <string name="test_ok">Todo correcto: se llega y este móvil tiene permiso.</string>
@@ -41,6 +43,7 @@
 
     <!-- Devices -->
     <string name="devices_title">Móviles de la familia</string>
+    <string name="devices_title_friends">Móviles del grupo</string>
     <string name="devices_load">Ver los móviles</string>
     <string name="device_this">%1$s (este)</string>
     <string name="device_revoked">%1$s · sin acceso</string>
@@ -74,10 +77,13 @@
 
     <!-- Google Drive wizard -->
     <string name="drive_question">¿Alguien de la familia ya ha preparado el «proyecto» de Google?</string>
-    <string name="drive_question_note">Se prepara una sola vez por familia. Si ya está, en este móvil solo hay que entrar.</string>
+    <string name="drive_question_friends">¿Alguien del grupo ya ha preparado el «proyecto» de Google?</string>
+    <string name="drive_question_note">Se prepara una sola vez y sirve para todos los grupos. Si ya está, en este móvil solo hay que entrar.</string>
+    <string name="drive_question_note_friends">Se prepara una sola vez y sirve para todos los grupos. Si ya está, en este móvil solo hay que entrar.</string>
     <string name="drive_question_yes">Sí, ya está preparado</string>
     <string name="drive_question_no">No, hay que prepararlo</string>
     <string name="drive_account_title">Elegid una cuenta de Google de la familia</string>
+    <string name="drive_account_title_friends">Elegid la cuenta de Google del grupo</string>
     <string name="drive_account_text">Todos los móviles entrarán con esta misma cuenta. Vale una que ya tengáis o una nueva solo para los viajes. Usadla en todos los pasos.</string>
     <string name="drive_project_title">Crea el proyecto</string>
     <string name="drive_project_text">Abre la página, escribe «Carlos Travels» en «Project name» y toca «Create». Las páginas de Google pueden salir en inglés.</string>
@@ -87,6 +93,7 @@
     <string name="drive_api_open">Activar Drive API</string>
     <string name="drive_consent_title">Rellena la pantalla de permiso</string>
     <string name="drive_consent_text">Toca «Get Started». Nombre de la app: «Carlos Travels». Correo de ayuda y de contacto: el de la familia. En «Audience» elige «External». Acepta las condiciones y toca «Create».</string>
+    <string name="drive_consent_text_friends">Toca «Get Started». Nombre de la app: «Carlos Travels». Correo de ayuda y de contacto: el tuyo o el del grupo. En «Audience» elige «External». Acepta las condiciones y toca «Create».</string>
     <string name="drive_consent_open">Abrir «Branding»</string>
     <string name="drive_publish_title">Publícala «en producción»</string>
     <string name="drive_publish_text">En «Audience», toca «Publish app» y confirma. Debe quedar en «In production». Importante: en «Testing» el permiso caduca a los 7 días.</string>
@@ -98,14 +105,14 @@
     <string name="drive_sha1">Huella SHA-1 de esta app</string>
     <string name="drive_sha1_unknown">No se ha podido leer</string>
     <string name="drive_signin_title">Entra con la cuenta de la familia</string>
+    <string name="drive_signin_title_friends">Entra con la cuenta del grupo</string>
     <string name="drive_signin_text">Google puede avisar de que no ha verificado la app: es vuestro propio proyecto, toca «Advanced» y continúa. Solo se pide ver los archivos que crea esta app.</string>
     <string name="drive_signin">Entrar con Google</string>
     <string name="drive_other_account">Usar otra cuenta</string>
     <string name="drive_pick_title">En este Drive ya hay viajes</string>
-    <string name="drive_pick_text">¿A qué familia quieres unirte?</string>
+    <string name="drive_pick_text">¿A cuál quieres unirte?</string>
     <string name="drive_pick_join">Unirme a «%1$s»</string>
     <string name="drive_pick_own">Guardar aquí «%1$s»</string>
-    <string name="drive_need_family">Antes ponle nombre a tu familia en «Mi familia».</string>
 
     <!-- Server wizard -->
     <string name="server_intro_title">Necesitas el servidor en marcha</string>
@@ -128,16 +135,16 @@
 
     <!-- Joining a server -->
     <string name="join_server_question">Esta invitación quiere copiar tus viajes en este servidor</string>
-    <string name="join_server_warning">Sigue solo si es el servidor de tu familia y te lo ha enviado alguien de ella. Todo lo que hay en este móvil, fotos incluidas, se subirá ahí.</string>
+    <string name="join_server_warning">Sigue solo si es el servidor de tu familia y te lo ha enviado alguien de ella. Los viajes de este grupo, fotos incluidas, se subirán ahí.</string>
+    <string name="join_server_warning_friends">Sigue solo si es el servidor de vuestro grupo y te lo ha enviado alguien de él. Los viajes de este grupo, fotos incluidas, se subirán ahí.</string>
     <string name="join_server_change">Ahora compartes en otro sitio (%1$s). Dejarás de hacerlo allí; no se borra nada.</string>
     <string name="join_server_confirm">Sí, es el de mi familia</string>
+    <string name="join_server_confirm_friends">Sí, es el de mi grupo</string>
     <string name="join_server_already">Ya estás conectado a ese servidor. No cambia nada.</string>
     <string name="join_drive">Vuestra familia usa Google Drive: después te pediremos entrar con su cuenta.</string>
+    <string name="join_drive_friends">Vuestro grupo usa Google Drive: después te pediremos entrar con su cuenta.</string>
     <string name="invite_server_help">Sirve para un solo móvil y caduca en 10 minutos. Para otro móvil, crea otra.</string>
     <string name="invite_new">Crear otra invitación</string>
-    <string name="family_shared_drive">Los viajes se comparten con Google Drive. Lo que aún no se ha subido sigue solo en este móvil.</string>
-    <string name="family_shared_server">Los viajes se comparten con vuestro servidor. Lo que aún no se ha subido sigue solo en este móvil.</string>
-    <string name="join_shared_server">Dejarás de compartir en el servidor de ahora. No se borra nada.</string>
 
     <!-- Originals -->
     <string name="originals_label">Fotos originales</string>
@@ -145,7 +152,6 @@
     <string name="originals_any">También con datos</string>
     <string name="connection_open">Abrir Conexión</string>
     <string name="originals_title">Originales</string>
-    <string name="data_here_and">Todo está en este móvil. Lo ya subido está además en otro sitio: %1$s.</string>
     <string name="original_fetch">Traer el original</string>
     <string name="original_fetch_failed">Todavía no está subido, o no hay conexión. Vuelve a probar luego.</string>
 
@@ -212,13 +218,18 @@
     <string name="problem_app_old">El servidor es más nuevo que la app. Actualiza Carlos Travels.</string>
     <string name="problem_code">El código no vale: está mal escrito, caducado o ya usado. Pide otro.</string>
     <string name="problem_request">El servidor no ha entendido la petición. Puede que haya que actualizarlo.</string>
-    <string name="problem_needs_family">Este código crea la familia en el servidor: antes ponle nombre en «Mi familia».</string>
+    <string name="problem_needs_family">Este código crea la familia en el servidor: úsalo desde la página de la familia que quieras guardar ahí.</string>
+    <string name="problem_needs_family_friends">Este código crea el grupo en el servidor: úsalo desde la página del grupo que quieras guardar ahí.</string>
     <string name="problem_family_exists">Esa familia ya está en el servidor. Pide una invitación a otro móvil.</string>
+    <string name="problem_family_exists_friends">Ese grupo ya está en el servidor. Pide una invitación a otro móvil.</string>
     <string name="problem_device_exists">Este móvil ya está dado de alta. Quítale el acceso desde otro móvil y vuelve a invitarlo.</string>
     <string name="problem_devices">La familia ya tiene el máximo de móviles. Quita el acceso a alguno.</string>
+    <string name="problem_devices_friends">El grupo ya tiene el máximo de móviles. Quita el acceso a alguno.</string>
     <string name="problem_unauthorized">El servidor ya no reconoce este móvil. Pide una invitación nueva.</string>
     <string name="problem_sign_in">Hay que volver a entrar con la cuenta de Google de la familia.</string>
+    <string name="problem_sign_in_friends">Hay que volver a entrar con la cuenta de Google del grupo.</string>
     <string name="problem_permission">No hay permiso para eso. Entra con la cuenta de la familia y acepta el acceso.</string>
+    <string name="problem_permission_friends">No hay permiso para eso. Entra con la cuenta del grupo y acepta el acceso.</string>
     <string name="problem_api">La API de Drive no está activada en el proyecto. Actívala y espera unos minutos.</string>
     <string name="problem_google_setup">Google no reconoce esta app. Revisa que el cliente Android tenga este nombre de paquete y esta huella SHA-1.</string>
     <string name="problem_google">Los servicios de Google de este móvil no han respondido. Actualízalos y vuelve a probar.</string>
@@ -228,4 +239,6 @@
     <string name="problem_corrupt">Un archivo llegó dañado. Se volverá a intentar.</string>
     <string name="problem_phone_full">No queda sitio en este móvil.</string>
     <string name="problem_unknown">Algo ha fallado. Se volverá a intentar.</string>
+    <string name="drive_friends_warning">En un grupo de amigos todos entran con la misma cuenta de Google: cread una solo para este grupo.</string>
+    <string name="sync_group">«%1$s»: %2$s</string>
 </resources>

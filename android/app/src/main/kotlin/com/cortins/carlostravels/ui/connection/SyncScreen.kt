@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -55,11 +56,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.cortins.carlostravels.R
 import com.cortins.carlostravels.data.connection.ConnectionState
+import com.cortins.carlostravels.data.connection.GroupStatus
 import com.cortins.carlostravels.data.connection.Kind
 import com.cortins.carlostravels.data.sync.Amount
 import com.cortins.carlostravels.data.sync.Load
 import com.cortins.carlostravels.data.sync.Problem
 import com.cortins.carlostravels.data.sync.SyncProgress
+import com.cortins.carlostravels.domain.Group
 import com.cortins.carlostravels.ui.components.AppIcons
 import com.cortins.carlostravels.ui.components.IconAction
 import com.cortins.carlostravels.ui.components.PrimaryButton
@@ -99,6 +102,50 @@ fun answer(state: ConnectionState, progress: SyncProgress): Answer {
         state.metered -> Answer.KEEP
         else -> Answer.KEEP_WIFI
     }
+}
+
+/** From the one that least allows switching the wifi off to the one that does. */
+private val urgency = listOf(
+    Answer.KEEP_WIFI, Answer.KEEP, Answer.CHECKING, Answer.LATER, Answer.WAITING_WIFI, Answer.NEVER, Answer.DONE,
+)
+
+/**
+ * The group that says whether the wifi may go: the worst off of those that share. "Ya puedes
+ * desconectar" is only said when that one is done, so all are. Null when none shares.
+ */
+fun behind(groups: List<GroupStatus>): GroupStatus? = groups.filter { it.state.kind != Kind.LOCAL }
+    .minByOrNull { urgency.indexOf(answer(it.state, it.progress)) }
+
+private fun total(groups: List<GroupStatus>): SyncProgress {
+    fun sum(all: List<Map<Load, Amount>>) = Load.entries.mapNotNull { load ->
+        val amounts = all.mapNotNull { it[load] }
+        if (amounts.isEmpty()) null else load to amounts.fold(Amount(), Amount::plus)
+    }.toMap()
+    return SyncProgress(
+        up = sum(groups.map { it.progress.up }), down = sum(groups.map { it.progress.down }),
+        running = groups.any { it.progress.running },
+        // Never more than what the least advanced one says.
+        upFraction = groups.mapNotNull { it.progress.upFraction }.minOrNull(),
+        downFraction = groups.mapNotNull { it.progress.downFraction }.minOrNull(),
+    )
+}
+
+/** With several groups that share, what is said names the one it is about. */
+@Composable
+private fun named(group: GroupStatus, several: Boolean, text: String): String =
+    if (several) stringResource(R.string.sync_group, group.group.name, text) else text
+
+/** The small notice for the whole phone: the first group that has something to say. */
+@Composable
+fun phoneNotice(groups: List<GroupStatus>): String? {
+    val shared = groups.filter { it.state.kind != Kind.LOCAL }
+    var first: String? = null
+    for (group in shared) {
+        val text = noticeText(group.state, group.progress) ?: continue
+        val line = named(group, shared.size > 1, text)
+        if (first == null) first = line
+    }
+    return first
 }
 
 @Composable
@@ -184,9 +231,12 @@ fun SyncNotice(text: String, onOpen: () -> Unit) {
 }
 
 @Composable
-fun SyncScreen(state: ConnectionState, progress: SyncProgress, sync: () -> Unit, close: () -> Unit) {
+fun SyncScreen(groups: List<GroupStatus>, sync: () -> Unit, close: () -> Unit) {
     BackHandler(onBack = close)
-    val answer = answer(state, progress)
+    val shared = groups.filter { it.state.kind != Kind.LOCAL }
+    val worst = behind(groups) ?: GroupStatus(Group("", ""), ConnectionState())
+    val progress = total(shared)
+    val answer = answer(worst.state, worst.progress)
     Column(Modifier.fillMaxSize().background(Theme.colors.paper).windowInsetsPadding(WindowInsets.safeDrawing)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconAction(AppIcons.Back, stringResource(R.string.connection_back), close)
@@ -201,7 +251,11 @@ fun SyncScreen(state: ConnectionState, progress: SyncProgress, sync: () -> Unit,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             NotebookCard(color = Theme.colors.sun, tape = true, rotation = -0.8f) {
-                Text(answerText(state, progress), style = Type.heading(22), color = Theme.colors.onSun)
+                val text = answerText(worst.state, worst.progress)
+                Text(
+                    if (answer == Answer.DONE) text else named(worst, shared.size > 1, text),
+                    style = Type.heading(22), color = Theme.colors.onSun,
+                )
             }
             // Announced only when the situation changes, never for each photo.
             Text(
@@ -218,8 +272,12 @@ fun SyncScreen(state: ConnectionState, progress: SyncProgress, sync: () -> Unit,
             Journey(progress, done = answer == Answer.DONE)
             Direction(R.string.sync_up, progress.up, progress.upFraction)
             Direction(R.string.sync_down, progress.down, progress.downFraction)
-            state.problem?.let {
-                if (!progress.running) Text(problemText(it), style = Type.body, color = Theme.colors.muted)
+            for (group in shared) {
+                val problem = group.state.problem ?: continue
+                if (group.progress.running) continue
+                CompositionLocalProvider(LocalGroupKind provides group.group.kind) {
+                    Text(named(group, shared.size > 1, problemText(problem)), style = Type.body, color = Theme.colors.muted)
+                }
             }
             if (answer != Answer.DONE) {
                 Text(stringResource(R.string.sync_safe), style = Type.small, color = Theme.colors.muted)

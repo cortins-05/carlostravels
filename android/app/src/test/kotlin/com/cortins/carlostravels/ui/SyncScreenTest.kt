@@ -14,6 +14,8 @@ import com.cortins.carlostravels.data.sync.Problem
 import com.cortins.carlostravels.data.sync.SyncProgress
 import com.cortins.carlostravels.ui.connection.SyncNotice
 import com.cortins.carlostravels.ui.connection.SyncScreen
+import com.cortins.carlostravels.data.connection.GroupStatus
+import com.cortins.carlostravels.domain.Group
 import com.cortins.carlostravels.ui.connection.noticeText
 import com.cortins.carlostravels.ui.theme.CarlosTravelsTheme
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -50,7 +52,7 @@ class SyncScreenTest {
     private fun show() = compose.setContent {
         CarlosTravelsTheme(dark) {
             notice = noticeText(state, progress)
-            SyncScreen(state, progress, {}, {})
+            SyncScreen(listOf(GroupStatus(Group("g", "Casa"), state, progress)), {}, {})
         }
     }
 

@@ -36,7 +36,7 @@ import com.cortins.carlostravels.R
 import com.cortins.carlostravels.data.connection.ConnectionState
 import com.cortins.carlostravels.data.connection.Kind
 import com.cortins.carlostravels.data.sync.Problem
-import com.cortins.carlostravels.domain.Family
+import com.cortins.carlostravels.domain.Group
 import com.cortins.carlostravels.domain.ServerAddress
 import com.cortins.carlostravels.domain.ServerInvitation
 import com.cortins.carlostravels.ui.components.Chips
@@ -76,7 +76,7 @@ fun NotebookCard(
 }
 
 @Composable
-fun problemText(problem: Problem): String = stringResource(
+fun problemText(problem: Problem): String = words(
     when (problem) {
         Problem.NO_INTERNET -> R.string.problem_no_internet
         Problem.UNREACHABLE -> R.string.problem_unreachable
@@ -161,7 +161,7 @@ fun connectionDetails(state: ConnectionState): List<String> {
     )
 }
 
-/** The Conexión card of "Nuestra familia". */
+/** The Conexión card of a group's page. */
 @Composable
 fun ConnectionEntry(state: ConnectionState, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     PaperCard(R.string.connection_title, modifier) {
@@ -189,21 +189,16 @@ fun OriginalsSetting(wifiOnly: Boolean, onChange: (Boolean) -> Unit, modifier: M
     }
 }
 
-/** What "Mi familia" needs to know about where the trips are shared. */
-class FamilySharing(
-    val state: ConnectionState = ConnectionState(),
-    /** A fresh single use link to the family server. Fails when the server cannot be reached. */
-    val serverInvite: suspend () -> String = { error("No server") },
+/** What the groups screens need from the app about where trips are shared. */
+class GroupSharing(
+    /** A fresh single use link to a group's server. Fails when the server cannot be reached. */
+    val serverInvite: suspend (groupId: String) -> String = { error("No server") },
     /** Pairs with the server of an invitation; null when it worked. */
-    val joinServer: suspend (Family, ServerInvitation) -> Problem? = { _, _ -> null },
+    val joinServer: suspend (Group, ServerInvitation) -> Problem? = { _, _ -> null },
     /** Keeps the iOS client that an invitation brought. */
-    val keepIosClient: (familyId: String, clientId: String) -> Unit = { _, _ -> },
-    /** Opens the Google sign-in for a family that shares through Drive. */
-    val openDrive: () -> Unit = {},
-    /** The entry to Conexión. */
-    val entry: @Composable () -> Unit = {},
-    /** This phone's own settings about sharing. */
-    val phone: @Composable () -> Unit = {},
+    val keepIosClient: (String) -> Unit = {},
+    /** Opens the Google sign-in for a group that shares through Drive. */
+    val openDrive: (groupId: String) -> Unit = {},
 )
 
 /**
@@ -212,9 +207,10 @@ class FamilySharing(
  */
 @Composable
 fun ServerJoin(
-    family: Family,
+    group: Group,
     server: ServerInvitation,
-    sharing: FamilySharing,
+    state: ConnectionState,
+    sharing: GroupSharing,
     onDone: () -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -222,7 +218,7 @@ fun ServerJoin(
     var working by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<Problem?>(null) }
     Text(
-        stringResource(R.string.join_question, family.name),
+        words(R.string.join_question, group.name),
         style = Type.heading(24),
         modifier = Modifier.semantics { heading() },
     )
@@ -230,19 +226,19 @@ fun ServerJoin(
     NotebookCard(color = Theme.colors.sun, tape = true, rotation = -1f) {
         Text(ServerAddress.host(server.url), style = Type.heading(26), color = Theme.colors.onSun)
     }
-    Text(stringResource(R.string.join_server_warning), style = Type.body)
-    if (sharing.state.kind != Kind.LOCAL && sharing.state.server != server.url) {
-        Text(stringResource(R.string.join_server_change, connectionPlace(sharing.state)), style = Type.body)
+    Text(words(R.string.join_server_warning), style = Type.body)
+    if (state.kind != Kind.LOCAL && state.server != server.url) {
+        Text(stringResource(R.string.join_server_change, connectionPlace(state)), style = Type.body)
     }
     if (working) Text(stringResource(R.string.working), style = Type.hand(22), color = Theme.colors.muted)
     problem?.let { Text(problemText(it), style = Type.bold, color = Theme.colors.berryAccent) }
     PrimaryButton(
-        stringResource(R.string.join_server_confirm),
+        words(R.string.join_server_confirm),
         onClick = {
             working = true
             problem = null
             scope.launch {
-                problem = sharing.joinServer(family, server)
+                problem = sharing.joinServer(group, server)
                 working = false
                 if (problem == null) onDone()
             }

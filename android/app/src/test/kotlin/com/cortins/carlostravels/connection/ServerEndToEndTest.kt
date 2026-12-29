@@ -7,11 +7,12 @@ import com.cortins.carlostravels.ui.connection.answer
 import com.cortins.carlostravels.connection.Phone.Companion.TRIP
 import com.cortins.carlostravels.connection.Phone.Companion.uuid
 import com.cortins.carlostravels.data.connection.Kind
+import com.cortins.carlostravels.data.connection.tokenName
 import com.cortins.carlostravels.data.sync.Problem
 import com.cortins.carlostravels.data.sync.ServerApi
 import com.cortins.carlostravels.data.sync.syncHttpClient
 import com.cortins.carlostravels.domain.EntityType
-import com.cortins.carlostravels.domain.Family
+import com.cortins.carlostravels.domain.Group
 import com.cortins.carlostravels.domain.Invitation
 import com.cortins.carlostravels.domain.Ledger
 import kotlinx.coroutines.CoroutineScope
@@ -65,7 +66,7 @@ class ServerEndToEndTest {
 
     /** The first phone creates the family with the code the server printed. */
     private suspend fun first(name: String = "a"): Phone = phone(name).also {
-        it.settings.saveFamily(FAMILY)
+        it.saveFamily(FAMILY)
         it.connection.connectServer(ADDRESS, server.bootstrapCode())
     }
 
@@ -94,7 +95,7 @@ class ServerEndToEndTest {
     }
 
     private suspend fun events(phone: Phone): List<String> {
-        val api = ServerApi(proxy.url.toHttpUrl(), proxy.client(syncHttpClient()), phone.secrets.read("serverToken"))
+        val api = ServerApi(proxy.url.toHttpUrl(), proxy.client(syncHttpClient()), phone.secrets.read(tokenName(phone.family!!.id)))
         val transport = com.cortins.carlostravels.data.sync.ServerTransport(api)
         var cursor = ""
         val ids = mutableListOf<String>()
@@ -447,7 +448,7 @@ class ServerEndToEndTest {
         proxy.down = true
         a.network.set(connected = false)
         a.note("n", "sin red")
-        val watching = launch(Dispatchers.Default) { a.connection.watch() }
+        val watching = launch(Dispatchers.Default) { a.connections.watch() }
         proxy.down = false
         a.network.set(connected = true)
         withTimeout(10_000) {
@@ -502,7 +503,7 @@ class ServerEndToEndTest {
     @Test
     fun `turning the phone while it pairs does not leave it half connected`() = runBlocking {
         val a = phone("a")
-        a.settings.saveFamily(FAMILY)
+        a.saveFamily(FAMILY)
         lateinit var screen: Job
         a.secrets.onWrite = { screen.cancel() }
         screen = launch(Dispatchers.Default, CoroutineStart.LAZY) {
@@ -526,7 +527,7 @@ class ServerEndToEndTest {
         val refused = runCatching { c.connection.connectServer(ADDRESS, invitation.server!!.code, invitation.family) }
         assertEquals(Problem.BAD_CODE, c.connection.problemOf(refused.exceptionOrNull()!!))
         assertEquals(Kind.LOCAL, c.store.kind)
-        assertNull(c.settings.family.value)
+        assertNull(c.family)
     }
 
     @Test
@@ -591,7 +592,7 @@ class ServerEndToEndTest {
         assertEquals("Meriendas", a.categoryName("food", Phone.OTHER_TRIP))
 
         // Everything is sent again, and a phone that arrives later reads it the same.
-        a.repository.requeueAll()
+        a.repository.requeue(a.repository.knownTripIds())
         a.syncOk()
         val c = invited("c", a)
         c.syncOk()
@@ -616,14 +617,14 @@ class ServerEndToEndTest {
     @Test
     fun `the app does not accept a certificate it does not know`() = runBlocking {
         val a = Phone("strict", folder.root, syncHttpClient(), { proxy.url.toHttpUrl() }).also(phones::add)
-        a.settings.saveFamily(FAMILY)
+        a.saveFamily(FAMILY)
         val refused = runCatching { a.connection.connectServer(ADDRESS, server.bootstrapCode()) }
         assertEquals(Problem.BAD_CERTIFICATE, a.connection.problemOf(refused.exceptionOrNull()!!))
         assertEquals(Kind.LOCAL, a.store.kind)
     }
 
     private companion object {
-        val FAMILY = Family("22222222-2222-4222-8222-222222222222", "Los Pruebas")
+        val FAMILY = Group("22222222-2222-4222-8222-222222222222", "Los Pruebas")
 
         /** What phones store; the test sends it to the local proxy. */
         const val ADDRESS = "https://casa.midominio.es"

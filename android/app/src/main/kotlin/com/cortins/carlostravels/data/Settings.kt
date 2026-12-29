@@ -2,9 +2,11 @@ package com.cortins.carlostravels.data
 
 import android.content.Context
 import androidx.core.content.edit
-import com.cortins.carlostravels.domain.Family
+import com.cortins.carlostravels.domain.Group
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 
 /** Who uses this phone. */
 data class Profile(val name: String, val color: String)
@@ -46,18 +48,104 @@ class Settings(context: Context) {
         profileFlow.value = profile
     }
 
-    private val familyFlow = MutableStateFlow(readFamily())
-    val family: StateFlow<Family?> = familyFlow
+    private val json = Json { ignoreUnknownKeys = true }
+    private val groupList = ListSerializer(Group.serializer())
 
-    private fun readFamily(): Family? {
-        val id = prefs.getString(FAMILY_ID, null) ?: return null
-        return Family(id, prefs.getString(FAMILY_NAME, null) ?: return null)
+    init {
+        convertSingleFamily()
     }
 
-    fun saveFamily(family: Family) {
-        prefs.edit { putString(FAMILY_ID, family.id).putString(FAMILY_NAME, family.name) }
-        familyFlow.value = family
+    private val groupsFlow = MutableStateFlow(
+        prefs.getString(GROUPS, null)?.let { runCatching { json.decodeFromString(groupList, it) }.getOrNull() }.orEmpty(),
+    )
+
+    /** The groups this phone is in, oldest first. */
+    val groups: StateFlow<List<Group>> = groupsFlow
+
+    private val tripGroupsFlow = MutableStateFlow(readTripGroups(GROUP_OF))
+
+    /** Which group each trip belongs to. A trip that is not here is in none. */
+    val tripGroups: StateFlow<Map<String, String>> = tripGroupsFlow
+
+    /** Up to 0.2.0 a phone was in one family at most: it becomes the first group. */
+    private fun convertSingleFamily() {
+        val id = prefs.getString(FAMILY_ID, null) ?: return
+        val name = prefs.getString(FAMILY_NAME, null)
+        prefs.edit(commit = true) {
+            if (name != null && !prefs.contains(GROUPS)) {
+                putString(GROUPS, json.encodeToString(groupList, listOf(Group(id, name))))
+                putString(LEGACY_GROUP, id)
+            }
+            remove(FAMILY_ID).remove(FAMILY_NAME)
+        }
     }
+
+    /** The group converted from 0.2.0 whose trips are still to be noted as its own. */
+    val legacyGroup: String? get() = prefs.getString(LEGACY_GROUP, null)
+
+    fun legacyDone(tripIds: List<String>) {
+        val id = legacyGroup ?: return
+        prefs.edit(commit = true) {
+            tripIds.forEach { putString(GROUP_OF + it, id) }
+            remove(LEGACY_GROUP)
+        }
+        tripGroupsFlow.value = readTripGroups(GROUP_OF)
+    }
+
+    fun group(id: String): Group? = groups.value.firstOrNull { it.id == id }
+
+    /** Adds the group, or changes its name and kind. Trips kept when it was left go back to it. */
+    fun saveGroup(group: Group) {
+        val current = groups.value
+        val next = if (current.any { it.id == group.id }) {
+            current.map { if (it.id == group.id) group else it }
+        } else {
+            current + group
+        }
+        val returning = readTripGroups(FORMER_GROUP_OF).filterValues { it == group.id }.keys
+        prefs.edit(commit = true) {
+            putString(GROUPS, json.encodeToString(groupList, next))
+            returning.forEach {
+                putString(GROUP_OF + it, group.id)
+                remove(FORMER_GROUP_OF + it)
+            }
+        }
+        tripGroupsFlow.value = readTripGroups(GROUP_OF)
+        groupsFlow.value = next
+    }
+
+    /**
+     * Forgets a group. Its [trips] stay without one and remember where they were, unless they
+     * are [removed] from the phone too.
+     */
+    fun dropGroup(groupId: String, trips: Collection<String>, removed: Boolean) {
+        val next = groups.value.filter { it.id != groupId }
+        prefs.edit(commit = true) {
+            putString(GROUPS, json.encodeToString(groupList, next))
+            trips.forEach {
+                remove(GROUP_OF + it)
+                if (removed) remove("me:$it") else putString(FORMER_GROUP_OF + it, groupId)
+            }
+        }
+        tripGroupsFlow.value = readTripGroups(GROUP_OF)
+        groupsFlow.value = next
+    }
+
+    fun groupOf(tripId: String): String? = tripGroups.value[tripId]
+
+    /** True for a trip that was in a group this phone left. */
+    fun wasInAGroup(tripId: String): Boolean = prefs.contains(FORMER_GROUP_OF + tripId)
+
+    fun setTripGroup(tripId: String, groupId: String) {
+        // Written at once: whatever arrives next is judged by it.
+        prefs.edit(commit = true) { putString(GROUP_OF + tripId, groupId) }
+        tripGroupsFlow.value += tripId to groupId
+    }
+
+    private fun readTripGroups(prefix: String): Map<String, String> = prefs.all.entries.mapNotNull { (key, value) ->
+        if (!key.startsWith(prefix)) return@mapNotNull null
+        key.removePrefix(prefix) to (value as? String ?: return@mapNotNull null)
+    }.toMap()
 
     private val themeFlow = MutableStateFlow(
         ThemeMode.entries.firstOrNull { it.name == prefs.getString(THEME, null) } ?: ThemeMode.AUTO,
@@ -145,6 +233,10 @@ class Settings(context: Context) {
         const val THEME = "themeMode"
         const val NAME = "name"
         const val COLOR = "color"
+        const val GROUPS = "groups"
+        const val GROUP_OF = "groupOf:"
+        const val FORMER_GROUP_OF = "formerGroupOf:"
+        const val LEGACY_GROUP = "legacyGroup"
         const val FAMILY_ID = "familyId"
         const val FAMILY_NAME = "familyName"
         const val UNSAVED_TICKETS = "unsavedTickets"

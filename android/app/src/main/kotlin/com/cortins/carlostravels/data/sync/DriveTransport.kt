@@ -1,6 +1,6 @@
 package com.cortins.carlostravels.data.sync
 
-import com.cortins.carlostravels.domain.Family
+import com.cortins.carlostravels.domain.Group
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.currentCoroutineContext
@@ -32,7 +32,7 @@ interface UploadSessions {
  */
 class DriveTransport(
     private val api: DriveApi,
-    private val family: Family,
+    private val family: Group,
     private val sessions: UploadSessions,
     private val mayContinueOriginal: () -> Boolean = { true },
     private val chunkBytes: Int = CHUNK,
@@ -307,12 +307,12 @@ class DriveTransport(
             "appProperties has { key=${quoted(key)} and value=${quoted(value)} }"
 
         /** The families that already have something in this Drive, with their names. */
-        suspend fun families(api: DriveApi): List<Family> =
+        suspend fun families(api: DriveApi): List<Group> =
             api.list("trashed = false and ${has(APP, APP_VALUE)} and ${has(ROLE, "root")}")
                 .sortedBy { it.createdTime }
                 .mapNotNull { file ->
                     val id = file.appProperties[FAMILY] ?: return@mapNotNull null
-                    Family(id, file.description ?: return@mapNotNull null)
+                    Group(id, file.description ?: return@mapNotNull null)
                 }
                 .distinctBy { it.id }
     }
