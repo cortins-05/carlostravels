@@ -1,6 +1,7 @@
 package com.cortins.carlostravels.data.sync
 
 import java.io.File
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -178,6 +179,7 @@ class ServerTransport(
             while (!state.complete) {
                 if (!mayContinue()) throw SyncException(Problem.WAITING_WIFI)
                 val offset = state.offset.coerceIn(0, size)
+                currentCoroutineContext()[SentBytes]?.at?.invoke(offset)
                 val length = minOf(piece, size - offset)
                 val request = api.request("v1", "uploads", state.uploadId)
                     .header("Upload-Offset", offset.toString())

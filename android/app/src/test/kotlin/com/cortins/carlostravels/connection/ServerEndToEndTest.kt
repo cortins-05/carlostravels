@@ -1,5 +1,9 @@
 package com.cortins.carlostravels.connection
 
+import com.cortins.carlostravels.data.sync.Load
+import com.cortins.carlostravels.data.sync.SyncProgress
+import com.cortins.carlostravels.ui.connection.Answer
+import com.cortins.carlostravels.ui.connection.answer
 import com.cortins.carlostravels.connection.Phone.Companion.TRIP
 import com.cortins.carlostravels.connection.Phone.Companion.uuid
 import com.cortins.carlostravels.data.connection.Kind
@@ -10,6 +14,7 @@ import com.cortins.carlostravels.domain.EntityType
 import com.cortins.carlostravels.domain.Family
 import com.cortins.carlostravels.domain.Invitation
 import com.cortins.carlostravels.domain.Ledger
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -306,6 +311,100 @@ class ServerEndToEndTest {
         a.network.free = true
         a.syncOk()
         assertEquals(0, a.connection.state.value.pending)
+    }
+
+    private fun CoroutineScope.record(phone: Phone, into: MutableList<SyncProgress>) =
+        launch(Dispatchers.Unconfined) { phone.connection.progress.collect { synchronized(into) { into += it } } }
+
+    @Test
+    fun `progress follows an upload, keeps what waits for wifi and ends with nothing left`() = runBlocking {
+        val a = first()
+        a.trip()
+        a.syncOk()
+        assertEquals(Answer.DONE, answer(a.connection.state.value, a.connection.progress.value))
+        a.photo(uuid("p"), originalBytes = 1_000_000)
+        a.network.free = false
+        a.connection.refresh()
+        assertEquals(1, a.connection.progress.value.up(Load.PHOTOS).left)
+
+        val seen = mutableListOf<SyncProgress>()
+        val watching = record(a, seen)
+        a.syncOk()
+        assertTrue(seen.any { it.running && it.up(Load.PHOTOS).total == 1 })
+        var last = a.connection.progress.value
+        assertEquals(false, last.running)
+        assertEquals(0, last.up(Load.PHOTOS).left)
+        assertEquals(1, last.up(Load.ORIGINALS).left)
+        assertEquals(1_000_000L, last.up(Load.ORIGINALS).leftBytes)
+        assertEquals(Answer.WAITING_WIFI, answer(a.connection.state.value, last))
+
+        a.network.free = true
+        a.syncOk()
+        last = a.connection.progress.value
+        assertEquals(Answer.DONE, answer(a.connection.state.value, last))
+        watching.cancel()
+
+        // Another phone knows photos are coming down only once the news are in.
+        val b = invited("b", a)
+        val down = mutableListOf<SyncProgress>()
+        val watchingB = record(b, down)
+        b.syncOk()
+        assertTrue(down.any { it.running && it.down(Load.PHOTOS).total == 1 })
+        assertEquals(Answer.DONE, answer(b.connection.state.value, b.connection.progress.value))
+        watchingB.cancel()
+    }
+
+    @Test
+    fun `after a cut the bar starts from what the server already has`() = runBlocking {
+        val a = first()
+        a.trip()
+        a.syncOk()
+        a.photo(uuid("big"), originalBytes = 20_000_000)
+        proxy.cutAfter = proxy.received.get() + 11_000_000
+        a.connection.sync()
+        val cut = a.connection.progress.value
+        assertEquals(false, cut.running)
+        assertEquals(1, cut.up(Load.ORIGINALS).left)
+        assertEquals(Answer.LATER, answer(a.connection.state.value, cut))
+
+        a.restart()
+        proxy.cutAfter = -1
+        proxy.down = false
+        val seen = mutableListOf<SyncProgress>()
+        val watching = record(a, seen)
+        a.syncOk()
+        val first = seen.first { it.running && it.up(Load.ORIGINALS).doneBytes > 0 }
+        assertTrue("started at ${first.up(Load.ORIGINALS).doneBytes}", first.up(Load.ORIGINALS).doneBytes >= 8L * 1024 * 1024)
+        watching.cancel()
+    }
+
+    @Test
+    fun `what is added during a run joins its totals`() = runBlocking {
+        val a = first()
+        a.trip()
+        a.syncOk()
+        a.photo(uuid("big"), originalBytes = 12_000_000)
+        val seen = mutableListOf<SyncProgress>()
+        val watching = record(a, seen)
+        var added = false
+        val start = proxy.received.get()
+        proxy.onBytes = {
+            if (!added && it - start > 4_000_000) {
+                added = true
+                runBlocking {
+                    a.photo(uuid("late"), originalBytes = 1000)
+                    a.connection.refresh()
+                }
+            }
+        }
+        a.connection.sync()
+        proxy.onBytes = {}
+        val totals = seen.filter { it.running }.map { it.up(Load.ORIGINALS).total }
+        assertEquals(totals.sorted(), totals)
+        assertEquals(2, totals.last())
+        a.syncOk()
+        assertEquals(Answer.DONE, answer(a.connection.state.value, a.connection.progress.value))
+        watching.cancel()
     }
 
     @Test

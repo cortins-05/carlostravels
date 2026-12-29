@@ -64,4 +64,6 @@ La instalación del servidor se explica en `docs/servidor.md`.
 - Si el destino cambia, si cambia el `historyId` del servidor o si desaparece la carpeta de Drive, se vuelve a subir todo lo que el móvil tiene.
 - Los permisos se guardan cifrados con Android Keystore y quedan fuera de las copias de seguridad.
 
+- La pantalla «Sincronización» lee `ConnectionManager.progress` (también cuando sincroniza WorkManager). Los totales no bajan durante una pasada y un archivo reanudado empieza donde el destino dijo.
+
 iOS todavía no lo tiene.

@@ -65,7 +65,12 @@ private fun Page.encoded(): String = when (this) {
 
 /** The whole of Conexión. Anything that can open it needs only this. */
 @Composable
-fun ConnectionRoute(container: AppContainer, onClose: () -> Unit, resume: Boolean = false) {
+fun ConnectionRoute(
+    container: AppContainer,
+    onClose: () -> Unit,
+    resume: Boolean = false,
+    onProgress: () -> Unit = {},
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val connection = container.connection
@@ -137,6 +142,7 @@ fun ConnectionRoute(container: AppContainer, onClose: () -> Unit, resume: Boolea
         identity = identity,
         actions = ConnectionActions(
             close = onClose,
+            progress = onProgress,
             go = ::go,
             choose = { kind ->
                 when {
