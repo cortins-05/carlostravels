@@ -159,7 +159,13 @@ Reglas:
 
 ## Mapas
 
-MapLibre Native con OpenFreeMap (estilo Liberty adaptado a los colores de la app). Hay que mostrar siempre la atribución a OpenFreeMap, OpenMapTiles y OpenStreetMap. La descarga de zonas respeta los límites de OpenFreeMap.
+MapLibre Native con las teselas de OpenFreeMap (esquema OpenMapTiles) y un estilo propio, "El mapa plegado", compartido por las dos apps. Hay que mostrar siempre la atribución a OpenFreeMap, OpenMapTiles y OpenStreetMap. La descarga de zonas respeta los límites de OpenFreeMap.
+
+- `docs/mapa/estilo.py` genera `claro.json` y `noche.json` (las mismas capas, dos paletas). Se edita el script, no los JSON. La fuente de las teselas está en un solo sitio, separada de las capas.
+- `docs/mapa/glifos.py` genera los glifos desde las tipografías de la app, con Noto Sans para otros alfabetos; el CJK lo dibuja el sistema. Van los 256 bloques, también los vacíos: si falta uno, la tesela se queda sin nombres.
+- Android añade `docs/mapa/assets` a sus assets e iOS copia la carpeta `mapa` en el bundle: no hay copias que puedan divergir.
+- Las reglas de la ruta curva, el encuadre y la agrupación de paradas están dos veces (`MapGeometry` en Kotlin y en CarlosCore) con pruebas equivalentes.
+- Sin conexión quedan el papel del fondo, las paradas y la ruta, con un aviso.
 
 ## Diseño
 

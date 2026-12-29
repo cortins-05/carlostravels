@@ -107,7 +107,8 @@ fun MapScreen(
                 Text(
                     stringResource(R.string.map_attribution),
                     style = Type.small.copy(fontSize = 11.sp),
-                    color = Palette.Muted,
+                    // Printed on the sheet, which stays paper at night: not a colour of the theme.
+                    color = Color(0xFF455F59),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
