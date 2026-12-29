@@ -25,6 +25,7 @@ import com.cortins.carlostravels.domain.Place
 import com.cortins.carlostravels.domain.Record
 import com.cortins.carlostravels.domain.Trip
 import com.cortins.carlostravels.domain.TripState
+import com.cortins.carlostravels.export.MemoryPdf
 import com.cortins.carlostravels.ui.SampleMedia
 import com.cortins.carlostravels.ui.components.LocalMedia
 import com.cortins.carlostravels.ui.diary.DiaryActions
@@ -40,6 +41,8 @@ import com.cortins.carlostravels.ui.theme.CarlosTravelsTheme
 import com.cortins.carlostravels.ui.trip.Tab
 import com.cortins.carlostravels.ui.trip.TripScaffold
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.io.ByteArrayOutputStream
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -153,6 +156,22 @@ class HostileScreensTest {
         }
         assertTrue(after.values.all { it == 0L })
         assertTrue(state.days.containsAll(listOf(day, "2150-01-01")))
+    }
+
+    @Test
+    fun `the keepsake is written with the same trip, whatever it holds`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val media = SampleMedia(context)
+        val out = ByteArrayOutputStream()
+        // One photo has lost its file.
+        MemoryPdf(context, { if (it == "gone") File(context.cacheDir, "missing") else media.full(it) }).write(state, out)
+        val pdf = out.toByteArray()
+        assertEquals("%PDF-", String(pdf, 0, 5, Charsets.ISO_8859_1))
+        assertTrue(String(pdf, pdf.size - 8, 8, Charsets.ISO_8859_1).contains("%%EOF"))
+        // And with nothing at all.
+        val empty = ByteArrayOutputStream()
+        MemoryPdf(context, media::full).write(TripState(trip = state.trip), empty)
+        assertTrue(empty.size() > 200)
     }
 
     @Test
