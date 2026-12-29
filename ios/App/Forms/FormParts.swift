@@ -2,17 +2,52 @@ import CarlosCore
 import SwiftUI
 
 /// A calendar day edited with the system date picker.
+/// "Cambiar día": the days of the trip first, any other date after.
 struct DayPicker: View {
     let title: String
     @Binding var day: String
+    @Environment(AppModel.self) var model
+    @State var choosingDate = false
+
+    private var tripDays: [String] {
+        guard let trip = model.tripState?.trip.value else { return [] }
+        return CalendarDay.days(from: trip.startDate, to: trip.endDate)
+    }
 
     var body: some View {
-        DatePicker(
-            title,
-            selection: Binding(
-                get: { CalendarDay(day)?.date() ?? Date() },
-                set: { day = CalendarDay(date: $0, timeZone: .current).text }),
-            displayedComponents: .date)
+        let days = tripDays
+        HStack {
+            Text(title)
+            Spacer()
+            Menu {
+                Picker("Días del viaje", selection: $day) {
+                    ForEach(Array(days.enumerated()), id: \.element) { index, value in
+                        Text("Día \(index + 1) · \(CalendarDay.short(value))").tag(value)
+                    }
+                }
+                Button("Otra fecha…", systemImage: "calendar") { choosingDate = true }
+            } label: {
+                VStack(alignment: .trailing) {
+                    Text(label(days)).foregroundStyle(Theme.muted)
+                    Text("Cambiar día").appFont(.bold, 15).foregroundStyle(Theme.tealAccent)
+                }
+                .frame(minHeight: 44)
+            }
+            .accessibilityIdentifier("change-day")
+        }
+        if choosingDate || (!days.isEmpty && !days.contains(day)) {
+            DatePicker(
+                "Otra fecha",
+                selection: Binding(
+                    get: { CalendarDay(day)?.date() ?? Date() },
+                    set: { day = CalendarDay(date: $0, timeZone: .current).text }),
+                displayedComponents: .date)
+        }
+    }
+
+    private func label(_ days: [String]) -> String {
+        guard let index = days.firstIndex(of: day) else { return CalendarDay.full(day) }
+        return "Día \(index + 1) · \(CalendarDay.short(day))"
     }
 }
 
@@ -36,14 +71,7 @@ struct CurrencyPicker: View {
 
 /// Now, moved to the given day.
 func instant(on day: String) -> Int64 {
-    let now = Date()
-    let calendar = Calendar.current
-    guard let date = CalendarDay(day) else { return Int64(now.timeIntervalSince1970 * 1000) }
-    let time = calendar.dateComponents([.hour, .minute, .second], from: now)
-    let moved = calendar.date(from: DateComponents(
-        year: date.year, month: date.month, day: date.day,
-        hour: time.hour, minute: time.minute, second: time.second)) ?? now
-    return Int64(moved.timeIntervalSince1970 * 1000)
+    CalendarDay.moving(Int64(Date().timeIntervalSince1970 * 1000), to: day)
 }
 
 /// Cancel, save and, for existing entries, delete.

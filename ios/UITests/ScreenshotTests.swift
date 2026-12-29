@@ -32,14 +32,73 @@ final class ScreenshotTests: XCTestCase {
     @MainActor func testRecuerdoOscuro() { capture("recuerdo", waiting: 3, dark: true) }
     @MainActor func testDesgloseOscuro() { breakdown(dark: true) }
 
-    @MainActor func testViajesYAjustesOscuro() {
-        let app = launch("viajes", dark: true)
-        let settings = app.buttons["settings"]
-        XCTAssertTrue(settings.waitForExistence(timeout: 60), "no se abre la lista de viajes")
-        keep(app, "viajes-oscuro")
-        settings.tap()
-        XCTAssertTrue(app.navigationBars["Ajustes"].waitForExistence(timeout: 10), "no se abre Ajustes")
-        keep(app, "ajustes-oscuro")
+    @MainActor func testViajesYFamilia() { family(dark: false) }
+    @MainActor func testViajesYFamiliaOscuro() { family(dark: true) }
+
+    /// The list of trips and "Mi familia", top and bottom.
+    @MainActor private func family(dark: Bool) {
+        let app = launch("viajes", dark: dark)
+        let suffix = dark ? "-oscuro" : ""
+        let family = app.buttons["Mi familia"]
+        XCTAssertTrue(family.waitForExistence(timeout: 60), "no se abre la lista de viajes")
+        keep(app, "viajes" + suffix)
+        family.tap()
+        XCTAssertTrue(app.navigationBars["Mi familia"].waitForExistence(timeout: 10), "no se abre Mi familia")
+        keep(app, "familia" + suffix)
+        app.swipeUp()
+        app.swipeUp()
+        keep(app, "familia-movil" + suffix)
+    }
+
+    /// Moves a photo to the next day and finds it there by turning the page.
+    @MainActor func testCambiarDia() {
+        let app = launch("diario", dark: false)
+        let photo = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "La torre")).firstMatch
+        XCTAssertTrue(photo.waitForExistence(timeout: 60), "no está la foto")
+        photo.tap()
+        let change = app.buttons["change-day"]
+        XCTAssertTrue(change.waitForExistence(timeout: 10), "no está Cambiar día")
+        keep(app, "foto-cambiar-dia")
+        change.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Día 3")).firstMatch.tap()
+        app.buttons["Guardar"].tap()
+        let gone = expectation(for: NSPredicate(format: "hittable == false"), evaluatedWith: photo)
+        wait(for: [gone], timeout: 10)
+        app.swipeLeft()
+        let moved = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: photo)
+        wait(for: [moved], timeout: 10)
+        keep(app, "diario-dia-siguiente")
+    }
+
+    @MainActor func testCategorias() { categories(dark: false) }
+    @MainActor func testCategoriasOscuro() { categories(dark: true) }
+
+    /// The screen of categories, the editor of a new one and a ticket that proposes one.
+    @MainActor private func categories(dark: Bool) {
+        let app = launch("gastos", dark: dark, extra: ["-categories"])
+        let suffix = dark ? "-oscuro" : ""
+        let open = app.buttons["categories"]
+        XCTAssertTrue(app.buttons["tab-gastos"].waitForExistence(timeout: 60), "no se abre gastos")
+        for _ in 0..<4 where !open.isHittable { app.swipeUp() }
+        open.tap()
+        let new = app.buttons["new-category"]
+        XCTAssertTrue(new.waitForExistence(timeout: 10), "no se abre Categorías")
+        keep(app, "categorias" + suffix)
+        for _ in 0..<4 where !new.isHittable { app.swipeUp() }
+        new.tap()
+        XCTAssertTrue(app.textFields["category-name"].waitForExistence(timeout: 10), "no se abre el editor")
+        keep(app, "categoria-nueva" + suffix)
+        app.terminate()
+
+        app.launch()
+        let review = app.buttons["Revisar y confirmar"]
+        XCTAssertTrue(app.buttons["tab-gastos"].waitForExistence(timeout: 60), "no se abre gastos")
+        for _ in 0..<4 where !review.isHittable { app.swipeUp() }
+        review.tap()
+        let menu = app.buttons["category-menu"]
+        for _ in 0..<3 where !menu.isHittable { app.swipeUp() }
+        XCTAssertTrue(menu.waitForExistence(timeout: 10), "no se abre el ticket")
+        keep(app, "ticket-categoria-nueva" + suffix)
     }
 
     /// The theme goes in the arguments, which `UserDefaults` reads before what is stored.

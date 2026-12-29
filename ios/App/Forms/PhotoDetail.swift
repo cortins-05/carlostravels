@@ -72,7 +72,7 @@ struct PhotoDetail: View {
         var photo = record.value
         let text = caption.trimmingCharacters(in: .whitespacesAndNewlines)
         photo.caption = text.isEmpty ? nil : text
-        photo.day = day
+        photo.move(to: day)
         return model.save { [try .put(EntityType.photo, tripId: record.tripId, id: record.id, photo)] }
     }
 

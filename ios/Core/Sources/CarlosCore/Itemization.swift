@@ -7,15 +7,30 @@ public struct ExpenseItem: Codable, Sendable, Hashable, Identifiable {
     public var category: String?
     /// Who shares this line; only in an expense. Nil means everyone in the expense.
     public var participantIds: [String]?
+    /// Only in a reading, never in an expense.
+    public var suggestedCategory: String?
 
     public init(id: String, name: String, quantity: String? = nil, amountMinor: Int64,
-                category: String? = nil, participantIds: [String]? = nil) {
+                category: String? = nil, participantIds: [String]? = nil, suggestedCategory: String? = nil) {
         self.id = id
         self.name = name
         self.quantity = quantity
         self.amountMinor = amountMinor
         self.category = category
         self.participantIds = participantIds
+        self.suggestedCategory = suggestedCategory
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try values.decode(String.self, forKey: .id),
+            name: try values.decode(String.self, forKey: .name),
+            quantity: try values.decodeIfPresent(String.self, forKey: .quantity),
+            amountMinor: try values.decode(Int64.self, forKey: .amountMinor),
+            category: try values.decodeIfPresent(String.self, forKey: .category),
+            participantIds: try values.decodeIfPresent([String].self, forKey: .participantIds),
+            suggestedCategory: (try? values.decodeIfPresent(String.self, forKey: .suggestedCategory)) ?? nil)
     }
 }
 
@@ -108,9 +123,5 @@ public enum Itemization {
         for index in 0..<Int(left.int64 ?? 0) { shares[remainders[index].key]! += 1 }
         guard shares.values.allSatisfy({ $0.magnitude <= Money.maxMinor.magnitude }) else { return nil }
         return shares
-    }
-
-    static func category(_ code: String) -> String {
-        ExpenseCategory(rawValue: code)?.rawValue ?? ExpenseCategory.other.rawValue
     }
 }

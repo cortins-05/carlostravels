@@ -120,6 +120,8 @@ public final class Store: Sendable {
     }
 
     private static func store(_ db: Database, _ event: Event, outbox: Bool) throws {
+        // The table is keyed by entity and id: a category also needs its trip (see `EntityKey`).
+        let key = EntityKey(event.entity, event.entityId, tripId: event.tripId).entityId
         try db.execute(
             sql: """
                 INSERT OR IGNORE INTO events (id, entity, entityId, tripId, op, hlc, data, outbox)
@@ -132,7 +134,7 @@ public final class Store: Sendable {
         guard db.changesCount > 0 else { return }
         let row = try Row.fetchOne(
             db, sql: "SELECT * FROM entities WHERE entity = ? AND entityId = ?",
-            arguments: [event.entity, event.entityId])
+            arguments: [event.entity, key])
         guard let next = Merge.apply(try row.map { try state($0) }, event) else { return }
         try db.execute(
             sql: """
@@ -140,14 +142,18 @@ public final class Store: Sendable {
                 VALUES (?, ?, ?, ?, ?, ?)
                 """,
             arguments: [
-                next.entity, next.entityId, next.tripId, next.hlc, next.deleted,
+                next.entity, key, next.tripId, next.hlc, next.deleted,
                 try JSONCoding.string(next.data),
             ])
     }
 
     private static func state(_ row: Row) throws -> EntityState {
-        EntityState(
-            entity: row["entity"], entityId: row["entityId"], tripId: row["tripId"], hlc: row["hlc"],
+        let entity: String = row["entity"]
+        let tripId: String = row["tripId"]
+        var id: String = row["entityId"]
+        if entity == EntityType.category { id = String(id.dropFirst(tripId.count + 1)) }
+        return EntityState(
+            entity: entity, entityId: id, tripId: tripId, hlc: row["hlc"],
             deleted: row["deleted"],
             data: try JSONCoding.decode([String: JSONValue].self, from: row["data"]))
     }
@@ -275,6 +281,9 @@ public final class Store: Sendable {
             },
             receipts: of(EntityType.receipt, Receipt.self),
             readings: of(EntityType.receiptReading, ReceiptReading.self),
-            myMemberId: mine?.id ?? "")
+            myMemberId: mine?.id ?? "",
+            categories: Categories(stored: Dictionary(
+                of(EntityType.category, TripCategory.self).map { ($0.id, $0.value) },
+                uniquingKeysWith: { first, _ in first })))
     }
 }

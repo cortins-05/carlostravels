@@ -91,6 +91,21 @@ enum SampleData {
                 currency: "EUR", category: "other", day: days[item.0], participantIds: ids,
                 items: item.1 == "Comida en Belém" && !breakdown.isEmpty ? breakdown : nil)))
         }
+        // Only for the screenshots of the categories: an own one and a ticket with a proposal.
+        if ProcessInfo.processInfo.arguments.contains("-categories") {
+            changes.append(try .put(EntityType.category, tripId: tripId, id: newID(), TripCategory(
+                name: "Recuerdos", icon: "gift", color: "#8C2F39")))
+            let mediaId = newID()
+            try picture(color: "#F6EFDF", to: files.reduced(mediaId))
+            try picture(color: "#F6EFDF", to: files.thumbnail(mediaId))
+            let receiptId = newID()
+            changes.append(try .put(EntityType.receipt, tripId: tripId, id: receiptId, Receipt(
+                mediaId: mediaId, authorId: ids[0], createdAt: time(1, 13), day: days[1])))
+            changes.append(try .put(EntityType.receiptReading, tripId: tripId, id: newID(), ReceiptReading(
+                receiptId: receiptId, readerDeviceId: "sample", readAt: time(1, 13), ok: true,
+                merchant: "Farmácia Central", amountMinor: 1250, currency: "EUR", category: "other",
+                suggestedCategory: "Farmacia")))
+        }
         return changes
     }
 

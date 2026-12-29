@@ -12,6 +12,7 @@ struct BreakdownView: View {
     let category: String
     /// The members taking part in the expense.
     let people: [CarlosCore.Record<Member>]
+    @Binding var drafts: [Categories.Item]
     let playKey: String
     @Environment(AppModel.self) var model
     @Environment(\.dismiss) var dismiss
@@ -141,7 +142,9 @@ struct BreakdownView: View {
             .accessibilityIdentifier("line")
             .accessibilityHint("Cambiar la línea y quién la consumió")
             if open {
-                LineEditor(item: item, currency: currency, fallbackCategory: category, people: people) {
+                LineEditor(
+                    item: item, currency: currency, fallbackCategory: category, people: people, drafts: $drafts
+                ) {
                     items.removeAll { $0.id == value.id }
                 }
             }
@@ -176,18 +179,20 @@ private struct LineEditor: View {
     let currency: String
     let fallbackCategory: String
     let people: [CarlosCore.Record<Member>]
+    @Binding var drafts: [Categories.Item]
     let delete: () -> Void
     @State var amount: String
     @State var discount: Bool
 
     init(
         item: Binding<ExpenseItem>, currency: String, fallbackCategory: String,
-        people: [CarlosCore.Record<Member>], delete: @escaping () -> Void
+        people: [CarlosCore.Record<Member>], drafts: Binding<[Categories.Item]>, delete: @escaping () -> Void
     ) {
         _item = item
         self.currency = currency
         self.fallbackCategory = fallbackCategory
         self.people = people
+        _drafts = drafts
         self.delete = delete
         let value = item.wrappedValue.amountMinor
         _amount = State(initialValue: value == 0 ? "" : Money.input(abs(value), currency: currency))
@@ -209,18 +214,11 @@ private struct LineEditor: View {
                 .buttonStyle(.pressable)
                 .accessibilityAddTraits(discount ? .isSelected : [])
             }
-            Menu {
-                Picker("Categoría", selection: Binding(
+            CategoryMenu(
+                selection: Binding(
                     get: { item.category ?? "" },
-                    set: { item.category = $0.isEmpty ? nil : $0 })
-                ) {
-                    Text("La del gasto").tag("")
-                    ForEach(ExpenseCategory.allCases, id: \.rawValue) { Text($0.spanishName).tag($0.rawValue) }
-                }
-            } label: {
-                let code = item.category ?? fallbackCategory
-                pill(ExpenseCategory(rawValue: code)?.spanishName ?? "Categoría", selected: false)
-            }
+                    set: { item.category = $0.isEmpty ? nil : $0 }),
+                drafts: $drafts, emptyLabel: "La del gasto", offersEmpty: true, fallback: fallbackCategory)
             Text("Quién lo consumió").appFont(.bold, 13).foregroundStyle(Theme.muted)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 64))], spacing: 8) {
                 ForEach(people) { person in

@@ -55,7 +55,8 @@ final class ReceiptQueue {
             let (state, item) = found
             model.readingReceiptId = item.id
             let result = await ReceiptReader.read(
-                model.files.reduced(item.receipt.value.mediaId), baseCurrency: state.trip.value.baseCurrency)
+                model.files.reduced(item.receipt.value.mediaId), baseCurrency: state.trip.value.baseCurrency,
+                categories: state.categories)
             // Cancelled means a newer task may already be running: leave `task` alone.
             if Task.isCancelled { return }
             model.readingReceiptId = nil
@@ -72,7 +73,8 @@ final class ReceiptQueue {
             let reading = ReceiptReading(
                 receiptId: item.id, readerDeviceId: model.store.deviceId, readAt: Store.systemNow(), ok: ok,
                 merchant: proposal?.merchant, date: proposal?.date, amountMinor: proposal?.amountMinor,
-                currency: proposal?.currency, category: proposal?.category, items: proposal?.items)
+                currency: proposal?.currency, category: proposal?.category,
+                suggestedCategory: proposal?.suggestedCategory, items: proposal?.items)
             let saved = model.save {
                 [try .put(EntityType.receiptReading, tripId: state.trip.id, id: newID(), reading)]
             }
