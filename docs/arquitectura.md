@@ -104,6 +104,8 @@ Aclaraciones:
 
 ## Familia y emparejamiento
 
+Desde la 0.3.0 un móvil puede estar en varios grupos, cada uno con su buzón: [docs/grupos.md](grupos.md) manda donde esta sección hable de una sola familia.
+
 Los móviles se agrupan en una familia: `familyId` (UUID) y `name`. El primer móvil la crea y los demás se unen con un código QR o con un enlace. El QR contiene ese mismo enlace:
 
 ```
