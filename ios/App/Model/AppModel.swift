@@ -11,8 +11,10 @@ enum TripTab: String, CaseIterable {
 
 /// What a link that has just arrived asks the person.
 enum InvitationPrompt: Equatable {
-    case confirm(Family, JoinEffect)
+    case confirm(Invite, JoinEffect)
     case joined(Family)
+    /// Joined a family that shares through Drive: its account is still needed.
+    case driveSignIn(Family)
     case rejected(String)
 }
 
@@ -26,6 +28,8 @@ final class AppModel {
     private(set) var trips: [CarlosCore.Record<Trip>] = []
     private(set) var family: Family?
     private(set) var invitationPrompt: InvitationPrompt?
+    /// Where the trips are shared and how that is going.
+    private(set) var sharing = ConnectionState()
     /// State of the open trip.
     private(set) var tripState: TripState?
     private(set) var openTripId: String?
@@ -45,11 +49,56 @@ final class AppModel {
 
     @ObservationIgnored private lazy var receiptQueue = ReceiptQueue(model: self)
     @ObservationIgnored private var importTask: Task<Void, Never>?
+    @ObservationIgnored private let network = PathNetwork()
+    @ObservationIgnored private let scheduler = BackgroundSync()
+    @ObservationIgnored private let hold = BackgroundHold()
+    @ObservationIgnored private var foreground = false
+    @ObservationIgnored let connection: Connection
 
     init(store: Store, files: MediaFiles) {
         self.store = store
         self.files = files
+        connection = Connection(
+            store: store, files: files, secrets: KeychainSecrets(), http: URLSessionHTTP(), network: network,
+            scheduler: scheduler)
         reload()
+        startSharing()
+    }
+
+    private func startSharing() {
+        let connection = connection
+        scheduler.onChange { await connection.sync() }
+        network.start { [weak self] in
+            Task { @MainActor in
+                if self?.foreground == true { await connection.sync() }
+            }
+        }
+        let (states, continuation) = AsyncStream.makeStream(
+            of: ConnectionState.self, bufferingPolicy: .bufferingNewest(1))
+        Task { await connection.observe { continuation.yield($0) } }
+        Task { [weak self] in
+            for await state in states { self?.apply(state) }
+        }
+    }
+
+    private func apply(_ state: ConnectionState) {
+        let finished = sharing.syncing && !state.syncing
+        sharing = state
+        // What arrived from other phones shows up.
+        if finished {
+            reload()
+            receiptQueue.wake()
+        }
+    }
+
+    func syncNow() {
+        Task { await connection.sync() }
+    }
+
+    /// Called by iOS when it wakes the app by itself.
+    func backgroundSync() async {
+        BackgroundSync.ask(after: 4 * 60 * 60)
+        await connection.sync()
     }
 
     static func make() -> AppModel? {
@@ -118,6 +167,7 @@ final class AppModel {
             motion.added(before: MotionMemory.entryIds(before), after: MotionMemory.entryIds(after))
         }
         receiptQueue.wake()
+        Task { await connection.localChanged() }
         return true
     }
 
@@ -137,6 +187,14 @@ final class AppModel {
 
     func setForeground(_ active: Bool) {
         receiptQueue.setActive(active)
+        let left = foreground && !active
+        foreground = active
+        if active {
+            syncNow()
+        } else if left && sharing.kind != .local {
+            let connection = connection
+            hold.run { await connection.sync() }
+        }
     }
 
     // MARK: Family
@@ -144,8 +202,9 @@ final class AppModel {
     /// Every way in (scanned, opened or pasted) ends here. Nothing changes without confirming.
     func receive(link: String) {
         do {
-            let invited = try Invitation.parse(link)
-            invitationPrompt = .confirm(invited, JoinEffect.of(invited, current: family, hasTrips: !trips.isEmpty))
+            let invite = try Invitation.read(link)
+            invitationPrompt = .confirm(
+                invite, JoinEffect.of(invite.family, current: family, hasTrips: !trips.isEmpty))
         } catch {
             invitationPrompt = .rejected(Self.message(for: error))
         }
@@ -155,9 +214,33 @@ final class AppModel {
         invitationPrompt = nil
     }
 
-    func join(_ invited: Family) {
+    func join(_ invite: Invite) {
+        let invited = invite.family
         if family?.id != invited.id { saveFamily(invited) }
-        invitationPrompt = family?.id == invited.id ? .joined(invited) : nil
+        guard family?.id == invited.id else {
+            invitationPrompt = nil
+            return
+        }
+        guard invite.drive else {
+            invitationPrompt = .joined(invited)
+            return
+        }
+        if let id = invite.iosClientId { Task { await connection.setClientId(id) } }
+        invitationPrompt = sharing.kind == .drive ? .joined(invited) : .driveSignIn(invited)
+    }
+
+    /// Only after the person has seen the server's name and agreed.
+    func joinServer(_ invite: Invite) async -> Problem? {
+        guard let server = invite.server else { return nil }
+        do {
+            let joined = try await connection.connectServer(server.url, code: server.code, invited: invite.family)
+            reload()
+            syncNow()
+            invitationPrompt = .joined(joined)
+            return nil
+        } catch {
+            return await connection.problem(of: error)
+        }
     }
 
     func createFamily(name: String) {
@@ -173,12 +256,13 @@ final class AppModel {
             report("No se ha podido guardar la familia.")
         }
         reload()
+        Task { await connection.familyChanged() }
     }
 
     private static func message(for error: any Error) -> String {
         switch error as? InvitationError {
         case .version: "Esta invitación es de otra versión de Carlos Travels. Actualiza la app y vuelve a intentarlo."
-        case .name, .familyId, .duplicate, .encoding:
+        case .name, .familyId, .duplicate, .encoding, .server, .code:
             "La invitación está mal formada. Pide que te la envíen otra vez."
         case .notInvitation, nil: "Esto no es una invitación de Carlos Travels."
         }

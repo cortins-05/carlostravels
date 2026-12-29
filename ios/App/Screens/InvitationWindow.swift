@@ -1,4 +1,5 @@
 import CarlosCore
+import CarlosStore
 import SwiftUI
 import UIKit
 
@@ -31,6 +32,8 @@ enum InvitationWindow {
 private struct InvitationView: View {
     let prompt: InvitationPrompt
     @Environment(AppModel.self) var model
+    @State var working = false
+    @State var problem: Problem?
 
     var body: some View {
         ScrollView {
@@ -51,23 +54,13 @@ private struct InvitationView: View {
                     title("Enlace no válido")
                     text(message)
                     Button("Vale") { model.dismissInvitation() }.buttonStyle(ActionButtonStyle())
-                case .confirm(let family, .alreadyMember):
-                    title("Ya estás en esta familia")
-                    text("No cambia nada en \"\(model.family?.name ?? family.name)\".")
-                    Button("Vale") { model.dismissInvitation() }.buttonStyle(ActionButtonStyle())
-                case .confirm(let family, .join(let current, let sharesTrips)):
-                    title("¿Unirte a esta familia?")
-                    Text(verbatim: family.name).appFont(.title, 30).foregroundStyle(Theme.tealAccent)
-                        .multilineTextAlignment(.center)
-                    if let current {
-                        text("Ahora estás en \"\(current.name)\" y pasarás a la nueva.")
-                    }
-                    if sharesTrips {
-                        text("Los viajes que ya tienes en este iPhone pasarán a compartirse con esta familia. No se borra nada.")
-                    }
-                    text("Todavía no se comparte ningún viaje: falta conectar la sincronización.")
-                    Button("Unirme") { model.join(family) }.buttonStyle(ActionButtonStyle())
-                    Button("Cancelar") { model.dismissInvitation() }
+                case .confirm(let invite, let effect):
+                    confirm(invite, effect)
+                case .driveSignIn(let family):
+                    title("Entra con la cuenta de la familia")
+                    text("Vuestra familia usa Google Drive: entra con su cuenta para ver los viajes de \"\(family.name)\".")
+                    DriveSignInView { model.dismissInvitation() }
+                    Button("Ahora no") { model.dismissInvitation() }
                         .buttonStyle(ActionButtonStyle(fill: Theme.card, text: Theme.tealAccent))
                 }
             }
@@ -76,6 +69,64 @@ private struct InvitationView: View {
             .frame(maxWidth: .infinity)
         }
         .background(Theme.paper)
+    }
+
+    @ViewBuilder
+    private func confirm(_ invite: Invite, _ effect: JoinEffect) -> some View {
+        let family = invite.family
+        if let server = invite.server {
+            if model.sharing.server == server.url, effect == .alreadyMember {
+                title("Ya estás conectado")
+                text("Ya estás conectado a ese servidor. No cambia nada.")
+                Button("Vale") { model.dismissInvitation() }.buttonStyle(ActionButtonStyle())
+            } else {
+                title("Esta invitación quiere copiar tus viajes en este servidor")
+                Text(verbatim: ServerAddress.host(server.url)).appFont(.title, 30).foregroundStyle(Theme.berryAccent)
+                    .multilineTextAlignment(.center)
+                    .textSelection(.enabled)
+                text("Sigue solo si es el servidor de tu familia y te lo ha enviado alguien de ella. Todo lo que hay en este móvil, fotos incluidas, se subirá ahí.")
+                if model.sharing.kind != .local, model.sharing.server != server.url {
+                    text("Ahora compartes en otro sitio (\(model.sharing.place)). Dejarás de hacerlo allí; no se borra nada.")
+                }
+                Text(verbatim: family.name).appFont(.title, 24).foregroundStyle(Theme.tealAccent)
+                if let problem { text(problem.spanish) }
+                Button(working ? "Un momento…" : "Sí, es el de mi familia") {
+                    working = true
+                    problem = nil
+                    Task {
+                        problem = await model.joinServer(invite)
+                        working = false
+                    }
+                }
+                .buttonStyle(ActionButtonStyle())
+                .disabled(working)
+                cancel
+            }
+        } else if effect == .alreadyMember, !(invite.drive && model.sharing.kind != .drive) {
+            title("Ya estás en esta familia")
+            text("No cambia nada en \"\(model.family?.name ?? family.name)\".")
+            Button("Vale") { model.dismissInvitation() }.buttonStyle(ActionButtonStyle())
+        } else {
+            title("¿Unirte a la familia \"\(family.name)\"?")
+            text("La invitación solo dice a qué familia unirte; no da acceso a nada por sí sola. Únete solo si te la ha enviado alguien de tu familia.")
+            if case .join(let current, let sharesTrips) = effect {
+                if let current { text("Ahora estás en la familia \"\(current.name)\".") }
+                if sharesTrips {
+                    text("Los viajes de este móvil pasarán a compartirse con la nueva familia cuando se conecte la sincronización. No se borra nada.")
+                }
+            }
+            if invite.drive {
+                text("Vuestra familia usa Google Drive: después te pediremos entrar con su cuenta.")
+            }
+            Button("Unirme") { model.join(invite) }.buttonStyle(ActionButtonStyle())
+            cancel
+        }
+    }
+
+    private var cancel: some View {
+        Button("Cancelar") { model.dismissInvitation() }
+            .buttonStyle(ActionButtonStyle(fill: Theme.card, text: Theme.tealAccent))
+            .disabled(working)
     }
 
     private func title(_ value: String) -> some View {
