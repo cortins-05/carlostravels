@@ -1,0 +1,40 @@
+# Conexión: dónde se comparten los viajes
+
+Cada familia elige una opción en **Mi familia → Conexión**. Las dos apps ofrecen las mismas.
+
+| Opción | Qué necesita |
+|---|---|
+| **Solo en este móvil** | Nada. Es la opción inicial; no comparte ni hace copia. |
+| **Google Drive** | La cuenta de Google de la familia y un proyecto de Google Cloud |
+| **Servidor propio** | La dirección del servidor y un código de emparejamiento |
+
+La lógica de sincronización es una sola. Cambia únicamente la implementación de `SyncTransport`.
+
+## Reglas comunes
+
+- **Un asistente paso a paso** para cada opción, con textos sencillos, enlaces directos y una comprobación al final de cada paso.
+- **Botón "Probar conexión"** que dice qué falla y cómo arreglarlo: sin internet, dirección errónea, certificado no válido, código caducado, permiso denegado, sin espacio.
+- La configuración la hace una persona. Los demás la reciben **con el QR o el enlace** y solo confirman, además de iniciar sesión si es Drive.
+- Las credenciales de cada móvil se guardan en Android Keystore o en el Llavero de iOS. Nunca en los registros, las copias ni el repositorio.
+- El estado siempre es visible: última sincronización, elementos pendientes, espacio usado y último error.
+- **Cambiar de opción no pierde nada.** Antes de cambiar se explica qué pasará; después, cada móvil vuelve a subir al sitio nuevo todo lo que tiene en local, incluidos los originales. Lo guardado en el sitio anterior no se borra.
+- Si en el sitio anterior hay originales que este móvil no tiene, se ofrece descargarlos antes de cambiar.
+
+## Google Drive
+
+Permiso `drive.file`. No se usa ninguna clave de API ni secreto de cliente.
+
+- Android: se autoriza con el proyecto de Google Cloud en el que se han registrado el nombre del paquete y el SHA-1 de la firma. La app muestra ambos datos con un botón para copiarlos.
+- iOS: se introduce el **ID de cliente de iOS**, que no es secreto. Se inicia sesión en el navegador del sistema con PKCE. La app muestra su identificador de paquete real, que puede cambiar al firmarla con una cuenta gratuita.
+- El ID de cliente de iOS viaja en la invitación para no tener que escribirlo en cada iPhone.
+
+## Servidor propio
+
+- Dirección con **dominio y puerto**, por ejemplo `https://viajes.example.com:8443`. Sin puerto se usa el 443.
+- **Solo HTTPS**, con certificado válido. No se ofrece ignorar errores de certificado.
+- Al escribirla se normaliza y se valida: sin usuario, contraseña, consulta ni fragmento.
+- El primer móvil usa un código de un solo uso que da el servidor. Los demás se unen con una invitación de un solo uso y con caducidad.
+- Desde la app se ven los móviles conectados y se puede quitar el acceso a uno.
+- En el servidor, el dominio y los puertos se eligen en el archivo `.env` o con un instalador interactivo.
+
+La instalación del servidor se explica en `docs/servidor.md`.
