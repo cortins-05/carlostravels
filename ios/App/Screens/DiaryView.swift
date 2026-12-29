@@ -41,29 +41,33 @@ struct DiaryView: View {
     @Binding var sheet: TripSheet?
     @Environment(AppModel.self) var model
     @Environment(\.accessibilityReduceMotion) var reduceMotion
-    /// Direction of the last day change.
-    @State var forward = true
+    /// The page on screen.
+    @State var pageId: String?
+    @State var memory = ScrollMemory()
 
-    private var selected: String {
+    init(state: TripState, day: Binding<String>, sheet: Binding<TripSheet?>) {
+        self.state = state
+        _day = day
+        _sheet = sheet
+        // Set from the start, so that the first layout does not report the first day.
+        _pageId = State(initialValue: Self.shown(day.wrappedValue, in: state))
+    }
+
+    private static func shown(_ day: String, in state: TripState) -> String {
         if state.days.contains(day) { return day }
         let today = CalendarDay(date: Date(), timeZone: .current).text
         return state.days.contains(today) ? today : (state.days.first ?? today)
     }
 
+    private var selected: String { Self.shown(day, in: state) }
+
     var body: some View {
-        let entries = DiaryEntry.of(state, day: selected)
-        ScrollView {
-            VStack(spacing: 14) {
-                ScreenHeader(title: state.trip.value.name, subtitle: subtitle)
-                dayTabs
-                ZStack(alignment: .top) {
-                    page(entries)
-                        .id(selected)
-                        .transition(pageTransition)
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 90)
+        VStack(spacing: 14) {
+            ScreenHeader(title: state.trip.value.name, subtitle: subtitle)
+                .padding(.horizontal, 20)
+            dayTabs
+                .padding(.horizontal, 20)
+            pages
         }
         .background(Theme.paper)
         .overlay(alignment: .bottom) {
@@ -78,9 +82,34 @@ struct DiaryView: View {
         }
     }
 
-    private func page(_ entries: [DiaryEntry]) -> some View {
-        VStack(spacing: 14) {
-            dayTitle
+    /// One page per day, turned by swiping. Only the neighbours of the one on screen are built.
+    private var pages: some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 0) {
+                ForEach(state.days, id: \.self) { value in
+                    DayPage(day: value, memory: memory) { page(value) }
+                        .containerRelativeFrame([.horizontal, .vertical])
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollIndicators(.hidden)
+        .scrollPosition(id: $pageId)
+        // Only once the page rests: a tap on a far tab passes over other days.
+        .onScrollPhaseChange { _, phase in
+            if phase == .idle, let pageId, pageId != selected { day = pageId }
+        }
+        .onChange(of: selected) { _, value in
+            guard pageId != value else { return }
+            withAnimation(reduceMotion ? nil : Motion.page) { pageId = value }
+        }
+    }
+
+    private func page(_ value: String) -> some View {
+        let entries = DiaryEntry.of(state, day: value)
+        return VStack(spacing: 14) {
+            dayTitle(value)
             if entries.isEmpty {
                 EmptyState(
                     symbol: "book", title: "Página en blanco",
@@ -88,20 +117,17 @@ struct DiaryView: View {
             }
             LazyVStack(spacing: 18) {
                 ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-                    row(entry, index: index).transition(Motion.peel(reduceMotion: reduceMotion))
+                    row(entry, index: index, day: value).transition(Motion.peel(reduceMotion: reduceMotion))
                 }
             }
             .animation(Motion.remove, value: entries.map(\.id))
         }
     }
 
-    /// The new day slides in from its side; the old one fades away.
-    private var pageTransition: AnyTransition {
-        reduceMotion
-            ? .opacity
-            : .asymmetric(
-                insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
-                removal: .opacity)
+    /// Moves to the previous or next day, for VoiceOver.
+    private func turn(_ step: Int) {
+        guard let index = state.days.firstIndex(of: selected), state.days.indices.contains(index + step) else { return }
+        day = state.days[index + step]
     }
 
     private var subtitle: String {
@@ -121,14 +147,16 @@ struct DiaryView: View {
                 }
             }
             .onAppear { proxy.scrollTo(selected) }
+            .onChange(of: selected) { _, value in
+                withAnimation(reduceMotion ? nil : Motion.page) { proxy.scrollTo(value, anchor: .center) }
+            }
         }
     }
 
     private func dayTab(_ value: String) -> some View {
         let isSelected = value == selected
         return Button {
-            forward = value > selected
-            withAnimation(reduceMotion ? Motion.fade : Motion.page) { day = value }
+            day = value
         } label: {
             VStack(spacing: 0) {
                 Text(CalendarDay.short(value)).appFont(.bold, 15)
@@ -143,20 +171,22 @@ struct DiaryView: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    private var dayTitle: some View {
-        let index = (state.days.firstIndex(of: selected) ?? 0) + 1
-        let place = state.dayPlace(selected)
-        let weekday = CalendarDay.weekday(selected)
+    private func dayTitle(_ value: String) -> some View {
+        let index = (state.days.firstIndex(of: value) ?? 0) + 1
+        let place = state.dayPlace(value)
+        let weekday = CalendarDay.weekday(value)
         return HStack(alignment: .firstTextBaseline) {
             Text(place.map { "\(weekday) en \($0)" } ?? weekday).appFont(.title, 24).foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
+                .accessibilityAction(named: "Día anterior") { turn(-1) }
+                .accessibilityAction(named: "Día siguiente") { turn(1) }
             Spacer()
             Text("página \(index) de \(state.days.count)").appFont(.hand, 21).foregroundStyle(Theme.berryAccent)
         }
     }
 
     @ViewBuilder
-    private func row(_ entry: DiaryEntry, index: Int) -> some View {
+    private func row(_ entry: DiaryEntry, index: Int, day: String) -> some View {
         switch entry {
         case .photos(let photos):
             HStack(alignment: .top, spacing: 14) {
@@ -173,13 +203,13 @@ struct DiaryView: View {
         case .note(let note):
             entrance(.note, note.id) { _ in
                 NoteCard(note: note.value, author: state.name(of: note.value.authorId)) {
-                    sheet = .note(note, day: selected)
+                    sheet = .note(note, day: day)
                 }
             }
         case .place(let place):
             entrance(.stamp, place.id) { _ in
                 PlaceCard(place: place.value, author: state.name(of: place.value.authorId)) {
-                    sheet = .place(place, day: selected)
+                    sheet = .place(place, day: day)
                 }
             }
         case .expense(let expense):
@@ -198,6 +228,41 @@ struct DiaryView: View {
         Entrance(
             style, fresh: model.motion.isFresh(id), delay: MotionTiming.afterSheet,
             entered: { model.motion.entered(id) }, content: content)
+    }
+}
+
+/// Where each page was left, so that coming back to a day does not start at the top.
+@MainActor
+final class ScrollMemory {
+    var offsets: [String: CGFloat] = [:]
+}
+
+private struct DayPage<Content: View>: View {
+    let day: String
+    let memory: ScrollMemory
+    let content: Content
+    /// Read before the new page reports its own position, which is the top.
+    @State var saved: CGFloat
+    @State var position = ScrollPosition()
+
+    init(day: String, memory: ScrollMemory, @ViewBuilder content: () -> Content) {
+        self.day = day
+        self.memory = memory
+        self.content = content()
+        _saved = State(initialValue: memory.offsets[day] ?? 0)
+    }
+
+    var body: some View {
+        ScrollView {
+            content
+                .padding(.horizontal, 20)
+                .padding(.bottom, 90)
+        }
+        .scrollPosition($position)
+        .onAppear { if saved > 0 { position.scrollTo(y: saved) } }
+        .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y + $0.contentInsets.top }) { _, offset in
+            memory.offsets[day] = offset
+        }
     }
 }
 
