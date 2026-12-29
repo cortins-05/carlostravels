@@ -244,6 +244,29 @@ class SharedVectorsTest {
         }
     }
 
+    /** Version 2 and the mark of a Drive family. */
+    @Test
+    fun invitationsWithAServer() {
+        val vectors = load("invitaciones-v2.json")
+        fun kotlinx.serialization.json.JsonElement.server() = text("server")?.let { ServerInvitation(it, text("code")!!) }
+        vectors.list("valid").forEach {
+            val expected = Invitation.Result.Ok(
+                Family(it.text("familyId")!!, it.text("familyName")!!), it.server(), it.text("drive") == "true",
+            )
+            assertEquals(it.text("name"), expected, Invitation.parse(it.text("link")!!))
+        }
+        vectors.list("invalid").forEach {
+            val error = Invitation.Error.valueOf(it.text("error")!!.uppercase())
+            assertEquals(it.text("name"), Invitation.Result.Rejected(error), Invitation.parse(it.text("link")!!))
+        }
+        vectors.list("build").forEach {
+            val family = Family(it.text("familyId")!!, it.text("familyName")!!)
+            val drive = it.text("drive") == "true"
+            assertEquals(it.text("https"), Invitation.https(family, it.server(), drive))
+            assertEquals(it.text("app"), Invitation.app(family, it.server(), drive))
+        }
+    }
+
     @Test
     fun `no invitation text can crash the parser`() {
         val random = Random(11)

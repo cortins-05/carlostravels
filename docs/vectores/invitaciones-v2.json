@@ -1,0 +1,242 @@
+{
+  "valid": [
+    {
+      "name": "server, https",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Casa",
+      "server": "https://casa.midominio.es",
+      "code": "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+    },
+    {
+      "name": "server, app scheme",
+      "link": "carlostravels://unirse?v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Casa",
+      "server": "https://casa.midominio.es",
+      "code": "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+    },
+    {
+      "name": "server with a port",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es%3A8443&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Casa",
+      "server": "https://casa.midominio.es:8443",
+      "code": "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+    },
+    {
+      "name": "server, unknown parameters are ignored",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567&x=1",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Casa",
+      "server": "https://casa.midominio.es",
+      "code": "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+    },
+    {
+      "name": "server, address left unencoded",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https://casa.midominio.es&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Casa",
+      "server": "https://casa.midominio.es",
+      "code": "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+    },
+    {
+      "name": "drive family",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&t=drive",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Casa",
+      "drive": true
+    },
+    {
+      "name": "unknown service in version 1 is ignored",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&t=ftp",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Casa"
+    },
+    {
+      "name": "version 1 ignores a server and a code",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=nada&c=1",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Casa"
+    }
+  ],
+  "invalid": [
+    {
+      "name": "server address: http server",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=http%3A%2F%2Fcasa.midominio.es&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "error": "server"
+    },
+    {
+      "name": "server address: user in the address",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fyo%40casa.midominio.es&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "error": "server"
+    },
+    {
+      "name": "server address: host after a user",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es%40otro.sitio.es&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "error": "server"
+    },
+    {
+      "name": "server address: path",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es%2Fx&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "error": "server"
+    },
+    {
+      "name": "server address: trailing slash",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es%2F&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "error": "server"
+    },
+    {
+      "name": "server address: query",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es%3Fa%3D1&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "error": "server"
+    },
+    {
+      "name": "server address: fragment",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es%23a&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "error": "server"
+    },
+    {
+      "name": "server address: uppercase host",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2FCasa.midominio.es&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "error": "server"
+    },
+    {
+      "name": "server address: default port written",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es%3A443&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "error": "server"
+    },
+    {
+      "name": "server address: port zero",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es%3A0&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "error": "server"
+    },
+    {
+      "name": "server address: port too big",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es%3A70000&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "error": "server"
+    },
+    {
+      "name": "server address: port with a leading zero",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es%3A08443&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "error": "server"
+    },
+    {
+      "name": "server address: empty port",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es%3A&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "error": "server"
+    },
+    {
+      "name": "server address: IPv4",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2F192.168.1.20&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "error": "server"
+    },
+    {
+      "name": "server address: IPv6",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2F%5B%3A%3A1%5D&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "error": "server"
+    },
+    {
+      "name": "server address: single label",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fservidor&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "error": "server"
+    },
+    {
+      "name": "server address: trailing dot",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es.&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "error": "server"
+    },
+    {
+      "name": "server address: no scheme",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=casa.midominio.es&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "error": "server"
+    },
+    {
+      "name": "server address: space",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es%20&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "error": "server"
+    },
+    {
+      "name": "server address: backslash",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es%5Cx&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "error": "server"
+    },
+    {
+      "name": "server address: non ASCII host",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcaf%C3%A9.midominio.es&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "error": "server"
+    },
+    {
+      "name": "server address: empty",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "error": "server"
+    },
+    {
+      "name": "no server",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "error": "server"
+    },
+    {
+      "name": "no code",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es",
+      "error": "code"
+    },
+    {
+      "name": "code: 31 characters",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ23456",
+      "error": "code"
+    },
+    {
+      "name": "code: 33 characters",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567A",
+      "error": "code"
+    },
+    {
+      "name": "code: lowercase",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es&c=abcdefghijklmnopqrstuvwxyz234567",
+      "error": "code"
+    },
+    {
+      "name": "code: a zero",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234560",
+      "error": "code"
+    },
+    {
+      "name": "code: a one",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234561",
+      "error": "code"
+    },
+    {
+      "name": "code: line break",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567%0A",
+      "error": "code"
+    },
+    {
+      "name": "repeated server",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567&s=https%3A%2F%2Fotro.midominio.es",
+      "error": "duplicate"
+    },
+    {
+      "name": "repeated code",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "error": "duplicate"
+    }
+  ],
+  "build": [
+    {
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Casa",
+      "server": "https://casa.midominio.es:8443",
+      "code": "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "https": "https://cortins-05.github.io/carlostravels/unirse/#v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es%3A8443&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "app": "carlostravels://unirse?v=2&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&s=https%3A%2F%2Fcasa.midominio.es%3A8443&c=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+    },
+    {
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Casa",
+      "drive": true,
+      "https": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&t=drive",
+      "app": "carlostravels://unirse?v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&t=drive"
+    }
+  ]
+}

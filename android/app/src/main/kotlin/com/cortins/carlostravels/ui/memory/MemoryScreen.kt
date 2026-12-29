@@ -1,9 +1,6 @@
 package com.cortins.carlostravels.ui.memory
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,9 +25,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -53,7 +53,7 @@ import com.cortins.carlostravels.ui.components.PrimaryButton
 import com.cortins.carlostravels.ui.motion.Motion
 import com.cortins.carlostravels.ui.motion.rememberProgress
 import com.cortins.carlostravels.ui.motion.touchCompletes
-import com.cortins.carlostravels.ui.theme.Palette
+import com.cortins.carlostravels.ui.theme.Theme
 import com.cortins.carlostravels.ui.theme.Type
 
 /** Up to [count] photos taking turns between days, so that the collage covers the whole trip. */
@@ -85,37 +85,37 @@ fun MemoryScreen(
     val time = rememberProgress(play, Motion.COLLAGE, linear = true)
     LaunchedEffect(Unit) { if (play) onShown() }
     Column(
-        modifier.fillMaxSize().background(Palette.Teal).touchCompletes(time)
+        modifier.fillMaxSize().background(Theme.colors.teal).touchCompletes(time)
             .verticalScroll(rememberScrollState()),
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 14.dp, top = 14.dp)) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.memory_overline), style = Type.hand(24), color = Palette.Sun)
+                Text(stringResource(R.string.memory_overline), style = Type.hand(24), color = Theme.colors.sunOnTeal)
                 Text(
                     state.trip.value.name,
-                    style = Type.heading(40), color = Palette.White,
+                    style = Type.heading(40), color = Theme.colors.onFill,
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
                     Dates.range(state.trip.value.startDate, state.trip.value.endDate),
-                    style = Type.small, color = Palette.White,
+                    style = Type.small, color = Theme.colors.onFill,
                 )
             }
-            Box(Modifier.padding(top = 4.dp).size(48.dp).background(Palette.White, CircleShape)) {
+            Box(Modifier.padding(top = 4.dp).size(48.dp).background(Theme.colors.card, CircleShape)) {
                 IconAction(AppIcons.Share, stringResource(R.string.share_memory), { if (exportProgress == null) onShare() })
             }
         }
         if (exportProgress != null) {
             Text(
                 stringResource(R.string.exporting, exportProgress),
-                style = Type.bold, color = Palette.Sun,
+                style = Type.bold, color = Theme.colors.sunOnTeal,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
             )
         }
         if (collage.isEmpty()) {
             Text(
                 stringResource(R.string.memory_empty),
-                style = Type.hand(26), color = Palette.White,
+                style = Type.hand(26), color = Theme.colors.onFill,
                 modifier = Modifier.padding(32.dp),
             )
         } else {
@@ -167,7 +167,7 @@ fun MemoryScreen(
         }
         FlowRow(
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp)
-                .clip(RoundedCornerShape(12.dp)).background(Palette.White).padding(vertical = 12.dp),
+                .clip(RoundedCornerShape(12.dp)).background(Theme.colors.card).padding(vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceAround,
         ) {
             val base = state.trip.value.baseCurrency
@@ -187,8 +187,8 @@ private fun SeePhotos(count: Int, onClick: () -> Unit, modifier: Modifier = Modi
     PrimaryButton(
         pluralStringResource(R.plurals.see_photos, count, count),
         onClick = onClick,
-        color = Palette.Sun,
-        contentColor = Palette.Ink,
+        color = Theme.colors.sun,
+        contentColor = Theme.colors.onSun,
         modifier = modifier,
     )
 }
@@ -204,7 +204,7 @@ private fun Stat(value: String, label: String) {
 @Composable
 fun GalleryScreen(state: TripState, onOpen: (String) -> Unit, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
-    Column(Modifier.fillMaxSize().background(Palette.Paper).windowInsetsPadding(WindowInsets.safeDrawing)) {
+    Column(Modifier.fillMaxSize().background(Theme.colors.paper).windowInsetsPadding(WindowInsets.safeDrawing)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp)) {
             IconAction(AppIcons.Close, stringResource(R.string.close), onClose)
             Text(stringResource(R.string.gallery_title), style = Type.heading(22), modifier = Modifier.padding(start = 8.dp))

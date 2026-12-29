@@ -79,7 +79,7 @@ class FamilyScreenTest {
     @Test
     fun `the screen says that nothing is shared yet`() {
         show(null)
-        compose.onNodeWithText("De momento los viajes no se comparten", substring = true).assertExists()
+        compose.onNodeWithText("Ahora los viajes no se comparten", substring = true).assertExists()
         compose.onNodeWithText("Crear familia").assertExists()
         shoot("familia-inicio")
     }

@@ -1,9 +1,9 @@
 package com.cortins.carlostravels.ui.trip
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,9 +39,9 @@ import androidx.compose.ui.unit.dp
 import com.cortins.carlostravels.R
 import com.cortins.carlostravels.ui.components.AppIcons
 import com.cortins.carlostravels.ui.motion.pressable
-import com.cortins.carlostravels.ui.theme.Palette
+import com.cortins.carlostravels.ui.theme.DarkBackdrop
+import com.cortins.carlostravels.ui.theme.Theme
 import com.cortins.carlostravels.ui.theme.Type
-import androidx.compose.runtime.CompositionLocalProvider
 
 enum class Tab(val label: Int) {
     DIARY(R.string.tab_diary),
@@ -60,13 +62,14 @@ enum class Tab(val label: Int) {
 /** The content of a tab above the bottom bar, keeping clear of the system bars. */
 @Composable
 fun TripScaffold(tab: Tab, onTab: (Tab) -> Unit, content: @Composable () -> Unit) {
-    val background = if (tab == Tab.MEMORY) Palette.Teal else Palette.Paper
+    val background = if (tab == Tab.MEMORY) Theme.colors.teal else Theme.colors.paper
+    if (tab == Tab.MEMORY) DarkBackdrop()
     Column(Modifier.fillMaxSize().background(background)) {
         Box(
             Modifier.weight(1f).fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
         ) { content() }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Line))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Theme.colors.line))
         BottomBar(tab, onTab)
     }
 }
@@ -77,18 +80,25 @@ private fun BottomBar(selected: Tab, onTab: (Tab) -> Unit) {
     // Four labels share the width: beyond this size they would be cut.
     CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f))) {
         Row(
-            Modifier.fillMaxWidth().background(Palette.White)
+            Modifier.fillMaxWidth().background(Theme.colors.card)
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(vertical = 8.dp, horizontal = 6.dp),
             horizontalArrangement = Arrangement.SpaceAround,
         ) {
             Tab.entries.forEach { tab ->
                 val active = tab == selected
-                val color: Color = if (active) Palette.White else Palette.Muted
+                val color: Color = if (active) Theme.colors.onFill else Theme.colors.muted
                 val interaction = remember { MutableInteractionSource() }
                 Column(
                     Modifier.weight(1f).pressable(interaction).padding(horizontal = 3.dp).heightIn(min = 54.dp).clip(RoundedCornerShape(14.dp))
-                        .background(if (active) Palette.Teal else Color.Transparent)
+                        .background(if (active) Theme.colors.teal else Color.Transparent)
+                        .then(
+                            if (active && Theme.colors.dark) {
+                                Modifier.border(1.dp, Theme.colors.selectedRing, RoundedCornerShape(14.dp))
+                            } else {
+                                Modifier
+                            },
+                        )
                         .selectable(
                             selected = active, interactionSource = interaction, indication = LocalIndication.current,
                             role = Role.Tab,

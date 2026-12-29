@@ -14,6 +14,7 @@ import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withTranslation
 import com.cortins.carlostravels.R
+import com.cortins.carlostravels.spanishResources
 import com.cortins.carlostravels.data.media.ImageMath
 import com.cortins.carlostravels.domain.Dates
 import com.cortins.carlostravels.domain.Ledger
@@ -32,7 +33,9 @@ import kotlin.math.max
  * The memory of a trip as a PDF: cover, each day's photos, notes and places, then the accounts.
  * One page is drawn at a time and one photo is decoded at a time.
  */
-class MemoryPdf(private val context: Context, private val photoFile: (String) -> File) {
+class MemoryPdf(base: Context, private val photoFile: (String) -> File) {
+    private val context = base.createConfigurationContext(spanishResources())
+
 
     fun write(
         state: TripState,

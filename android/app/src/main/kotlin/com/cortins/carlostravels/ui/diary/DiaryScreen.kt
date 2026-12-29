@@ -1,17 +1,7 @@
 package com.cortins.carlostravels.ui.diary
 
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,11 +31,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -78,7 +78,8 @@ import com.cortins.carlostravels.ui.motion.entering
 import com.cortins.carlostravels.ui.motion.entrance
 import com.cortins.carlostravels.ui.motion.pageTurn
 import com.cortins.carlostravels.ui.motion.rememberEntrance
-import com.cortins.carlostravels.ui.theme.Palette
+import com.cortins.carlostravels.ui.theme.OnSun
+import com.cortins.carlostravels.ui.theme.Theme
 import com.cortins.carlostravels.ui.theme.Type
 
 class DiaryActions(
@@ -184,20 +185,20 @@ fun DiaryScreen(state: TripState, day: String, actions: DiaryActions, modifier: 
                 Row(
                     Modifier.fillMaxWidth().entrance(place.id, Entrance.STAMP).heightIn(min = 66.dp)
                         .clip(RoundedCornerShape(6.dp))
-                        .background(Palette.White).border(2.dp, Palette.Teal, RoundedCornerShape(6.dp))
+                        .background(Theme.colors.card).border(2.dp, Theme.colors.tealAccent, RoundedCornerShape(6.dp))
                         .clickable(role = Role.Button) { actions.openPlace(place.id) }
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Box(Modifier.size(44.dp).rotate(-10f).dashedCircle(Palette.Teal), contentAlignment = Alignment.Center) {
-                        Icon(AppIcons.Pin, null, Modifier.size(22.dp), tint = Palette.Teal)
+                    Box(Modifier.size(44.dp).rotate(-10f).dashedCircle(Theme.colors.tealAccent), contentAlignment = Alignment.Center) {
+                        Icon(AppIcons.Pin, null, Modifier.size(22.dp), tint = Theme.colors.tealAccent)
                     }
                     Column {
                         Text(place.value.name, style = Type.bold)
                         Text(
                             stringResource(R.string.place_by, name(place.value.authorId), Dates.time(place.value.visitedAt)),
-                            style = Type.small, color = Palette.Muted,
+                            style = Type.small, color = Theme.colors.muted,
                         )
                         place.value.comment?.let { Text(it, style = Type.body) }
                     }
@@ -207,7 +208,7 @@ fun DiaryScreen(state: TripState, day: String, actions: DiaryActions, modifier: 
                 Row(
                     Modifier.fillMaxWidth().entrance(expense.id, Entrance.TICKET).height(IntrinsicSize.Min)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Palette.Sky).clickable(role = Role.Button) { actions.openExpense(expense.id) }
+                        .background(Theme.colors.sky).clickable(role = Role.Button) { actions.openExpense(expense.id) }
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -216,10 +217,10 @@ fun DiaryScreen(state: TripState, day: String, actions: DiaryActions, modifier: 
                         Text(expense.value.title, style = Type.bold)
                         Text(
                             stringResource(R.string.paid_by_shared, name(expense.value.payerId), expense.value.participantIds.size),
-                            style = Type.small, color = Palette.Muted,
+                            style = Type.small, color = Theme.colors.muted,
                         )
                     }
-                    Box(Modifier.width(2.dp).fillMaxHeight().background(Palette.Dotted))
+                    Box(Modifier.width(2.dp).fillMaxHeight().background(Theme.colors.dotted))
                     val base = state.trip.value.baseCurrency
                     Text(
                         Ledger.baseAmount(expense.value, base)?.let { Money.format(it, base) }
@@ -253,7 +254,7 @@ private fun DayTabs(state: TripState, selected: String, onSelect: (String) -> Un
                 Modifier.width(82.dp * scale)
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
-                    .background(if (active) Palette.Paper else Palette.TabIdle)
+                    .background(if (active) Theme.colors.paper else Theme.colors.tabIdle)
                     .selectable(selected = active, role = Role.Tab) { onSelect(day) },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -266,7 +267,7 @@ private fun DayTabs(state: TripState, selected: String, onSelect: (String) -> Un
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 6.dp),
                 )
-                Box(Modifier.padding(top = 3.dp).height(3.dp).fillMaxWidth().background(if (active) Palette.Berry else Palette.TabIdle))
+                Box(Modifier.padding(top = 3.dp).height(3.dp).fillMaxWidth().background(if (active) Theme.colors.berryAccent else Theme.colors.tabIdle))
             }
         }
     }
@@ -289,7 +290,7 @@ private fun DayHeading(state: TripState, day: String, index: Int) {
         Text(
             stringResource(R.string.page_of, index + 1, state.days.size),
             style = Type.hand(21),
-            color = Palette.Berry,
+            color = Theme.colors.berryAccent,
             modifier = Modifier.align(Alignment.CenterVertically),
         )
     }
@@ -335,15 +336,17 @@ private fun PhotoPrint(
 
 @Composable
 private fun NoteCard(note: Record<Note>, author: String, onOpen: (String) -> Unit, modifier: Modifier) {
-    Column(
-        modifier.entrance(note.id, Entrance.NOTE).rotate(-1.5f).background(Palette.Sun)
-            .clickable(role = Role.Button) { onOpen(note.id) }
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        Text(note.value.text, style = Type.hand(22))
-        Text(
-            stringResource(R.string.note_by, author, Dates.time(note.value.createdAt)),
-            style = Type.small, color = Palette.Muted,
-        )
+    OnSun {
+        Column(
+            modifier.entrance(note.id, Entrance.NOTE).rotate(-1.5f).background(Theme.colors.sun)
+                .clickable(role = Role.Button) { onOpen(note.id) }
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            Text(note.value.text, style = Type.hand(22))
+            Text(
+                stringResource(R.string.note_by, author, Dates.time(note.value.createdAt)),
+                style = Type.small, color = Theme.colors.onSunMuted,
+            )
+        }
     }
 }

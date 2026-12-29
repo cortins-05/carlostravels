@@ -1,18 +1,25 @@
 package com.cortins.carlostravels
 
+import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import com.cortins.carlostravels.ui.AppRoot
+import com.cortins.carlostravels.ui.theme.applyWindowTheme
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        applyOverrideConfiguration(spanishResources())
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val bars = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
-        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        // Before the first frame, so that nothing of the other theme is ever seen.
+        val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        applyWindowTheme(container.settings.themeMode.value.isDark(night == Configuration.UI_MODE_NIGHT_YES))
         // Opening again from the recent apps list must not bring an old invitation back.
         val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (savedInstanceState == null && !fromHistory) receive(intent)
