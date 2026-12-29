@@ -1,0 +1,78 @@
+name: Server
+
+on:
+  push:
+    paths: ["server/**", "docs/vectores/merge.json", ".github/workflows/server.yml"]
+  pull_request:
+    paths: ["server/**", "docs/vectores/merge.json", ".github/workflows/server.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container: golang:1.27.5-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50
+    env:
+      GOTOOLCHAIN: local
+      GOFLAGS: -buildvcs=false
+    defaults:
+      run:
+        shell: bash
+        working-directory: server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Format
+        run: test -z "$(gofmt -l .)"
+      - name: Modules
+        run: |
+          go mod verify
+          go mod tidy -diff
+      - name: Vet
+        run: go vet ./...
+      - name: Tests with race detector
+        run: CGO_ENABLED=1 go test -race -count=1 ./...
+      - name: Known vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Installer checks
+        run: |
+          shellcheck instalar.sh
+          printf '1\nviajes.ci.test\n8443\n\n\n\n\n' | ./instalar.sh --simulacro
+      - name: Compose files
+        run: |
+          docker compose --env-file .env.example config -q
+          docker compose --env-file .env.example --profile caddy config -q
+      # Built and thrown away: nothing is published.
+      - name: Build images
+        run: |
+          docker build --platform linux/amd64 -t carlos-server:amd64 .
+          docker build --platform linux/arm64 -t carlos-server:arm64 .
+      - name: Container smoke test
+        run: |
+          docker run -d --name smoke --read-only --cap-drop ALL --security-opt no-new-privileges carlos-server:amd64
+          for _ in $(seq 1 30); do
+            docker exec smoke /carlos-server healthcheck && exit 0
+            sleep 1
+          done
+          docker logs smoke
+          exit 1
