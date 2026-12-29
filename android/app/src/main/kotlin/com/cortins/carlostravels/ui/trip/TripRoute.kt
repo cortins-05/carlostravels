@@ -50,9 +50,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.photopicker.activity.PickMultipleVisualMedia
 import androidx.photopicker.activity.PickVisualMedia
 import androidx.photopicker.activity.PickVisualMediaRequest
-import com.cortins.carlostravels.data.connection.Kind
 import com.cortins.carlostravels.AppContainer
 import com.cortins.carlostravels.R
+import com.cortins.carlostravels.data.Change
+import com.cortins.carlostravels.data.connection.Kind
 import com.cortins.carlostravels.data.newId
 import com.cortins.carlostravels.domain.Category
 import com.cortins.carlostravels.domain.EntityType
@@ -77,6 +78,7 @@ import com.cortins.carlostravels.ui.edit.PhotoEditor
 import com.cortins.carlostravels.ui.edit.PlaceEditor
 import com.cortins.carlostravels.ui.edit.Prefill
 import com.cortins.carlostravels.ui.edit.expenseFrom
+import com.cortins.carlostravels.ui.expenses.CategoriesScreen
 import com.cortins.carlostravels.ui.expenses.ExpensesActions
 import com.cortins.carlostravels.ui.expenses.ExpensesScreen
 import com.cortins.carlostravels.ui.map.GeoPoint
@@ -116,6 +118,7 @@ private object Editor {
     const val PHOTO = "photo"
     const val ORIGINAL = "original"
     const val GALLERY = "gallery"
+    const val CATEGORIES = "categories"
     const val TRIP = "trip"
 
     /** Confirm a ticket with its reading. */
@@ -276,6 +279,7 @@ fun TripRoute(
                                     PickVisualMediaRequest.Builder().setMediaType(PickVisualMedia.ImageOnly).build(),
                                 )
                             },
+                            categories = { editor = Editor.CATEGORIES },
                             review = { editor = "${Editor.REVIEW}:$it" },
                             fillByHand = { editor = "${Editor.BY_HAND}:$it" },
                             downloadModel = container::downloadModel,
@@ -389,6 +393,12 @@ private fun EditorContent(
             }
         }
     }
+    // The new categories of the expense being saved: written with it or not at all.
+    var created: Map<String, Category> = emptyMap()
+    suspend fun saveExpense(expenseId: String, expense: Expense) {
+        val categories = created.map { Change.put(EntityType.CATEGORY, tripId, it.key, it.value) }
+        container.repository.write(categories + Change.put(EntityType.EXPENSE, tripId, expenseId, expense))
+    }
     val near = remember { Stops.of(state).lastOrNull()?.let { GeoPoint(it.lat, it.lng) } }
     fun blankExpense() = Expense(
         authorId = me, payerId = me, title = "", amountMinor = 0, currency = state.trip.value.baseCurrency,
@@ -491,6 +501,12 @@ private fun EditorContent(
             }
         }
 
+        Editor.CATEGORIES -> CategoriesScreen(
+            state,
+            onSave = { categoryId, category -> container.put(EntityType.CATEGORY, tripId, categoryId, category) },
+            onClose = close,
+        )
+
         Editor.GALLERY -> GalleryScreen(state, { open("${Editor.PHOTO}:$it") }, close)
 
         Editor.EXPENSE -> {
@@ -501,7 +517,12 @@ private fun EditorContent(
                 state, initial,
                 title = stringResource(if (record == null) R.string.new_expense else R.string.edit_expense),
                 prefill = Prefill.NONE, hint = null, lookingForHint = false, alreadyConfirmed = false,
-                onSave = { save(new(id), it.day.takeIf { day -> day != record?.value?.day }) { container.repository.put(EntityType.EXPENSE, tripId, id ?: newEntityId, it) } },
+                onSave = {
+                    save(new(id), it.day.takeIf { day -> day != record?.value?.day }) {
+                        saveExpense(id ?: newEntityId, it)
+                    }
+                },
+                onCreate = { created = it },
                 onDelete = record?.let { { delete(EntityType.EXPENSE, it.id) } },
                 onDiscardReceipt = null,
                 onClose = close,
@@ -516,7 +537,8 @@ private fun EditorContent(
             val proposal = remember {
                 state.pending.firstOrNull { it.receipt.id == id }?.proposal?.let {
                     ReceiptProposal(
-                        it.merchant, it.date, it.amountMinor, it.currency, it.category, it.items.orEmpty(),
+                        it.merchant, it.date, it.amountMinor, it.currency, it.category, it.suggestedCategory,
+                        it.items.orEmpty(),
                     )
                 }
             }
@@ -528,7 +550,7 @@ private fun EditorContent(
             var looking by remember { mutableStateOf(!review) }
             val hint by produceState<ReceiptProposal?>(null) {
                 if (!review) {
-                    val result = container.ocrReader.read(container.images.file(receipt.value.mediaId), base)
+                    val result = container.ocrReader.read(container.images.file(receipt.value.mediaId), base, state.categories)
                     value = (result as? ReadResult.Read)?.proposal
                     looking = false
                 }
@@ -551,10 +573,10 @@ private fun EditorContent(
                 alreadyConfirmed = state.expenses.any { it.value.receiptMediaId == receipt.value.mediaId },
                 onSave = {
                     // Confirming a ticket ends with its stamp.
-                    save(listOf(newEntityId, FreshItems.DONE), it.day) {
-                        container.repository.put(EntityType.EXPENSE, tripId, newEntityId, it)
-                    }
+                    save(listOf(newEntityId, FreshItems.DONE), it.day) { saveExpense(newEntityId, it) }
                 },
+                suggestedCategory = proposal?.suggestedCategory,
+                onCreate = { created = it },
                 onDelete = null,
                 onDiscardReceipt = { delete(EntityType.RECEIPT, receipt.id) },
                 onClose = close,

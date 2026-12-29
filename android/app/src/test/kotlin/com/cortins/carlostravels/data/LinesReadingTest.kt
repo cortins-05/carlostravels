@@ -1,5 +1,6 @@
 package com.cortins.carlostravels.data
 
+import com.cortins.carlostravels.domain.CategorySet
 import com.cortins.carlostravels.domain.EntityType
 import com.cortins.carlostravels.domain.Receipt
 import com.cortins.carlostravels.domain.ReceiptItem
@@ -47,8 +48,8 @@ class LinesReadingTest {
         val asked = mutableListOf<String>()
         override suspend fun status() = ModelStatus.AVAILABLE
         override fun download() = emptyFlow<Long>()
-        override suspend fun read(image: File, baseCurrency: String) = main
-        override suspend fun readItems(image: File, currency: String): List<ReceiptItem> {
+        override suspend fun read(image: File, baseCurrency: String, categories: CategorySet) = main
+        override suspend fun readItems(image: File, currency: String, categories: CategorySet): List<ReceiptItem> {
             asked += currency
             // The total is stored before the lines are asked for.
             assertEquals(900L, state().readings.single().value.amountMinor)
@@ -100,9 +101,9 @@ class LinesReadingTest {
     @Test
     fun `a model that never answers is given up on`() = runTest {
         val reader = object : AiReceiptReader by Reader() {
-            override suspend fun readItems(image: File, currency: String): List<ReceiptItem> = awaitCancellation()
+            override suspend fun readItems(image: File, currency: String, categories: CategorySet): List<ReceiptItem> = awaitCancellation()
         }
-        assertEquals(emptyList<ReceiptItem>(), reader.linesOf(File("x"), "EUR"))
+        assertEquals(emptyList<ReceiptItem>(), reader.linesOf(File("x"), "EUR", CategorySet()))
         assertEquals(LINES_TIMEOUT, currentTime)
     }
 }

@@ -11,6 +11,7 @@ import com.cortins.carlostravels.data.sync.BatchRef
 import com.cortins.carlostravels.data.sync.SyncEngine
 import com.cortins.carlostravels.data.testDatabase
 import com.cortins.carlostravels.domain.Batch
+import com.cortins.carlostravels.domain.CategorySet
 import com.cortins.carlostravels.domain.EntityState
 import com.cortins.carlostravels.domain.EntityType
 import com.cortins.carlostravels.domain.Event
@@ -134,7 +135,7 @@ class DataRegressionTest {
         val reader = object : AiReceiptReader {
             override suspend fun status() = ModelStatus.AVAILABLE
             override fun download() = emptyFlow<Long>()
-            override suspend fun read(image: File, baseCurrency: String): ReadResult {
+            override suspend fun read(image: File, baseCurrency: String, categories: CategorySet): ReadResult {
                 reads++
                 return ReadResult.Failed()
             }

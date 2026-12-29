@@ -21,11 +21,15 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.cortins.carlostravels.R
+import com.cortins.carlostravels.data.newId
 import com.cortins.carlostravels.domain.Category
+import com.cortins.carlostravels.domain.CategoryHint
+import com.cortins.carlostravels.domain.CategorySet
 import com.cortins.carlostravels.domain.Expense
 import com.cortins.carlostravels.domain.Money
 import com.cortins.carlostravels.domain.ReceiptProposal
 import com.cortins.carlostravels.domain.TripState
+import com.cortins.carlostravels.ui.components.CategoryDialog
 import com.cortins.carlostravels.ui.components.Chips
 import com.cortins.carlostravels.ui.components.ConfirmDialog
 import com.cortins.carlostravels.ui.components.DateField
@@ -35,6 +39,7 @@ import com.cortins.carlostravels.ui.components.MediaImage
 import com.cortins.carlostravels.ui.components.PrimaryButton
 import com.cortins.carlostravels.ui.components.SecondaryButton
 import com.cortins.carlostravels.ui.components.discardGuard
+import com.cortins.carlostravels.ui.components.newCategory
 import com.cortins.carlostravels.ui.motion.Motion
 import com.cortins.carlostravels.ui.motion.rememberProgress
 import com.cortins.carlostravels.ui.theme.Theme
@@ -47,15 +52,6 @@ enum class Prefill { NONE, AI_PROPOSAL, OCR_HINT }
 private const val FIELDS = 3
 
 private val commonCurrencies = listOf("EUR", "USD", "GBP", "CHF", "JPY", "MAD")
-
-fun categoryLabel(category: String): Int = when (category) {
-    Category.FOOD -> R.string.category_food
-    Category.TRANSPORT -> R.string.category_transport
-    Category.LODGING -> R.string.category_lodging
-    Category.ACTIVITIES -> R.string.category_activities
-    Category.SHOPPING -> R.string.category_shopping
-    else -> R.string.category_other
-}
 
 /** The starting values of a form filled from a reading; doubtful fields stay empty. */
 fun expenseFrom(blank: Expense, proposal: ReceiptProposal, baseCurrency: String): Expense = blank.copy(
@@ -90,6 +86,10 @@ fun ExpenseEditor(
     /** Lines read from the ticket: applied once, and never over what the person did. */
     incomingLines: IncomingLines? = null,
     lookingForLines: Boolean = false,
+    /** The new category name the reading proposes, when none of the trip's fits. */
+    suggestedCategory: String? = null,
+    /** The new categories the expense uses: called just before [onSave], to be stored with it. */
+    onCreate: (Map<String, Category>) -> Unit = {},
 ) {
     val base = state.trip.value.baseCurrency
     var concept by rememberSaveable { mutableStateOf(initial.title) }
@@ -98,7 +98,18 @@ fun ExpenseEditor(
     }
     var currency by rememberSaveable { mutableStateOf(initial.currency) }
     var rate by rememberSaveable { mutableStateOf(initial.rateToBase.replace('.', ',')) }
-    var category by rememberSaveable { mutableStateOf(initial.category) }
+    // Worked out once; rotating finds it as it was left.
+    val read = remember {
+        if (prefill != Prefill.AI_PROPOSAL) {
+            null
+        } else {
+            propose(state.categories, CategoryHint(initial.category, suggestedCategory), initial.items.orEmpty())
+        }
+    }
+    var drafts by rememberSaveable(stateSaver = DraftsSaver) { mutableStateOf(read?.drafts.orEmpty()) }
+    var category by rememberSaveable { mutableStateOf(read?.category ?: initial.category) }
+    // What a category is being made for: "" the expense, a line by its id, or a draft to change.
+    var making by rememberSaveable { mutableStateOf<String?>(null) }
     var day by rememberSaveable { mutableStateOf(initial.day) }
     var payer by rememberSaveable { mutableStateOf(initial.payerId) }
     var participants by rememberSaveable { mutableStateOf(initial.participantIds.joinToString(",")) }
@@ -112,7 +123,7 @@ fun ExpenseEditor(
     }
     fun untouched(field: String) = ",$field," !in touched
     var lines by rememberSaveable(stateSaver = LinesSaver) {
-        mutableStateOf(initial.items.orEmpty().map { LineDraft.of(it, initial.currency) })
+        mutableStateOf((read?.items ?: initial.items.orEmpty()).map { LineDraft.of(it, initial.currency) })
     }
     var linesShown by rememberSaveable { mutableStateOf(false) }
     var linesApplied by rememberSaveable { mutableStateOf(lines.isNotEmpty()) }
@@ -160,7 +171,12 @@ fun ExpenseEditor(
         if (incomingLines == null || linesApplied) return@LaunchedEffect
         linesApplied = true
         if (untouched("lines") && lines.isEmpty()) {
-            lines = incomingLines.items.map {
+            val proposed = propose(
+                state.categories, CategoryHint(initial.category, suggestedCategory), incomingLines.items, drafts,
+            )
+            val used = proposed.items.map { it.category } + category
+            drafts = proposed.drafts.filterKeys { it in drafts || it in used }
+            lines = proposed.items.map {
                 LineDraft.of(it, incomingLines.currency).inCurrency(incomingLines.currency, linesCurrency)
             }
         }
@@ -179,18 +195,27 @@ fun ExpenseEditor(
     val linesValid = written.all { it.amountMinor(currency) != null }
     val valid = concept.isNotBlank() && converted != null && selected.isNotEmpty() && payer.isNotEmpty() && linesValid
 
+    val set = CategorySet(state.categories.stored + drafts)
+
     fun save() {
+        val amountToSave = amountMinor ?: return
+        val rateToSave = parsedRate ?: return
+        val items = written.mapNotNull { it.toItem(currency, selected) }
+        val used = setOf(category) + items.mapNotNull { it.category }
+        // Someone may have made the same one while the form was open.
+        val existing = drafts.mapNotNull { (id, draft) -> state.categories.match(draft.name)?.let { id to it } }.toMap()
+        onCreate(drafts.filterKeys { it in used && it !in existing })
         onSave(
             initial.copy(
                 payerId = payer,
                 title = concept.trim(),
-                amountMinor = amountMinor ?: return,
+                amountMinor = amountToSave,
                 currency = currency,
-                rateToBase = parsedRate ?: return,
-                category = category,
+                rateToBase = rateToSave,
+                category = existing[category] ?: category,
                 day = day,
                 participantIds = selected.sorted(),
-                items = written.mapNotNull { it.toItem(currency, selected) }.ifEmpty { null },
+                items = items.map { item -> item.copy(category = item.category?.let { existing[it] ?: it }) }.ifEmpty { null },
             ),
         )
     }
@@ -261,12 +286,16 @@ fun ExpenseEditor(
             totalMinor = amountMinor,
             participants = selected,
             looking = lookingForLines,
+            categories = set,
+            drafts = drafts.keys,
+            onNewCategory = { making = it },
+            onChangeDraft = { making = it },
         )
-        Chips(
-            stringResource(R.string.category), Category.all,
-            selected = { it == category },
-            text = { stringResource(categoryLabel(it)) },
-            onClick = { touch("category"); category = it },
+        CategoryChips(
+            stringResource(R.string.category), set, drafts.keys, category,
+            onSelect = { code -> code?.let { touch("category"); category = it } },
+            onNew = { making = "" },
+            onChangeDraft = { making = it },
         )
         Chips(
             stringResource(R.string.payer), state.members,
@@ -302,6 +331,31 @@ fun ExpenseEditor(
         if (onDiscardReceipt != null) {
             SecondaryButton(stringResource(R.string.discard_receipt), { discarding = true }, Modifier.fillMaxWidth())
         }
+    }
+    making?.let { target ->
+        val changing = drafts[target]
+        CategoryDialog(
+            stringResource(if (changing == null) R.string.category_new_title else R.string.category_edit),
+            initial = changing ?: remember(target) { newCategory("", set) },
+            taken = { set.match(it, excluding = target) != null },
+            onSave = { made ->
+                if (changing != null) {
+                    drafts = drafts + (target to made)
+                } else {
+                    val id = newId()
+                    drafts = drafts + (id to made)
+                    if (target.isEmpty()) {
+                        touch("category")
+                        category = id
+                    } else {
+                        touch("lines")
+                        lines = lines.map { if (it.id == target) it.copy(category = id) else it }
+                    }
+                }
+                making = null
+            },
+            onDismiss = { making = null },
+        )
     }
     if (warning) {
         ConfirmDialog(

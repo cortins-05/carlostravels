@@ -32,6 +32,7 @@ fun readingOf(
     amountMinor = proposal?.amountMinor,
     currency = proposal?.currency,
     category = proposal?.category,
+    suggestedCategory = proposal?.suggestedCategory,
     items = proposal?.items?.ifEmpty { null },
 )
 
@@ -78,7 +79,7 @@ class ReceiptProcessor(
             val (state, item) = next() ?: return
             if (reader.status() != ModelStatus.AVAILABLE) return
             val image = imageFile(item.receipt.value.mediaId)
-            val result = reader.read(image, state.trip.value.baseCurrency)
+            val result = reader.read(image, state.trip.value.baseCurrency, state.categories)
             currentCoroutineContext().ensureActive()
             if (result == ReadResult.Deferred) return
             attempted += item.receipt.id
@@ -93,7 +94,7 @@ class ReceiptProcessor(
             repository.put(EntityType.RECEIPT_READING, state.trip.id, readingId, reading)
             if (!ok) continue
             // The lines come second and are added to the same reading, so the total never waits.
-            val lines = reader.linesOf(image, proposal?.currency ?: state.trip.value.baseCurrency)
+            val lines = reader.linesOf(image, proposal?.currency ?: state.trip.value.baseCurrency, state.categories)
             if (lines.isNotEmpty()) {
                 repository.put(EntityType.RECEIPT_READING, state.trip.id, readingId, reading.copy(items = lines))
             }

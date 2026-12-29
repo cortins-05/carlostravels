@@ -47,7 +47,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cortins.carlostravels.R
-import com.cortins.carlostravels.domain.Category
 import com.cortins.carlostravels.domain.Dates
 import com.cortins.carlostravels.domain.Ledger
 import com.cortins.carlostravels.domain.Money
@@ -55,6 +54,7 @@ import com.cortins.carlostravels.domain.PendingReceipt
 import com.cortins.carlostravels.domain.TripState
 import com.cortins.carlostravels.receipts.ModelStatus
 import com.cortins.carlostravels.ui.components.AppIcons
+import com.cortins.carlostravels.ui.components.CategoryTag
 import com.cortins.carlostravels.ui.components.EmptyState
 import com.cortins.carlostravels.ui.components.MediaImage
 import com.cortins.carlostravels.ui.components.MemberDot
@@ -64,7 +64,6 @@ import com.cortins.carlostravels.ui.components.ScreenTitle
 import com.cortins.carlostravels.ui.components.SecondaryButton
 import com.cortins.carlostravels.ui.components.atMostShare
 import com.cortins.carlostravels.ui.components.dottedLineBelow
-import com.cortins.carlostravels.ui.edit.categoryLabel
 import com.cortins.carlostravels.ui.motion.CountingAmount
 import com.cortins.carlostravels.ui.motion.Entrance
 import com.cortins.carlostravels.ui.motion.LocalReducedMotion
@@ -90,6 +89,7 @@ class ExpensesActions(
     val addManual: () -> Unit = {},
     val photograph: () -> Unit = {},
     val chooseReceipt: () -> Unit = {},
+    val categories: () -> Unit = {},
     val review: (String) -> Unit = {},
     val fillByHand: (String) -> Unit = {},
     val downloadModel: () -> Unit = {},
@@ -158,7 +158,7 @@ fun ExpensesScreen(state: TripState, reader: ReaderUi, actions: ExpensesActions,
                 }
             }
             if (totals.totalMinor != 0L) {
-                item(key = "breakdown") { Column { Breakdown(state, ::name) } }
+                item(key = "breakdown") { Column { Breakdown(state, ::name, actions.categories) } }
             }
             // Above the tickets: it is what unblocks reading them.
             if (reader.status == ModelStatus.DOWNLOADABLE || reader.status == ModelStatus.DOWNLOADING) {
@@ -191,6 +191,7 @@ fun ExpensesScreen(state: TripState, reader: ReaderUi, actions: ExpensesActions,
                 ) {
                     SecondaryButton(stringResource(R.string.add_expense_manual), actions.addManual, icon = AppIcons.Plus)
                     SecondaryButton(stringResource(R.string.choose_receipt), actions.chooseReceipt, icon = AppIcons.Image)
+                    if (totals.totalMinor == 0L) SecondaryButton(stringResource(R.string.categories), actions.categories)
                 }
             }
         }
@@ -276,14 +277,16 @@ private fun Bill(state: TripState, name: (String) -> String, onOpen: (String) ->
 
 /** Where the money went and what falls to each person, on the same paper as the bill. */
 @Composable
-private fun Breakdown(state: TripState, name: (String) -> String) {
+private fun Breakdown(state: TripState, name: (String) -> String, onCategories: () -> Unit) {
     val base = state.trip.value.baseCurrency
     val totals = state.totals
     PaperCard(R.string.by_category) {
-        val order = compareByDescending<Map.Entry<String, Long>> { it.value }.thenBy { Category.all.indexOf(it.key) }
+        val order = compareByDescending<Map.Entry<String, Long>> { it.value }.thenBy { state.categories.active.indexOf(it.key) }
         totals.byCategory.entries.filter { it.value != 0L }.sortedWith(order).forEach { (category, amount) ->
-            Figure(stringResource(categoryLabel(category)), Money.formatNumber(amount, base))
+            val shown = state.categories[category]
+            Figure(shown.name, Money.formatNumber(amount, base)) { CategoryTag(shown) }
         }
+        SecondaryButton(stringResource(R.string.categories), onCategories, Modifier.padding(top = 8.dp))
     }
     PaperCard(R.string.by_person, Modifier.padding(top = 12.dp)) {
         // Someone removed from the trip still has their part.

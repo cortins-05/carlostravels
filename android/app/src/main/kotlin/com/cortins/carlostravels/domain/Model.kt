@@ -12,17 +12,7 @@ object EntityType {
     const val EXPENSE = "expense"
     const val RECEIPT = "receipt"
     const val RECEIPT_READING = "receiptReading"
-}
-
-/** Category codes stored in `expense.category` and `receiptReading.category`. */
-object Category {
-    const val FOOD = "food"
-    const val TRANSPORT = "transport"
-    const val LODGING = "lodging"
-    const val ACTIVITIES = "activities"
-    const val SHOPPING = "shopping"
-    const val OTHER = "other"
-    val all = listOf(FOOD, TRANSPORT, LODGING, ACTIVITIES, SHOPPING, OTHER)
+    const val CATEGORY = "category"
 }
 
 @Serializable
@@ -110,6 +100,9 @@ data class ReceiptReading(
     val amountMinor: Long? = null,
     val currency: String? = null,
     val category: String? = null,
+    /** A name proposed because none of the trip's categories fits. */
+    @Serializable(with = LenientString::class)
+    val suggestedCategory: String? = null,
     @Serializable(with = ReadingItemsSerializer::class)
     val items: List<ReceiptItem>? = null,
 )

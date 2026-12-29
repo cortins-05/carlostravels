@@ -1,6 +1,7 @@
 package com.cortins.carlostravels.receipts
 
 import com.cortins.carlostravels.data.media.ImageMath
+import com.cortins.carlostravels.domain.CategorySet
 import com.cortins.carlostravels.domain.OcrReceiptParser
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -18,7 +19,7 @@ import kotlinx.coroutines.withContext
 class OcrReceiptReader : ReceiptReader {
     private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
-    override suspend fun read(image: File, baseCurrency: String): ReadResult = withContext(Dispatchers.Default) {
+    override suspend fun read(image: File, baseCurrency: String, categories: CategorySet): ReadResult = withContext(Dispatchers.Default) {
         val text = text(image)
         if (text == null) ReadResult.Failed() else ReadResult.Read(OcrReceiptParser.parse(text, baseCurrency))
     }

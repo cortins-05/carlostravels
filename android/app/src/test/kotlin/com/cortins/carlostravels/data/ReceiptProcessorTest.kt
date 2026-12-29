@@ -1,5 +1,6 @@
 package com.cortins.carlostravels.data
 
+import com.cortins.carlostravels.domain.CategorySet
 import com.cortins.carlostravels.domain.EntityType
 import com.cortins.carlostravels.domain.PendingReceipt
 import com.cortins.carlostravels.domain.Receipt
@@ -41,7 +42,7 @@ class ReceiptProcessorTest {
         val read = mutableListOf<String>()
         override suspend fun status() = model
         override fun download() = emptyFlow<Long>()
-        override suspend fun read(image: File, baseCurrency: String): ReadResult {
+        override suspend fun read(image: File, baseCurrency: String, categories: CategorySet): ReadResult {
             read += image.name
             return answer(image)
         }

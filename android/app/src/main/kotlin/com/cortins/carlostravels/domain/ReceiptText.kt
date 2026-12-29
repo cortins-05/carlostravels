@@ -15,6 +15,7 @@ data class ReceiptProposal(
     val amountMinor: Long? = null,
     val currency: String? = null,
     val category: String? = null,
+    val suggestedCategory: String? = null,
     /** Lines of the ticket, read in a second request; empty when there are none. */
     val items: List<ReceiptItem> = emptyList(),
 ) {
@@ -22,9 +23,16 @@ data class ReceiptProposal(
     val ok: Boolean get() = amountMinor != null
 }
 
+/** How a line of the model's answer says that no category fits. */
+const val NEW_PREFIX = "new:"
+
+/** The model is given names; the six are also understood by their ids. */
+private fun CategorySet.named(answer: String): String? =
+    answer.lowercase().takeIf { it in active } ?: match(answer)
+
 /** Turns the model's answer into a proposal, discarding anything that does not validate. */
 object ModelAnswerParser {
-    fun parse(answer: String, baseCurrency: String): ReceiptProposal? {
+    fun parse(answer: String, baseCurrency: String, categories: CategorySet = CategorySet()): ReceiptProposal? {
         val start = answer.indexOf('{')
         val end = answer.lastIndexOf('}')
         if (start < 0 || end <= start) return null
@@ -52,7 +60,8 @@ object ModelAnswerParser {
             date = date,
             amountMinor = amount,
             currency = currency,
-            category = text("category")?.lowercase()?.takeIf { it in Category.all },
+            category = text("category")?.let(categories::named),
+            suggestedCategory = text("suggestedCategory")?.let(Category::clean),
         )
     }
 }
@@ -168,19 +177,26 @@ object ModelLinesParser {
         currency: String,
         ticketText: String,
         truncated: Boolean = false,
+        categories: CategorySet = CategorySet(),
         newId: () -> String,
     ): List<ReceiptItem> {
         var rows = answer.take(MAX_ANSWER).lines().filter { '|' in it }
         if (truncated || answer.length > MAX_ANSWER) rows = rows.dropLast(1)
         val written = amounts(ticketText, currency)
-        return rows.take(MAX_LINES).mapNotNull { line(it, currency, written, newId) }
+        return rows.take(MAX_LINES).mapNotNull { line(it, currency, written, categories, newId) }
     }
 
     /** Every number of the text that can be read as an amount of the currency. */
     fun amounts(text: String, currency: String): Set<Long> =
         number.findAll(text).mapNotNullTo(mutableSetOf()) { Money.parse(it.value.trim('.', ','), currency) }
 
-    private fun line(row: String, currency: String, written: Set<Long>, newId: () -> String): ReceiptItem? {
+    private fun line(
+        row: String,
+        currency: String,
+        written: Set<Long>,
+        categories: CategorySet,
+        newId: () -> String,
+    ): ReceiptItem? {
         val fields = row.replace(bullet, "").trim().removePrefix("|").removeSuffix("|")
             .split('|').map { it.trim().trim('*', '`').trim() }
         if (fields.size !in 2..4) return null
@@ -192,8 +208,13 @@ object ModelLinesParser {
             // "TOTAL:" and "*Total*" say the same as "total".
             .trim { !it.isLetterOrDigit() }
         if (notLines.any { folded == it || folded.startsWith("$it ") }) return null
-        val last = fields.last().lowercase()
-        val hasCategory = fields.size == 4 || (fields.size == 3 && (last in Category.all || last == "null"))
+        val last = fields.last()
+        val category = categories.named(last)
+        // A new name is only one when it is said to be: anything else could be a misread.
+        val suggested = last.takeIf { it.startsWith(NEW_PREFIX, ignoreCase = true) }
+            ?.let { Category.clean(it.drop(NEW_PREFIX.length)) }
+        val hasCategory = fields.size == 4 ||
+            (fields.size == 3 && (category != null || suggested != null || last.equals("null", ignoreCase = true)))
         val amountIndex = if (hasCategory) fields.size - 2 else fields.size - 1
         val quantity = fields.getOrNull(amountIndex - 1)?.takeIf { amountIndex > 1 }
             ?.removeSuffix("x")?.trim()?.takeIf(quantityPattern::matches)?.replace(',', '.')?.take(12)
@@ -202,7 +223,8 @@ object ModelLinesParser {
             name = name,
             quantity = quantity,
             amountMinor = amount(fields[amountIndex], currency, written),
-            category = last.takeIf { hasCategory && it in Category.all },
+            category = category.takeIf { hasCategory },
+            suggestedCategory = suggested.takeIf { hasCategory },
         )
     }
 

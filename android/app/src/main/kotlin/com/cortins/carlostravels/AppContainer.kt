@@ -194,9 +194,19 @@ class AppContainer(private val context: Context) {
         existing?.members?.filter { it.id !in kept && !existing.isMemberInUse(it.id) }?.forEach {
             changes += Change.delete(EntityType.MEMBER, tripId, it.id)
         }
+        if (existing == null) changes += categoriesFor(tripId, formId)
         // In the container's scope: leaving the form must not cancel the write.
         scope.async { repository.write(changes) }.await()
         return tripId
+    }
+
+    /** A new trip starts with the categories of the one that starts latest. */
+    private suspend fun categoriesFor(tripId: String, formId: String): List<Change> {
+        val latest = repository.tripList().filter { it.id != tripId }.maxByOrNull { it.value.startDate } ?: return emptyList()
+        val set = repository.tripStateNow(latest.id)?.categories ?: return emptyList()
+        // The same form saved twice writes the same entities.
+        return set.forNewTrip { UUID.nameUUIDFromBytes("$formId/category/$it".toByteArray()).toString() }
+            .map { (id, category) -> Change.put(EntityType.CATEGORY, tripId, id, category) }
     }
 
     fun launchWrite(block: suspend TripRepository.() -> Unit) {
@@ -221,6 +231,9 @@ class AppContainer(private val context: Context) {
     }.await()
 
     fun delete(entity: String, tripId: String, id: String) = launchWrite { delete(entity, tripId, id) }
+
+    inline fun <reified T> put(entity: String, tripId: String, id: String, value: T) =
+        launchWrite { put(entity, tripId, id, value) }
 
     // Photos
 
@@ -484,7 +497,7 @@ class AppContainer(private val context: Context) {
             }
             readerState.update { it.copy(reading = receiptId) }
             try {
-                val result = aiReader.read(images.file(image.mediaId), state.trip.value.baseCurrency)
+                val result = aiReader.read(images.file(image.mediaId), state.trip.value.baseCurrency, state.categories)
                 ensureActive()
                 val proposal = when (result) {
                     is ReadResult.Read -> result.proposal
@@ -502,7 +515,7 @@ class AppContainer(private val context: Context) {
                 events.trySend(UiEvent.OpenReceipt(tripId, receiptId))
                 if (ok) {
                     val lines = aiReader.linesOf(
-                        images.file(image.mediaId), proposal?.currency ?: state.trip.value.baseCurrency,
+                        images.file(image.mediaId), proposal?.currency ?: state.trip.value.baseCurrency, state.categories,
                     )
                     if (lines.isNotEmpty()) {
                         repository.put(EntityType.RECEIPT_READING, tripId, readingId, reading.copy(items = lines))

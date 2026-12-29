@@ -11,7 +11,7 @@ data class Totals(
     val perPersonMinor: Long?,
     /** What falls to each person, which is not what they paid. */
     val consumedByMember: Map<String, Long>,
-    /** Adds up to [totalMinor]; keys are [Category] codes. */
+    /** Adds up to [totalMinor]; keys are ids of active categories. */
     val byCategory: Map<String, Long>,
 )
 
@@ -66,7 +66,12 @@ object Ledger {
     fun baseAmount(expense: Expense, baseCurrency: String): Long? =
         Money.toBaseOrNull(expense.amountMinor, expense.currency, expense.rateToBase, baseCurrency)
 
-    fun totals(expenses: List<Expense>, baseCurrency: String, memberIds: List<String>): Totals {
+    fun totals(
+        expenses: List<Expense>,
+        baseCurrency: String,
+        memberIds: List<String>,
+        categorySet: CategorySet = CategorySet(),
+    ): Totals {
         val amounts = expenses.filter { it.participantIds.isNotEmpty() }
             .mapNotNull { expense -> baseAmount(expense, baseCurrency)?.let { expense to it } }
         val counted = amounts.map { it.first }
@@ -81,7 +86,7 @@ object Ledger {
         val categories = mutableMapOf<String, Long>()
         for ((expense, amount) in amounts) {
             for ((id, share) in shares(expense, amount)) consumed.merge(id, share, Long::plus)
-            for ((category, part) in Breakdown.categories(expense, amount)) categories.merge(category, part, Long::plus)
+            for ((category, part) in Breakdown.categories(expense, amount, categorySet)) categories.merge(category, part, Long::plus)
         }
         return Totals(
             totalMinor = total,

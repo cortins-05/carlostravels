@@ -3,9 +3,10 @@ package com.cortins.carlostravels.receipts
 import android.graphics.Bitmap
 import com.cortins.carlostravels.data.media.ImageMath
 import com.cortins.carlostravels.data.newId
-import com.cortins.carlostravels.domain.Category
+import com.cortins.carlostravels.domain.CategorySet
 import com.cortins.carlostravels.domain.ModelAnswerParser
 import com.cortins.carlostravels.domain.ModelLinesParser
+import com.cortins.carlostravels.domain.NEW_PREFIX
 import com.cortins.carlostravels.domain.ReceiptItem
 import com.google.mlkit.genai.common.DownloadStatus
 import com.google.mlkit.genai.common.FeatureStatus
@@ -58,18 +59,18 @@ class GeminiReceiptReader(
         }
     }
 
-    override suspend fun read(image: File, baseCurrency: String): ReadResult = oneAtATime.withLock {
+    override suspend fun read(image: File, baseCurrency: String, categories: CategorySet): ReadResult = oneAtATime.withLock {
         withContext(Dispatchers.Default) {
             val bitmap = ImageMath.decode(image, MODEL_SIDE) ?: return@withContext ReadResult.Failed()
             try {
-                val request = generateContentRequest(ImagePart(bitmap), TextPart(PROMPT)) {
+                val request = generateContentRequest(ImagePart(bitmap), TextPart(prompt(categories))) {
                     temperature = 0f
                     topK = 1
                     candidateCount = 1
                     maxOutputTokens = 256
                 }
                 val answer = model.generateContent(request).candidates.firstOrNull()?.text.orEmpty()
-                val proposal = ModelAnswerParser.parse(answer, baseCurrency)
+                val proposal = ModelAnswerParser.parse(answer, baseCurrency, categories)
                 if (proposal?.ok == true) ReadResult.Read(proposal) else ReadResult.Failed(proposal)
             } catch (e: CancellationException) {
                 throw e
@@ -85,14 +86,14 @@ class GeminiReceiptReader(
         }
     }
 
-    override suspend fun readItems(image: File, currency: String): List<ReceiptItem> = oneAtATime.withLock {
+    override suspend fun readItems(image: File, currency: String, categories: CategorySet): List<ReceiptItem> = oneAtATime.withLock {
         withContext(Dispatchers.Default) {
             val text = ticketText(image)
             val bitmap = ImageMath.decode(image, MODEL_SIDE) ?: return@withContext emptyList()
             try {
                 // Some model versions allow less room than others: a shorter list beats none.
-                askLines(bitmap, currency, text, LINES_TOKENS)
-                    ?: askLines(bitmap, currency, text, SHORT_TOKENS).orEmpty()
+                askLines(bitmap, currency, text, categories, LINES_TOKENS)
+                    ?: askLines(bitmap, currency, text, categories, SHORT_TOKENS).orEmpty()
             } finally {
                 bitmap.recycle()
             }
@@ -104,9 +105,10 @@ class GeminiReceiptReader(
         bitmap: Bitmap,
         currency: String,
         text: String,
+        categories: CategorySet,
         tokens: Int,
     ): List<ReceiptItem>? = try {
-        val request = generateContentRequest(ImagePart(bitmap), TextPart(linesPrompt(currency))) {
+        val request = generateContentRequest(ImagePart(bitmap), TextPart(linesPrompt(currency, categories))) {
             temperature = 0f
             topK = 1
             candidateCount = 1
@@ -115,7 +117,8 @@ class GeminiReceiptReader(
         val candidate = model.generateContent(request).candidates.firstOrNull()
         ModelLinesParser.parse(
             candidate?.text.orEmpty(), currency, text,
-            truncated = candidate?.finishReason == Candidate.FinishReason.MAX_TOKENS, newId = ::newId,
+            truncated = candidate?.finishReason == Candidate.FinishReason.MAX_TOKENS,
+            categories = categories, newId = ::newId,
         )
     } catch (e: CancellationException) {
         throw e
@@ -124,14 +127,26 @@ class GeminiReceiptReader(
         null
     }
 
-    private fun linesPrompt(currency: String) = """
+    private fun names(categories: CategorySet) = categories.active.joinToString { categories[it].name }
+
+    private fun linesPrompt(currency: String, categories: CategorySet) = """
         This is a photo of a shop or restaurant receipt in $currency. List what was bought, one
         purchase per line of text and nothing else, as
         name|quantity|amount|category
         name is written as on the receipt. amount is the price of the whole line, with a dot for
-        decimals; discounts are negative. category is one of ${Category.all.joinToString()}.
+        decimals; discounts are negative. category is one of: ${names(categories)}.
+        Only if none of them fits, write ${NEW_PREFIX} and a short new name in Spanish instead.
         Do not list the total, subtotals, taxes, payment or change. Skip what you cannot read.
         Never guess and never make up a line.
+    """.trimIndent()
+
+    private fun prompt(categories: CategorySet) = """
+        This is a photo of a shop or restaurant receipt. Answer with one JSON object and nothing else:
+        {"merchant": string or null, "date": "YYYY-MM-DD" or null, "total": "1234.56" or null,
+         "currency": ISO 4217 code or null, "category": one of ${names(categories)}, or null,
+         "suggestedCategory": null, or a short new category name in Spanish only if none of those fits}
+        "total" is the final amount paid, with a dot for decimals and no thousands separator.
+        Use null for anything that you cannot read with certainty. Never guess.
     """.trimIndent()
 
     private companion object {
@@ -150,12 +165,5 @@ class GeminiReceiptReader(
             GenAiException.ErrorCode.NEEDS_SYSTEM_UPDATE,
         )
 
-        val PROMPT = """
-            This is a photo of a shop or restaurant receipt. Answer with one JSON object and nothing else:
-            {"merchant": string or null, "date": "YYYY-MM-DD" or null, "total": "1234.56" or null,
-             "currency": ISO 4217 code or null, "category": one of ${Category.all.joinToString()} or null}
-            "total" is the final amount paid, with a dot for decimals and no thousands separator.
-            Use null for anything that you cannot read with certainty. Never guess.
-        """.trimIndent()
     }
 }

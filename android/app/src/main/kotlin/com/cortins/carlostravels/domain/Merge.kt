@@ -39,7 +39,9 @@ object Merge {
     ): Map<Pair<String, String>, EntityState> {
         val result = initial.toMutableMap()
         for (event in events) {
-            val key = event.entity to event.entityId
+            // The six categories of always have the same id in every trip.
+            val id = if (event.entity == EntityType.CATEGORY) "${event.tripId}/${event.entityId}" else event.entityId
+            val key = event.entity to id
             apply(result[key], event)?.let { result[key] = it }
         }
         return result

@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.cortins.carlostravels.data.db.AppDatabase
 import com.cortins.carlostravels.data.db.EntityRow
 import com.cortins.carlostravels.data.db.EventRow
+import com.cortins.carlostravels.domain.Category
 import com.cortins.carlostravels.domain.EntityState
 import com.cortins.carlostravels.domain.EntityType
 import com.cortins.carlostravels.domain.Event
@@ -35,6 +36,13 @@ data class Change(val entity: String, val entityId: String, val tripId: String, 
 }
 
 private const val PAGE = 500
+
+/**
+ * How an entity is stored. A category is its trip and its id, because the six of always have the
+ * same id in every trip; events keep the plain id.
+ */
+private fun rowId(entity: String, tripId: String, id: String) =
+    if (entity == EntityType.CATEGORY) "$tripId/$id" else id
 
 /** The shape of every identifier this app creates. */
 private val identifier = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
@@ -107,12 +115,13 @@ class TripRepository(
             ),
         )
         if (inserted == -1L) return
-        val current = dao.entity(event.entity, event.entityId)?.let {
+        val key = rowId(event.entity, event.tripId, event.entityId)
+        val current = dao.entity(event.entity, key)?.let {
             EntityState(it.entity, it.entityId, it.tripId, it.hlc, it.deleted, parse(it.data))
         }
         Merge.apply(current, event)?.let {
             dao.upsertEntity(
-                EntityRow(it.entity, it.entityId, it.tripId, it.hlc, it.deleted, it.data.toString()),
+                EntityRow(it.entity, key, it.tripId, it.hlc, it.deleted, it.data.toString()),
             )
         }
     }
@@ -187,6 +196,10 @@ class TripRepository(
             receipts = of(EntityType.RECEIPT, serializer<com.cortins.carlostravels.domain.Receipt>()),
             readings = of(EntityType.RECEIPT_READING, serializer<com.cortins.carlostravels.domain.ReceiptReading>()),
             myMemberId = myMemberId(members.map { it.id to it.value.name }),
+            storedCategories = byType[EntityType.CATEGORY].orEmpty().mapNotNull { row ->
+                val id = row.entityId.removePrefix("${row.tripId}/")
+                Category.decode(parse(row.data))?.let { Record(id, row.tripId, it, row.hlc) }
+            },
         )
     }
 
