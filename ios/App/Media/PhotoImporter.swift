@@ -26,8 +26,9 @@ struct PickedFile: Transferable, Sendable {
 
 struct ImportedPhoto: Sendable {
     var mediaId: String
-    var takenAt: Int64
-    var day: String
+    /// Nil, as `day`, when the picture carries no date.
+    var takenAt: Int64?
+    var day: String?
     var lat: Double?
     var lng: Double?
     var width: Int
@@ -144,9 +145,9 @@ enum PhotoImporter {
         return properties
     }
 
-    /// Date and place from EXIF. A picture without date counts as taken now.
+    /// Date and place from EXIF.
     private static func captureData(_ properties: [CFString: Any])
-        -> (takenAt: Int64, day: String, lat: Double?, lng: Double?) {
+        -> (takenAt: Int64?, day: String?, lat: Double?, lng: Double?) {
         let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any]
         let gps = properties[kCGImagePropertyGPSDictionary] as? [CFString: Any]
         let taken = (exif?[kCGImagePropertyExifDateTimeOriginal] as? String).flatMap {
@@ -158,10 +159,6 @@ enum PhotoImporter {
             latRef: gps?[kCGImagePropertyGPSLatitudeRef] as? String,
             lng: gps?[kCGImagePropertyGPSLongitude] as? Double,
             lngRef: gps?[kCGImagePropertyGPSLongitudeRef] as? String)
-        let now = Date()
-        return (
-            taken?.millis ?? Int64(now.timeIntervalSince1970 * 1000),
-            taken?.day ?? CalendarDay(date: now, timeZone: .current).text,
-            place?.lat, place?.lng)
+        return (taken?.millis, taken?.day, place?.lat, place?.lng)
     }
 }

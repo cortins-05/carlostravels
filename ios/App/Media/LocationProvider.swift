@@ -10,6 +10,9 @@ final class LocationProvider {
         if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
     }
 
+    /// The person said no, or the iPhone does not allow it.
+    var refused: Bool { manager.authorizationStatus == .denied || manager.authorizationStatus == .restricted }
+
     /// Nil when there is no permission or no fix within a few seconds.
     func current() async -> (lat: Double, lng: Double)? {
         requestPermission()

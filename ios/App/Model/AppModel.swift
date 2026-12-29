@@ -18,9 +18,32 @@ enum InvitationPrompt: Equatable {
     case rejected(String)
 }
 
+/// A photo just added whose own date, `said`, is outside the trip: someone has to say the day.
+struct DayQuestion: Identifiable, Equatable {
+    let id: String
+    let tripId: String
+    let said: String
+}
+
+/// The place photos are being added to; they share its day and, without their own, its spot.
+struct PhotoPlace {
+    let id: String
+    let day: String
+    let lat: Double
+    let lng: Double
+}
+
+/// A shot taken inside a form that is not saved yet; the photo library already has it.
+struct FormShot: Identifiable {
+    let id = UUID()
+    let data: Data
+    let ext: String
+}
+
 @MainActor
 @Observable
 final class AppModel {
+    private(set) var dayQuestions: [DayQuestion] = []
     let store: Store
     let files: MediaFiles
 
@@ -71,7 +94,7 @@ final class AppModel {
         let connection = connection
         scheduler.onChange { await connection.sync() }
         network.start { [weak self] better in
-            Task { @MainActor in
+            Task { @MainActor [weak self] in
                 await connection.refresh()
                 if better, self?.foreground == true { await connection.sync() }
             }
@@ -280,12 +303,13 @@ final class AppModel {
     // MARK: Photos
 
     /// Runs here, not in the sheet, so that closing the sheet does not cancel it.
-    func addPhotos(_ items: [PhotosPickerItem], tripId: String) {
+    func addPhotos(_ items: [PhotosPickerItem], tripId: String, day: String, place: PhotoPlace? = nil) {
         guard !items.isEmpty, let author = tripState?.myMemberId else { return }
         let previous = importTask
         importTask = Task {
             await previous?.value
             var failed = 0
+            var questions: [DayQuestion] = []
             for (index, item) in items.enumerated() {
                 importProgress = "Añadiendo foto \(index + 1) de \(items.count)"
                 do {
@@ -295,7 +319,41 @@ final class AppModel {
                     }
                     let files = self.files
                     let imported = try await PhotoImporter.importPhoto(picked, files: files)
-                    if record(imported, tripId: tripId, authorId: author, keepOriginalOnFailure: false) == nil {
+                    let recorded = record(
+                        imported, tripId: tripId, authorId: author, day: day, place: place,
+                        keepOriginalOnFailure: false)
+                    if let recorded {
+                        if let said = recorded.said { questions.append(.init(id: recorded.id, tripId: tripId, said: said)) }
+                    } else {
+                        failed += 1
+                    }
+                } catch {
+                    failed += 1
+                }
+            }
+            importProgress = nil
+            dayQuestions += questions
+            if failed > 0 {
+                report("No se han podido añadir \(failed) fotos. Comprueba que queda espacio libre y vuelve a elegirlas.")
+            }
+        }
+    }
+
+    /// The shots of a place's form, once the place is stored.
+    func addFormShots(_ shots: [FormShot], tripId: String, place: PhotoPlace) {
+        guard !shots.isEmpty, let author = tripState?.myMemberId else { return }
+        let previous = importTask
+        importTask = Task {
+            await previous?.value
+            var failed = 0
+            for shot in shots {
+                importProgress = "Guardando la foto"
+                do {
+                    let files = self.files
+                    let picked = try await PhotoImporter.stage(shot.data, ext: shot.ext, files: files)
+                    let imported = try await PhotoImporter.importPhoto(picked, files: files)
+                    if record(imported, tripId: tripId, authorId: author, day: place.day, place: place,
+                              keepOriginalOnFailure: false) == nil {
                         failed += 1
                     }
                 } catch {
@@ -304,15 +362,33 @@ final class AppModel {
             }
             importProgress = nil
             if failed > 0 {
-                report("No se han podido añadir \(failed) fotos. Comprueba que queda espacio libre y vuelve a elegirlas.")
+                report("No se han podido añadir \(failed) fotos al lugar. Las tienes en tu fototeca.")
             }
         }
+    }
+
+    func dismissDayQuestions(tripId: String) {
+        dayQuestions.removeAll { $0.tripId == tripId }
+    }
+
+    /// Each photo goes to its day in `days`, keeping its time of day.
+    func answerDayQuestions(tripId: String, days: [String: String]) {
+        dayQuestions.removeAll { days[$0.id] != nil }
+        guard let state = try? store.tripState(tripId) else { return }
+        let changes: [(String, Photo)] = state.photos.compactMap { record in
+            guard let day = days[record.id], day != record.value.day else { return nil }
+            var photo = record.value
+            photo.move(to: day)
+            return (record.id, photo)
+        }
+        if changes.isEmpty { return }
+        save { try changes.map { try .put(EntityType.photo, tripId: tripId, id: $0.0, $0.1) } }
     }
 
     /// A shot of the in-app camera: the photo library gets the same bytes. The photo is saved
     /// before anything that can take long, and the position is added when it is known.
     func addCameraShot(
-        _ data: Data, ext: String, position: Task<(lat: Double, lng: Double)?, Never>, tripId: String
+        _ data: Data, ext: String, position: Task<(lat: Double, lng: Double)?, Never>, tripId: String, day: String
     ) {
         guard let author = tripState?.myMemberId else { return }
         Task {
@@ -324,8 +400,9 @@ final class AppModel {
                 let picked = try await PhotoImporter.stage(data, ext: ext, files: files)
                 let imported = try await PhotoImporter.importPhoto(picked, files: files)
                 // Until the library has its copy, ours is the only one: it is never removed.
-                if let id = record(imported, tripId: tripId, authorId: author, keepOriginalOnFailure: true) {
-                    saved = (id, imported)
+                if let recorded = record(
+                    imported, tripId: tripId, authorId: author, day: day, place: nil, keepOriginalOnFailure: true) {
+                    saved = (recorded.id, imported)
                 } else {
                     // Nothing refers to this original; the shot itself is still in memory.
                     orphan = imported
@@ -362,13 +439,32 @@ final class AppModel {
         save { [try .put(EntityType.photo, tripId: tripId, id: id, photo)] }
     }
 
+    /// `said` is the photo's own date when it falls outside the trip.
     private func record(
-        _ imported: ImportedPhoto, tripId: String, authorId: String, keepOriginalOnFailure: Bool
-    ) -> String? {
+        _ imported: ImportedPhoto, tripId: String, authorId: String, day: String, place: PhotoPlace?,
+        keepOriginalOnFailure: Bool
+    ) -> (id: String, said: String?)? {
+        let now = Store.systemNow()
+        let landing: PhotoDay.Landing
+        var said: String?
+        if let place {
+            let takenAt = imported.takenAt ?? now
+            landing = .init(
+                day: place.day,
+                takenAt: imported.day == place.day ? takenAt : CalendarDay.moving(takenAt, to: place.day),
+                outsideTrip: false)
+        } else {
+            let trip = (try? store.tripState(tripId))?.trip.value
+            landing = PhotoDay.of(
+                photoDay: imported.day, takenAt: imported.takenAt, start: trip?.startDate ?? "",
+                end: trip?.endDate ?? "", openDay: day, now: now)
+            if landing.outsideTrip { said = imported.day }
+        }
+        let located = imported.lat != nil && imported.lng != nil
         let photo = Photo(
-            mediaId: imported.mediaId, authorId: authorId, takenAt: imported.takenAt, day: imported.day,
-            lat: imported.lat, lng: imported.lng, width: imported.width, height: imported.height,
-            original: imported.original)
+            mediaId: imported.mediaId, authorId: authorId, takenAt: landing.takenAt, day: landing.day,
+            lat: located ? imported.lat : place?.lat, lng: located ? imported.lng : place?.lng,
+            width: imported.width, height: imported.height, original: imported.original, placeId: place?.id)
         let id = newID()
         let saved = save { [try .put(EntityType.photo, tripId: tripId, id: id, photo)] }
         if !saved {
@@ -376,7 +472,7 @@ final class AppModel {
                 mediaId: imported.mediaId,
                 originalExtension: keepOriginalOnFailure ? nil : imported.original.ext)
         }
-        return saved ? id : nil
+        return saved ? (id, said) : nil
     }
 
     // MARK: Tickets

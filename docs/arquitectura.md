@@ -86,7 +86,7 @@ Instantes en milisegundos UTC. Fechas de calendario como `AAAA-MM-DD`. Los ident
 |---|---|
 | `trip` | `name`, `startDate`, `endDate`, `baseCurrency`, `closedAt?` |
 | `member` | `name`, `color` |
-| `photo` | `mediaId`, `authorId`, `takenAt`, `day`, `lat?`, `lng?`, `caption?`, `width`, `height`, `original?` |
+| `photo` | `mediaId`, `authorId`, `takenAt`, `day`, `lat?`, `lng?`, `caption?`, `width`, `height`, `original?`, `placeId?` |
 | `note` | `authorId`, `text`, `createdAt`, `day` |
 | `place` | `authorId`, `name`, `lat`, `lng`, `visitedAt`, `day`, `comment?` |
 | `expense` | `authorId`, `payerId`, `title`, `amountMinor`, `currency`, `rateToBase`, `category`, `day`, `participantIds`, `receiptMediaId?` |

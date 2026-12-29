@@ -29,7 +29,7 @@ struct CarlosTravelsApp: App {
             .background(AppearanceApplier(appearance: Appearance(stored: appearance)))
             .environment(\.locale, Locale(identifier: "es_ES"))
         }
-        .backgroundTask(.appRefresh(BackgroundSync.identifier)) {
+        .backgroundTask(.appRefresh(BackgroundSync.identifier)) { [model] in
             await model?.backgroundSync()
         }
     }

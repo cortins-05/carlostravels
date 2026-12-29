@@ -46,7 +46,7 @@ struct AddSheet: View {
         .presentationDetents([.medium, .large])
         .onChange(of: selection) { _, items in
             guard !items.isEmpty, let tripId = model.openTripId else { return }
-            model.addPhotos(items, tripId: tripId)
+            model.addPhotos(items, tripId: tripId, day: day)
             dismiss()
         }
         .fullScreenCover(isPresented: $takingPhoto) {
@@ -54,7 +54,7 @@ struct AddSheet: View {
                 guard let tripId = model.openTripId else { return }
                 // The photo is saved at once; the position joins it when it arrives.
                 let position = Task { await location.current() }
-                model.addCameraShot(data, ext: ext, position: position, tripId: tripId)
+                model.addCameraShot(data, ext: ext, position: position, tripId: tripId, day: day)
                 dismiss()
             }
         }
