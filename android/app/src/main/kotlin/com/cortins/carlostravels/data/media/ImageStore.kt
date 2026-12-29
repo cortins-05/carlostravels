@@ -98,7 +98,9 @@ class ImageStore(
 
     /** Removes copies interrupted by the process dying. */
     fun cleanUpPartial() {
-        for (folder in listOf(originalDir, mediaDir)) {
+        // Every file is written under this suffix and renamed when complete, so nothing an
+        // entity refers to is ever touched.
+        for (folder in listOf(originalDir, mediaDir, thumbDir)) {
             folder.listFiles { file -> file.name.endsWith(PART) }?.forEach { it.delete() }
         }
     }
@@ -197,8 +199,13 @@ class ImageStore(
 
     private fun write(bitmap: Bitmap, target: File, quality: Int) {
         target.parentFile?.mkdirs()
-        val written = target.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, quality, it) }
-        if (!written) throw IOException("Cannot write ${target.name}")
+        val part = File(target.path + PART)
+        try {
+            val written = part.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, quality, it) }
+            if (!written || !part.renameTo(target)) throw IOException("Cannot write ${target.name}")
+        } finally {
+            part.delete()
+        }
     }
 
     companion object {
@@ -244,7 +251,8 @@ class ImageStore(
                     ?: exif.getAttribute(ExifInterface.TAG_DATETIME)
                 )?.let {
                 try {
-                    LocalDateTime.parse(it.trim(), exifDate)
+                    // A camera with its clock reset says 1970: that is no date at all.
+                    LocalDateTime.parse(it.trim(), exifDate).takeIf { date -> date.year > 1970 }
                 } catch (_: DateTimeException) {
                     null
                 }

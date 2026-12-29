@@ -84,7 +84,7 @@ class SyncEngine(
                 // Only a whole picture ever appears under its final name.
                 val part = File(file.path + ".part")
                 try {
-                    if (transport.readMedia(trip.id, mediaId, part) && isWholeJpeg(part)) part.renameTo(file)
+                    if (transport.readMedia(trip.id, mediaId, part) && looksWhole(part)) part.renameTo(file)
                 } finally {
                     part.delete()
                 }
@@ -92,11 +92,15 @@ class SyncEngine(
         }
     }
 
-    /** Reduced pictures are JPEG: a cut download lacks the closing marker. */
-    private fun isWholeJpeg(file: File): Boolean {
-        if (file.length() < 4) return false
+    /**
+     * The mailbox has no digest of reduced pictures. They are JPEG, so one that starts as such
+     * but lacks the closing marker was cut; an empty file is never a picture.
+     */
+    private fun looksWhole(file: File): Boolean {
+        if (file.length() == 0L) return false
+        if (file.length() < 2) return true
         RandomAccessFile(file, "r").use {
-            if (it.read() != 0xFF || it.read() != 0xD8) return false
+            if (it.read() != 0xFF || it.read() != 0xD8) return true
             it.seek(file.length() - 2)
             return it.read() == 0xFF && it.read() == 0xD9
         }

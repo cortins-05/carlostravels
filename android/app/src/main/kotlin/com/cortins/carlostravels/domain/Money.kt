@@ -67,9 +67,12 @@ object Money {
     }
 
     fun parseRate(text: String): String? {
-        val value = plainDecimal(text.trim().replace(',', '.')) ?: return null
-        if (value.signum() <= 0 || value.precision() > 18 || value.scale() > 12) return null
-        return value.stripTrailingZeros().toPlainString()
+        // Trailing zeros first: "0,9200000000000" is simply 0.92.
+        val value = plainDecimal(text.trim().replace(',', '.'))?.stripTrailingZeros() ?: return null
+        // At most 12 decimals, 18 significant digits and 18 digits before the point.
+        if (value.signum() <= 0 || value.scale() > 12 || value.precision() > 18) return null
+        if (value.precision() - value.scale() > 18) return null
+        return value.toPlainString()
     }
 
     /**
