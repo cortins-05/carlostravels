@@ -250,7 +250,7 @@ private func hlc(_ store: Store, _ id: String) throws -> String? {
             mediaId: "media", authorId: "m", takenAt: 7, day: "2026-10-09", lat: -33.86, lng: 151.2,
             caption: "pie", width: 2560, height: 1920,
             original: PhotoOriginal(ext: "heic", mime: "image/heic", bytes: 5_000_000_000, sha256: "ab"))
-        let before: String
+        let before: TripState
         do {
             let store = try Store(path: path, now: { 1_800_000_000_000 })
             try store.write([
@@ -267,12 +267,13 @@ private func hlc(_ store: Store, _ id: String) throws -> String? {
                      ReceiptReading(receiptId: "r", readerDeviceId: "o", readAt: 10, ok: false)),
             ])
             try store.setMyMember(tripId: "t", memberId: "m")
-            before = "\(try store.tripState("t")!)"
+            before = try #require(try store.tripState("t"))
         }
         // Two days earlier by the wall clock: later edits must still win.
         let store = try Store(path: path, now: { 1_799_827_200_000 })
         let state = try #require(try store.tripState("t"))
-        #expect("\(state)" == before)
+        // Values, not their descriptions: a dictionary prints in a different order each time.
+        #expect(state == before)
         #expect(state.expenses.first?.value == expense)
         #expect(state.photos.first?.value == photo)
         #expect(try store.outbox().count == 8)

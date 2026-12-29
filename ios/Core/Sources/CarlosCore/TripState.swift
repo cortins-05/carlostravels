@@ -1,5 +1,5 @@
 /// Everything a screen needs about one trip.
-public struct TripState: Sendable {
+public struct TripState: Sendable, Equatable {
     public var trip: Record<Trip>
     public var members: [Record<Member>]
     public var photos: [Record<Photo>]
