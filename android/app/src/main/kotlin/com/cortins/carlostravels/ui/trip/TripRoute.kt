@@ -50,6 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.photopicker.activity.PickMultipleVisualMedia
 import androidx.photopicker.activity.PickVisualMedia
 import androidx.photopicker.activity.PickVisualMediaRequest
+import com.cortins.carlostravels.data.connection.Kind
 import com.cortins.carlostravels.AppContainer
 import com.cortins.carlostravels.R
 import com.cortins.carlostravels.data.newId
@@ -450,6 +451,8 @@ private fun EditorContent(
         Editor.PHOTO, Editor.ORIGINAL -> {
             val record = state.photos.firstOrNull { it.id == id } ?: return Gone()
             val photo = record.value
+            // Read so that the page looks again once an original has been brought.
+            container.fetched.collectAsStateWithLifecycle().value
             val file = photo.original?.let { container.images.originalFile(photo.mediaId, it.ext) }
             if (kind == Editor.ORIGINAL && file != null) {
                 OriginalViewer(file) { open("${Editor.PHOTO}:${record.id}") }
@@ -477,6 +480,9 @@ private fun EditorContent(
                     near = near,
                     onViewOriginal = { open("${Editor.ORIGINAL}:${record.id}") },
                     onSaveOriginal = { container.saveOriginal(photo) },
+                    onFetchOriginal = if (container.connectionStore.kind == Kind.LOCAL) null else {
+                        { container.fetchOriginal(photo) }
+                    },
                     onSave = { save(lands = it.day.takeIf { day -> day != photo.day }) { container.repository.put(EntityType.PHOTO, tripId, record.id, it) } },
                     onDelete = { delete(EntityType.PHOTO, record.id) },
                     onClose = close,

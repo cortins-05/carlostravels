@@ -141,6 +141,8 @@ fun PhotoEditor(
     onSave: (Photo) -> Unit,
     onDelete: () -> Unit,
     onClose: () -> Unit,
+    /** Brings the original from where the family shares; null when this phone shares with nobody. */
+    onFetchOriginal: (() -> Unit)? = null,
     tripDays: List<String> = emptyList(),
 ) {
     var caption by rememberSaveable { mutableStateOf(initial.caption.orEmpty()) }
@@ -191,7 +193,10 @@ fun PhotoEditor(
                     )
                 }
             }
-            OriginalState.MISSING -> Text(stringResource(R.string.original_missing), style = Type.small, color = Theme.colors.muted)
+            OriginalState.MISSING -> {
+                Text(stringResource(R.string.original_missing), style = Type.small, color = Theme.colors.muted)
+                onFetchOriginal?.let { SecondaryButton(stringResource(R.string.original_fetch), it) }
+            }
             OriginalState.NONE -> Text(stringResource(R.string.original_none), style = Type.small, color = Theme.colors.muted)
         }
         Field(caption, { caption = it.take(120) }, stringResource(R.string.caption), capitalization = KeyboardCapitalization.Sentences)

@@ -26,7 +26,8 @@ Permiso `drive.file`. No se usa ninguna clave de API ni secreto de cliente.
 
 - Android: se autoriza con el proyecto de Google Cloud en el que se han registrado el nombre del paquete y el SHA-1 de la firma. La app muestra ambos datos con un botón para copiarlos.
 - iOS: se introduce el **ID de cliente de iOS**, que no es secreto. Se inicia sesión en el navegador del sistema con PKCE. La app muestra su identificador de paquete real, que puede cambiar al firmarla con una cuenta gratuita.
-- El ID de cliente de iOS viaja en la invitación para no tener que escribirlo en cada iPhone.
+- El ID de cliente de iOS viajará en la invitación para no tener que escribirlo en cada iPhone (parámetro `i`, propuesto en `docs/arquitectura.md`).
+- La guía paso a paso para hacerlo desde un ordenador está en `docs/google-drive.md`.
 
 ## Servidor propio
 
@@ -38,3 +39,14 @@ Permiso `drive.file`. No se usa ninguna clave de API ni secreto de cliente.
 - En el servidor, el dominio y los puertos se eligen en el archivo `.env` o con un instalador interactivo.
 
 La instalación del servidor se explica en `docs/servidor.md`.
+
+## Cómo sincroniza Android
+
+- Al abrir la app, cuando vuelve la red con la app abierta, unos segundos después de cada cambio y, cada pocas horas, en segundo plano (WorkManager, con condición de red). También con «Sincronizar ahora».
+- Sin red todo funciona igual; los cambios esperan y se ve cuántos faltan.
+- Las versiones reducidas van por cualquier red. Los originales, solo por wifi salvo que se cambie en «En este móvil».
+- Nada se da por subido hasta que el destino lo confirma. Lo interrumpido continúa donde iba.
+- Si el destino cambia, si cambia el `historyId` del servidor o si desaparece la carpeta de Drive, se vuelve a subir todo lo que el móvil tiene.
+- Los permisos se guardan cifrados con Android Keystore y quedan fuera de las copias de seguridad.
+
+iOS todavía no lo tiene.

@@ -41,7 +41,7 @@ class ChangeDayTest {
         compose.setContent {
             CarlosTravelsTheme {
                 CompositionLocalProvider(LocalMedia provides media) {
-                    PhotoEditor(photo, "Ana", OriginalState.NONE, null, {}, {}, { saved = it }, {}, {}, days)
+                    PhotoEditor(photo, "Ana", OriginalState.NONE, null, {}, {}, { saved = it }, {}, {}, tripDays = days)
                 }
             }
         }

@@ -30,6 +30,14 @@
       && !/[\p{Cc}\p{Bidi_Control}\u2028\u2029]/u.test(name);
   }
 
+  // Only https with a domain name and an optional port, already in its shortest form.
+  function validServer(address) {
+    const label = "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?";
+    const found = new RegExp("^https://((?:" + label + "\\.)+(" + label + "))(?::([1-9][0-9]{0,4}))?$").exec(address);
+    if (!found || address.length > 300 || found[1].length > 253 || !/[a-z]/.test(found[2])) return false;
+    return found[3] === undefined || (Number(found[3]) <= 65535 && found[3] !== "443");
+  }
+
   function parse(link) {
     const text = link.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "");
     const prefix = [WEB, APP].find((start) => text.startsWith(start));
@@ -52,20 +60,36 @@
       values.set(key, value);
     }
 
-    if (values.get("v") !== "1") return { error: "version" };
+    const version = values.get("v");
+    if (version !== "1" && version !== "2") return { error: "version" };
     const id = values.get("f");
     if (id === undefined || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
       return { error: "family_id" };
     }
     const name = values.get("n");
     if (name === undefined || !validName(name)) return { error: "name" };
-    return { familyId: id.toLowerCase(), familyName: name };
+    const family = { familyId: id.toLowerCase(), familyName: name };
+    if (version === "1") {
+      if (values.get("t") === "drive") family.drive = true;
+      return family;
+    }
+    const server = values.get("s");
+    if (server === undefined || !validServer(server)) return { error: "server" };
+    const code = values.get("c");
+    if (code === undefined || !/^[A-Z2-7]{32}$/.test(code)) return { error: "code" };
+    return Object.assign(family, { server, code });
   }
 
-  function appLink(family) {
-    const name = encodeURIComponent(family.familyName)
+  function encode(text) {
+    return encodeURIComponent(text)
       .replace(/[!'()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
-    return APP + "v=1&f=" + family.familyId + "&n=" + name;
+  }
+
+  // Built again from the accepted values, never copied from what arrived.
+  function appLink(family) {
+    const common = "f=" + family.familyId + "&n=" + encode(family.familyName);
+    if (family.server) return APP + "v=2&" + common + "&s=" + encode(family.server) + "&c=" + family.code;
+    return APP + "v=1&" + common + (family.drive ? "&t=drive" : "");
   }
 
   function show() {
@@ -78,6 +102,9 @@
     invitation.hidden = Boolean(result.error);
     error.hidden = !result.error;
     document.getElementById("familia").textContent = result.error ? "" : result.familyName;
+    document.getElementById("servidor").textContent = result.server ? result.server.slice("https://".length) : "";
+    document.getElementById("con-servidor").hidden = !result.server;
+    document.getElementById("con-drive").hidden = !result.drive;
     if (result.error) {
       button.removeAttribute("href");
       error.textContent = result.error === "version"

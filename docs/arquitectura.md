@@ -6,7 +6,7 @@ Este documento es el contrato entre las dos apps: si cambia el formato de sincro
 ## Principios
 
 1. **Primero en local.** Todo se guarda en el móvil y funciona sin internet. Sincronizar es un añadido.
-2. **Sin servidor propio.** El buzón es Google Drive. `SyncTransport` es una interfaz para poder cambiarlo por un servidor pequeño sin tocar el resto.
+2. **El buzón lo elige la familia:** ninguno, su Google Drive o su propio servidor (`docs/conexion.md`). `SyncTransport` es la interfaz; la lógica de sincronización es una sola.
 3. **La IA propone, la persona confirma.** Ningún gasto leído de una factura se guarda sin confirmación.
 4. **Nada se pierde.** Borrar es una marca, no una eliminación física.
    Si el móvil encuentra dañada su base de datos, no la borra: la aparta con otro nombre, empieza una vacía y avisa a la persona.
@@ -28,7 +28,17 @@ CarlosTravels/
 ```
 
 - Cada dispositivo escribe solo sus propios lotes y nunca modifica uno ya subido. Así no hay conflictos de escritura.
-- El tipo y los identificadores se repiten en `appProperties` (`kind`, `familyId`, `tripId`, `deviceId`, `seq`, `mediaId`) para poder buscar sin recorrer carpetas.
+- Todo archivo y carpeta lleva `appProperties`, para buscar sin recorrer carpetas:
+
+  | Qué | `appProperties` además de `app=carlostravels` y `familyId` |
+  |---|---|
+  | Carpetas | `kind=folder`, `folder` = `root`, `trips`, `trip`, `events`, `media` u `originals`; `tripId` en las de un viaje |
+  | Lote | `kind=batch`, `tripId`, `deviceId`, `seq` |
+  | Versión reducida | `kind=media`, `tripId`, `mediaId` |
+  | Original | `kind=original`, `tripId`, `mediaId` |
+
+- La carpeta raíz guarda el nombre de la familia en `description`, para recuperarla en un móvil nuevo.
+- Si dos móviles crean a la vez la misma carpeta, todos se quedan con la más antigua. Lo que esté en la papelera no cuenta.
 - Drive admite carpetas y archivos con el mismo nombre: se debe tolerar que existan duplicados. Se busca por `appProperties`, no por ruta, y volver a aplicar un lote no cambia nada.
 
 ### Lote de eventos
@@ -100,14 +110,28 @@ Los móviles se agrupan en una familia: `familyId` (UUID) y `name`. El primer m�
 https://cortins-05.github.io/carlostravels/unirse/#v=1&f=<familyId>&n=<nombre codificado con porcentajes, UTF-8>
 ```
 
-- La página web solo ofrece abrir la app con `carlostravels://unirse?v=1&f=...&n=...` y explica qué hacer si no se abre. Los datos van en el fragmento (`#`), que el navegador no envía al servidor. Sin analítica ni recursos externos.
+Si la familia usa Google Drive, se añade `&t=drive`: la app propone entrar con la cuenta de la familia. No lleva ningún secreto y quien no lo conozca lo ignora.
+
+Si usa su propio servidor, el enlace es de la versión 2:
+
+```
+.../unirse/#v=2&f=<familyId>&n=<nombre>&s=<https://dominio[:puerto] codificado>&c=<código>
+```
+
+- `s`: dirección en forma canónica (`https`, dominio en minúsculas, puerto solo si no es 443; sin usuario, ruta, consulta ni fragmento, y nunca una dirección IP).
+- `c`: código de emparejamiento, 32 caracteres `A-Z2-7`, de un solo uso y con caducidad.
+- Antes de unirse, la app muestra el servidor en grande y pregunta: un enlace ajeno podría hacer que el móvil copiara todo a otro sitio.
+
+**Propuesta, sin implementar:** `&i=<ID de cliente de iOS>` junto a `t=drive`.
+
+- La página web solo ofrece abrir la app con `carlostravels://unirse?` y los mismos parámetros, y explica qué hacer si no se abre. Los datos van en el fragmento (`#`), que el navegador no envía al servidor. Sin analítica ni recursos externos.
 - La app admite las tres vías: escanear el QR, abrir el enlace y pegarlo.
-- **La invitación no es una llave.** Dice a qué familia unirse; no contiene contraseñas ni permisos. El acceso a los datos lo da iniciar sesión con la cuenta de Google de la familia.
-- Todo lo que llega en un enlace es dato no fiable: `v` debe ser 1, `f` un UUID válido y `n` texto de 1 a 40 caracteres sin caracteres de control. Lo que no cumpla se rechaza con un mensaje claro. Un parámetro repetido también se rechaza; los desconocidos se ignoran.
+- **La invitación de versión 1 no es una llave.** Dice a qué familia unirse; no contiene contraseñas ni permisos. El acceso a los datos lo da iniciar sesión con la cuenta de Google de la familia. La de versión 2 sí da acceso al servidor, una vez y durante unos minutos.
+- Todo lo que llega en un enlace es dato no fiable: `v` debe ser 1 o 2, `f` un UUID válido y `n` texto de 1 a 40 caracteres sin caracteres de control. Lo que no cumpla se rechaza con un mensaje claro. Un parámetro repetido también se rechaza; los desconocidos se ignoran.
 - Nunca se une nadie sin confirmar en pantalla, donde se ve el nombre de la familia. Si el móvil ya tiene viajes o pertenece a otra familia, se explica que sus viajes pasarán a compartirse con la nueva; no se borra nada.
 - Unirse a la familia en la que ya se está no cambia nada.
-- Las reglas exactas de validación y los casos de prueba están en `docs/vectores/` (`README.md` e `invitaciones.json`).
-- Mientras no haya sincronización conectada, la pantalla de familia dice que los viajes aún no se comparten.
+- Las reglas exactas de validación y los casos de prueba están en `docs/vectores/` (`README.md`, `invitaciones.json` e `invitaciones-v2.json`).
+- La pantalla de familia dice siempre la verdad sobre dónde están los viajes: solo en este móvil, o compartidos con Drive o con el servidor, y cuánto falta por subir.
 
 ## Fotos
 

@@ -125,6 +125,9 @@ class TripRepository(
         ids.chunked(500).forEach { dao.markSent(it) }
     }
 
+    /** Queues everything this phone knows, other people's changes included, to be uploaded again. */
+    suspend fun requeueAll() = dao.requeueAll()
+
     /**
      * Every identifier that appears anywhere in the log: what a photo was, is or pointed to before
      * it was changed or deleted. Null when the log is empty, which says nothing about the files.

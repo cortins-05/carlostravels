@@ -50,6 +50,9 @@ interface AppDao {
     @Query("UPDATE events SET outbox = 0 WHERE id IN (:ids)")
     suspend fun markSent(ids: List<String>)
 
+    @Query("UPDATE events SET outbox = 1")
+    suspend fun requeueAll()
+
     /** Every change ever written, tombstones and overwritten values included, a page at a time. */
     @Query("SELECT data FROM events ORDER BY id LIMIT :limit OFFSET :offset")
     suspend fun eventData(limit: Int, offset: Int): List<String>
