@@ -4,11 +4,17 @@ El mismo cuaderno con la luz de la mesilla. No es la app clara con los colores i
 
 ## Ajuste
 
-- Pantalla **Ajustes**, con un icono en la lista de viajes. Apartado **Apariencia**: `Automático (como el móvil)`, `Claro`, `Oscuro`.
+No hay una pantalla de Ajustes aparte: todo está en **Mi familia**, con una sola entrada desde la lista de viajes. Tiene dos apartados:
+
+1. **Nuestra familia** (lo propio de cada familia): nombre, invitar y unirse, y **Conexión**.
+2. **En este móvil** (no se comparte): **Apariencia**, originales solo por wifi, dónde están los datos, versión y atribuciones.
+
+**Apariencia** ofrece `Automático (como el móvil)`, `Claro` y `Oscuro`.
+
 - Por defecto, Automático. Se aplica al momento, sin reiniciar ni perder lo que se está escribiendo.
 - Es una preferencia de cada móvil: no se sincroniza.
 - La app abre ya con el tema elegido, sin destello blanco. Barras del sistema y teclado acordes.
-- Ajustes reúne también lo que ya exista: Mi familia, dónde están los datos, versión y atribuciones. Nada de botones que no hagan nada.
+- Nada de botones que no hagan nada: lo que aún no exista no se muestra.
 
 ## Colores
 
