@@ -43,7 +43,7 @@ class TicketFormTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val state = SampleData.state
+    private var state = SampleData.state
     private val blank = Expense(
         "ana", "ana", "", 0, "", "", Category.OTHER, "2026-10-10", listOf("ana", "marta"), receiptMediaId = "m",
     )
@@ -65,7 +65,7 @@ class TicketFormTest {
             CarlosTravelsTheme(dark) {
                 CompositionLocalProvider(LocalMedia provides media) {
                     ExpenseEditor(
-                        state, expenseFrom(blank, reading, "EUR"), "Confirmar ticket", Prefill.AI_PROPOSAL,
+                        state, expenseFrom(blank, reading, state.trip.value.baseCurrency), "Confirmar ticket", Prefill.AI_PROPOSAL,
                         hint = null, lookingForHint = false, alreadyConfirmed = false,
                         onSave = { saved = it }, onDelete = null, onDiscardReceipt = null, onClose = {},
                         reading = reading, note = note,
@@ -143,5 +143,17 @@ class TicketFormTest {
     fun `two different totals ask to be looked at`() {
         form(slip.copy(doubtfulTotal = true))
         compose.onNodeWithText("Revisar: en el ticket se leen importes distintos").assertExists()
+    }
+
+    @Test
+    fun `without a currency the total keeps the decimals it was read with`() {
+        val trip = state.trip
+        state = state.copy(trip = trip.copy(value = trip.value.copy(baseCurrency = "JPY")))
+        // Counted in the trip's currency, which has no decimals.
+        form(ReceiptProposal("Bar", "2026-10-11", 1500))
+        compose.onAllNodesWithText("JPY")[0].performScrollTo().performClick()
+        save()
+        assertEquals("JPY", saved!!.currency)
+        assertEquals(1500L, saved!!.amountMinor)
     }
 }

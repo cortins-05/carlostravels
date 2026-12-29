@@ -113,9 +113,11 @@ fun ExpenseEditor(
     rates: suspend (day: String, from: String, to: String) -> KnownRate? = { _, _, _ -> null },
 ) {
     val base = state.trip.value.baseCurrency
+    // A figure without a currency was counted in the trip's.
+    val counted = initial.currency.ifEmpty { base }
     var concept by rememberSaveable { mutableStateOf(initial.title) }
     var amount by rememberSaveable {
-        mutableStateOf(if (initial.amountMinor == 0L) "" else Money.toInput(initial.amountMinor, initial.currency))
+        mutableStateOf(if (initial.amountMinor == 0L) "" else Money.toInput(initial.amountMinor, counted))
     }
     var currency by rememberSaveable { mutableStateOf(initial.currency) }
     var rate by rememberSaveable { mutableStateOf(initial.rateToBase.replace('.', ',')) }
@@ -147,12 +149,12 @@ fun ExpenseEditor(
     var rateDate by rememberSaveable { mutableStateOf<String?>(null) }
     var enlarged by rememberSaveable { mutableStateOf(false) }
     var lines by rememberSaveable(stateSaver = LinesSaver) {
-        mutableStateOf((read?.items ?: initial.items.orEmpty()).map { LineDraft.of(it, initial.currency) })
+        mutableStateOf((read?.items ?: initial.items.orEmpty()).map { LineDraft.of(it, counted) })
     }
     var linesShown by rememberSaveable { mutableStateOf(false) }
     var linesApplied by rememberSaveable { mutableStateOf(lines.isNotEmpty()) }
     // The currency whose decimals the lines are written with: the last valid one.
-    var linesCurrency by rememberSaveable { mutableStateOf(initial.currency) }
+    var linesCurrency by rememberSaveable { mutableStateOf(counted) }
     fun rewriteLines(code: String) {
         if (!Money.isCurrency(code)) return
         lines = lines.map { it.inCurrency(linesCurrency, code) }
