@@ -162,6 +162,12 @@ struct TripFormView: View {
                 }
             }
             changes += removed.map { Change.delete(EntityType.member, tripId: tripId, id: $0) }
+            // A new trip starts with the categories of the latest one of this phone.
+            if !editing, let latest = model.trips.first, let previous = try model.store.tripState(latest.id) {
+                for (id, category) in previous.categories.copy(newId: { _ in newID() }) {
+                    changes.append(try .put(EntityType.category, tripId: tripId, id: id, category))
+                }
+            }
             return changes
         }
         guard saved else { return }

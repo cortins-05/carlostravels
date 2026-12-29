@@ -30,6 +30,7 @@ struct ExpenseForm: View {
         var title, amount, currency, rate, category, day, payerId: String
         var participants: Set<String>
         var items: [ExpenseItem]
+        var drafts: [Categories.Item]
     }
 
     let draft: ExpenseDraft
@@ -43,6 +44,8 @@ struct ExpenseForm: View {
     @State var payerId = ""
     @State var participants: Set<String> = []
     @State var items: [ExpenseItem] = []
+    /// Categories proposed or typed here; created only when the expense is saved.
+    @State var drafts: [Categories.Item] = []
     @State var showingBreakdown = false
     @State var loaded = false
     /// The fields as the form opened.
@@ -60,7 +63,8 @@ struct ExpenseForm: View {
     var fields: Fields {
         Fields(
             title: title, amount: amount, currency: currency, rate: rate, category: category, day: day,
-            payerId: payerId, participants: participants, items: items)
+            payerId: payerId, participants: participants, items: items,
+            drafts: drafts)
     }
 
     private var canSave: Bool {
@@ -115,11 +119,10 @@ struct ExpenseForm: View {
             if currency != base {
                 TextField("Cuántos \(base) es 1 \(currency)", text: $rate).keyboardType(.decimalPad)
             }
-            Picker("Categoría", selection: $category) {
-                if category.isEmpty { Text("Elegir").tag("") }
-                ForEach(ExpenseCategory.allCases, id: \.rawValue) { item in
-                    Text(item.spanishName).tag(item.rawValue)
-                }
+            HStack {
+                Text("Categoría")
+                Spacer()
+                CategoryMenu(selection: $category, drafts: $drafts, emptyLabel: "Elegir", offersEmpty: false)
             }
             .opacity(fieldOpacity(3))
             DayPicker(title: "Día", day: $day).opacity(fieldOpacity(4))
@@ -147,6 +150,7 @@ struct ExpenseForm: View {
                 BreakdownView(
                     items: $items, title: trimmed, currency: currency, total: amountMinor, category: category,
                     people: (model.tripState?.members ?? []).filter { participants.contains($0.id) },
+                    drafts: $drafts,
                     playKey: "lines:\(draft.recordId ?? draft.receipt?.id ?? "new")")
             }
         } footer: {
@@ -197,7 +201,7 @@ struct ExpenseForm: View {
         currency = base
         payerId = state.myMemberId
         participants = Set(state.members.map(\.id))
-        items = draft.expense?.items ?? draft.proposal?.items ?? []
+        items = draft.expense?.items ?? []
         if let expense = draft.expense {
             title = expense.title
             currency = expense.currency
@@ -210,11 +214,16 @@ struct ExpenseForm: View {
             title = proposal.merchant ?? ""
             currency = proposal.currency ?? base
             amount = proposal.amountMinor.map { Money.input($0, currency: currency) } ?? ""
-            category = proposal.category ?? ""
+            let prepared = state.categories.prepare(
+                category: proposal.category, suggested: proposal.suggestedCategory, items: proposal.items,
+                newId: newID)
+            category = prepared.category
+            items = prepared.items ?? []
+            drafts = prepared.drafts
             payerId = draft.receipt?.value.authorId ?? state.myMemberId
         } else {
             if let author = draft.receipt?.value.authorId { payerId = author }
-            category = ExpenseCategory.other.rawValue
+            category = Categories.otherId
         }
     }
 
@@ -227,8 +236,11 @@ struct ExpenseForm: View {
             amountMinor: amountMinor, currency: currency, rateToBase: rateText, category: category,
             day: day, participantIds: participants.sorted(), receiptMediaId: mediaId,
             items: lines.isEmpty ? nil : lines)
+        // The new categories and the expense go in the same transaction.
+        let (stored, create) = state.categories.commit(expense, drafts: drafts)
         let saved = model.save {
-            [try .put(EntityType.expense, tripId: state.trip.id, id: draft.recordId ?? newID(), expense)]
+            try create.map { try Change.put(EntityType.category, tripId: state.trip.id, id: $0.id, $0.value) }
+                + [.put(EntityType.expense, tripId: state.trip.id, id: draft.recordId ?? newID(), stored)]
         }
         if saved && draft.recordId == nil && draft.receipt != nil { model.stampDone() }
         return saved

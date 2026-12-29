@@ -10,22 +10,7 @@ public enum EntityType {
     public static let expense = "expense"
     public static let receipt = "receipt"
     public static let receiptReading = "receiptReading"
-}
-
-/// Category codes stored in `expense.category` and `receiptReading.category`.
-public enum ExpenseCategory: String, CaseIterable, Sendable {
-    case food, transport, lodging, activities, shopping, other
-
-    public var spanishName: String {
-        switch self {
-        case .food: "Comida"
-        case .transport: "Transporte"
-        case .lodging: "Alojamiento"
-        case .activities: "Actividades"
-        case .shopping: "Compras"
-        case .other: "Otros"
-        }
-    }
+    public static let category = "category"
 }
 
 public struct Trip: Codable, Sendable, Hashable {
@@ -178,7 +163,12 @@ public struct Expense: Codable, Sendable, Hashable {
             participantIds: try values.decode([String].self, forKey: .participantIds),
             receiptMediaId: try values.decodeIfPresent(String.self, forKey: .receiptMediaId),
             // A broken breakdown is dropped; the expense and its total stay.
-            items: Itemization.usable((try? values.decodeIfPresent([ExpenseItem].self, forKey: .items)) ?? nil))
+            items: Itemization.usable((try? values.decodeIfPresent([ExpenseItem].self, forKey: .items)) ?? nil)?.map {
+                // Only a reading carries proposals: an expense has its category already.
+                var item = $0
+                item.suggestedCategory = nil
+                return item
+            })
     }
 }
 
@@ -206,11 +196,14 @@ public struct ReceiptReading: Codable, Sendable, Hashable {
     public var amountMinor: Int64?
     public var currency: String?
     public var category: String?
+    /// A name the reader proposes when no category fits.
+    public var suggestedCategory: String?
     public var items: [ExpenseItem]?
 
     public init(receiptId: String, readerDeviceId: String, readAt: Int64, ok: Bool,
                 merchant: String? = nil, date: String? = nil, amountMinor: Int64? = nil,
-                currency: String? = nil, category: String? = nil, items: [ExpenseItem]? = nil) {
+                currency: String? = nil, category: String? = nil, suggestedCategory: String? = nil,
+                items: [ExpenseItem]? = nil) {
         self.receiptId = receiptId
         self.readerDeviceId = readerDeviceId
         self.readAt = readAt
@@ -220,6 +213,7 @@ public struct ReceiptReading: Codable, Sendable, Hashable {
         self.amountMinor = amountMinor
         self.currency = currency
         self.category = category
+        self.suggestedCategory = suggestedCategory
         self.items = items
     }
 
@@ -236,12 +230,32 @@ public struct ReceiptReading: Codable, Sendable, Hashable {
             amountMinor: try values.decodeIfPresent(Int64.self, forKey: .amountMinor),
             currency: try values.decodeIfPresent(String.self, forKey: .currency),
             category: try values.decodeIfPresent(String.self, forKey: .category),
+            suggestedCategory: (try? values.decodeIfPresent(String.self, forKey: .suggestedCategory)) ?? nil,
             // Who consumed what is decided on the expense, not by the reader.
             items: items?.map {
                 var item = $0
                 item.participantIds = nil
                 return item
             })
+    }
+}
+
+// A person may correct the day of anything. The time of day stays, so the order within the new day is
+// the expected one; the picture's file and its original are not touched.
+
+extension Photo {
+    public mutating func move(to newDay: String, timeZone: TimeZone = .current) {
+        guard newDay != day else { return }
+        takenAt = CalendarDay.moving(takenAt, to: newDay, timeZone: timeZone)
+        day = newDay
+    }
+}
+
+extension Note {
+    public mutating func move(to newDay: String, timeZone: TimeZone = .current) {
+        guard newDay != day else { return }
+        createdAt = CalendarDay.moving(createdAt, to: newDay, timeZone: timeZone)
+        day = newDay
     }
 }
 
