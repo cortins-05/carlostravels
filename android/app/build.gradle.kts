@@ -51,6 +51,9 @@ android {
 
     buildFeatures { compose = true }
 
+    // The map style and its glyphs are shared with the iOS app and read from where they are.
+    sourceSets.getByName("main").assets.srcDir("../../docs/mapa/assets")
+
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }

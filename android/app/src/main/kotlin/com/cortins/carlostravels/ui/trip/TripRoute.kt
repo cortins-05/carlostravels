@@ -155,6 +155,7 @@ fun TripRoute(
     var shotIsReceipt by rememberSaveable { mutableStateOf(false) }
     // The collage and the map camera play once per visit to the trip.
     var memorySeen by rememberSaveable { mutableStateOf(false) }
+    var routeSeen by rememberSaveable { mutableStateOf(false) }
 
     val today = LocalDate.now().toString()
     val day = chosenDay?.takeIf { it in state.days }
@@ -248,7 +249,7 @@ fun TripRoute(
                             editTrip = { editor = Editor.TRIP },
                         ),
                     )
-                    Tab.MAP -> MapScreen(state)
+                    Tab.MAP -> MapScreen(state, reveal = !routeSeen, onRevealed = { routeSeen = true })
                     Tab.EXPENSES -> ExpensesScreen(
                         state, reader,
                         ExpensesActions(

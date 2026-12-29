@@ -136,6 +136,11 @@
     <string name="map_empty">Las fotos con ubicación y los lugares aparecerán aquí.</string>
     <string name="map_description">Mapa del viaje con las paradas numeradas por día</string>
     <string name="map_attribution">OpenFreeMap © OpenMapTiles · Datos de OpenStreetMap</string>
+    <string name="map_no_network">Sin conexión: puede faltar el fondo del mapa.</string>
+    <plurals name="stops_here">
+        <item quantity="one">%d parada aquí</item>
+        <item quantity="other">%d paradas aquí</item>
+    </plurals>
 
     <string name="expenses_title">La cuenta</string>
     <string name="shared_by_all">Se reparte todo entre los %1$d</string>

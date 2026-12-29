@@ -33,8 +33,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -59,7 +63,13 @@ import com.cortins.carlostravels.ui.theme.Type
 import java.util.Locale
 
 @Composable
-fun MapScreen(state: TripState, modifier: Modifier = Modifier) {
+fun MapScreen(
+    state: TripState,
+    modifier: Modifier = Modifier,
+    dark: Boolean = false,
+    reveal: Boolean = false,
+    onRevealed: () -> Unit = {},
+) {
     val stops = remember(state) { Stops.of(state) }
     var selectedDay by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
@@ -80,20 +90,25 @@ fun MapScreen(state: TripState, modifier: Modifier = Modifier) {
         )
         // The map sits on a slightly crooked sheet of paper; the map itself stays straight.
         Box(Modifier.fillMaxWidth().weight(1.4f).padding(horizontal = 18.dp, vertical = 4.dp)) {
-            Box(Modifier.fillMaxSize().rotate(-0.8f).shadow(8.dp, RectangleShape).background(Palette.White))
+            val frame = if (dark) Color(0xFFE6E9E4) else Palette.White
+            Box(Modifier.fillMaxSize().rotate(-0.8f).shadow(8.dp, RectangleShape).background(frame))
             Column(Modifier.fillMaxSize().padding(8.dp)) {
                 LocalMapRenderer.current.Render(
                     MapContent(
                         stops = stops,
                         focus = stops.filter { it.day == selectedDay },
                         onStopClick = { selectedDay = it.day },
+                        dark = dark,
+                        reveal = reveal,
+                        onRevealed = onRevealed,
                     ),
-                    Modifier.fillMaxWidth().weight(1f),
+                    Modifier.fillMaxWidth().weight(1f).folded(),
                 )
                 Text(
                     stringResource(R.string.map_attribution),
                     style = Type.small.copy(fontSize = 11.sp),
-                    color = Palette.Muted,
+                    // Printed on the sheet, which stays paper at night: not a colour of the theme.
+                    color = Color(0xFF455F59),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -114,6 +129,25 @@ fun MapScreen(state: TripState, modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+/**
+ * The creases of a map folded in three and then in half, drawn over it. They are only paint:
+ * touches and screen readers go straight through, and they are too faint to hide a name.
+ */
+private fun Modifier.folded(): Modifier = drawWithContent {
+    drawContent()
+    val line = 1.dp.toPx()
+    val shade = Color(0x1416302B)
+    val light = Color(0x33FFFFFF)
+    for (third in 1..2) {
+        val x = size.width * third / 3
+        drawRect(shade, Offset(x - line, 0f), Size(line, size.height))
+        drawRect(light, Offset(x, 0f), Size(line, size.height))
+    }
+    val y = size.height / 2
+    drawRect(shade, Offset(0f, y - line), Size(size.width, line))
+    drawRect(light, Offset(0f, y), Size(size.width, line))
 }
 
 @Composable
@@ -159,7 +193,13 @@ private fun DayStops(
 
 /** Full screen map to mark one point; coordinates can be typed when the map is unavailable. */
 @Composable
-fun LocationPicker(initial: GeoPoint?, near: GeoPoint?, onDone: (GeoPoint) -> Unit, onClose: () -> Unit) {
+fun LocationPicker(
+    initial: GeoPoint?,
+    near: GeoPoint?,
+    onDone: (GeoPoint) -> Unit,
+    onClose: () -> Unit,
+    dark: Boolean = false,
+) {
     var text by rememberSaveable { mutableStateOf(initial?.let(::coordinates).orEmpty()) }
     val point = GeoPoint.parse(text)
     BackHandler(onBack = onClose)
@@ -172,7 +212,7 @@ fun LocationPicker(initial: GeoPoint?, near: GeoPoint?, onDone: (GeoPoint) -> Un
             Text(stringResource(R.string.pick_title), style = Type.heading(22), modifier = Modifier.padding(start = 8.dp))
         }
         LocalMapRenderer.current.Render(
-            MapContent(marker = point, start = initial ?: near, onPick = { text = coordinates(it) }),
+            MapContent(marker = point, start = initial ?: near, onPick = { text = coordinates(it) }, dark = dark),
             Modifier.fillMaxWidth().weight(1f),
         )
         Text(

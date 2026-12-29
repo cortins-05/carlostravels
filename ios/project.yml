@@ -24,6 +24,10 @@ targets:
       - path: App
         excludes:
           - Info.plist
+      # The map style and its glyphs, shared with the Android app and copied into the bundle as
+      # the folder "mapa", which is where the style's asset:// addresses point.
+      - path: ../docs/mapa/assets/mapa
+        type: folder
     dependencies:
       - package: Core
         product: CarlosCore
