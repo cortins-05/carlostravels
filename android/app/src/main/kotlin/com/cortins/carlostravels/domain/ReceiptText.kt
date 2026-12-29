@@ -180,12 +180,14 @@ object ModelLinesParser {
 
 /**
  * What the model said, completed with what the rules find in the text of the ticket. When the
- * totals disagree, the one printed next to a total word wins and is marked for review.
+ * totals disagree, the one printed next to a total word wins and is marked for review. When the
+ * currencies do, it is left to be chosen.
  */
 fun completed(model: ReceiptProposal?, text: ReceiptProposal?, baseCurrency: String): ReceiptProposal? {
     if (model == null) return text
     if (text == null) return model
-    val currency = model.currency ?: text.currency
+    val contradicted = model.currency != null && text.currency != null && model.currency != text.currency
+    val currency = if (contradicted) null else model.currency ?: text.currency
     // Each amount was counted with the decimals of its own currency, or of the base one.
     fun amount(of: ReceiptProposal): Long? = of.amountMinor?.let {
         java.math.BigDecimal.valueOf(it, Money.decimals(of.currency ?: baseCurrency))
@@ -202,6 +204,6 @@ fun completed(model: ReceiptProposal?, text: ReceiptProposal?, baseCurrency: Str
         currency = currency,
         category = model.category ?: text.category.takeIf { model.suggestedCategory == null },
         totalByWord = text.totalByWord && (mine == null || disagree || mine == printed),
-        doubtfulTotal = disagree,
+        doubtfulTotal = disagree || model.doubtfulTotal || (mine == null && text.doubtfulTotal),
     )
 }

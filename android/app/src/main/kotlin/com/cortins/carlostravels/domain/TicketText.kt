@@ -66,7 +66,7 @@ object TicketText {
 
     /** Which currency the ¥ of a text stands for, when the rest of it tells. */
     private fun yen(text: String): String? = when {
-        japaneseClues.containsMatchIn(text) -> "JPY"
+        japaneseClues.containsMatchIn(text) -> "JPY".takeUnless { chineseClues.containsMatchIn(text) }
         chineseClues.containsMatchIn(text) -> "CNY"
         else -> null
     }
@@ -92,7 +92,7 @@ object TicketText {
 
     /** A figure, standing by itself: not part of a code, a masked card or a longer number. */
     private val figure = Regex(
-        """(?<![A-Z0-9*#.,])(\d{1,3}(?:[., ]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![A-Z0-9*#%]|[.,]\d)""",
+        """(?<![A-Z0-9*#.,]|\d['’])(\d{1,3}(?:[., '’]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![A-Z0-9*#%]|[.,'’]\d)""",
     )
     private val decimals = Regex("""[.,](\d{1,2})$""")
 
@@ -114,6 +114,8 @@ object TicketText {
             val whole = (if (cents != null) written.dropLast(cents.length + 1) else written).filter(Char::isDigit)
             // Longer than any price: an identifier.
             if (whole.length > 9) return@mapNotNull null
+            // "000123" is the number of a slip.
+            if (cents == null && whole.length > 1 && whole.startsWith("0")) return@mapNotNull null
             val before = clean.substring(0, match.range.first).trimEnd(' ', '-', ':', '.')
             val after = clean.substring(match.range.last + 1).trimStart()
             Figure(

@@ -209,4 +209,38 @@ class TicketTextTest {
         val yen = completed(ReceiptProposal(amountMinor = 1100, currency = "JPY"), ReceiptProposal(amountMinor = 110000), "EUR")!!
         assertEquals(1100L, yen.amountMinor)
     }
+
+    @Test
+    fun `thousands with an apostrophe are one figure`() {
+        assertEquals(123450L, parse("Hotel Alpina\nTotal CHF 1'234.50").amountMinor)
+        assertEquals(123450L, parse("Hotel Alpina\nTotal CHF 1’234.50").amountMinor)
+        assertEquals(123450L, ModelAnswerParser.parse("""{"total":"1'234.50","currency":"CHF"}""", "EUR")!!.amountMinor)
+    }
+
+    @Test
+    fun `a slip number next to the word sale is not an amount`() {
+        assertNull(parse("SALE 000123\nUSD").amountMinor)
+        assertNull(parse("SALE INVOICE 004512").amountMinor)
+    }
+
+    @Test
+    fun `one Japanese letter in a Chinese shop does not make it yen`() {
+        val result = parse("优の良品\n合计 ¥35.00")
+        assertEquals("CNY", result.currency)
+        assertEquals(3500L, result.amountMinor)
+    }
+
+    @Test
+    fun `a currency the ticket contradicts is left to the person`() {
+        val text = parse("Bar Sol\nTOTAL 23,45 €")
+        val both = completed(ReceiptProposal(amountMinor = 2345, currency = "USD"), text, "EUR")!!
+        assertNull(both.currency)
+        assertEquals(2345L, both.amountMinor)
+    }
+
+    @Test
+    fun `a doubtful total stays doubtful when it completes an empty reading`() {
+        val text = ReceiptProposal(amountMinor = 100, currency = "EUR", totalByWord = true, doubtfulTotal = true)
+        assertTrue(completed(ReceiptProposal(merchant = "Bar"), text, "EUR")!!.doubtfulTotal)
+    }
 }
