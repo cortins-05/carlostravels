@@ -40,7 +40,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /** The first screens, the family and a whole visit, on phones set up in ways the design did not draw. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "w390dp-h844dp-xhdpi")
+@Config(sdk = [36], qualifiers = "es-rES-w390dp-h844dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class EdgeCaseScreensTest {
     /** Before the activity exists: the app reads it when it starts. */
@@ -92,11 +92,11 @@ class EdgeCaseScreensTest {
     }
 
     @Test
-    @Config(sdk = [36], qualifiers = "w320dp-h480dp-xhdpi", fontScale = 2f)
+    @Config(sdk = [36], qualifiers = "es-rES-w320dp-h480dp-xhdpi", fontScale = 2f)
     fun `the first screens and the family fit a small screen with the largest letters`() = firstVisit("pequeno-letra-2")
 
     @Test
-    @Config(sdk = [36], qualifiers = "w411dp-h380dp-xhdpi")
+    @Config(sdk = [36], qualifiers = "es-rES-w411dp-h380dp-xhdpi")
     fun `the first screens and the family fit half a screen`() = firstVisit("media-pantalla")
 
     private fun dark(file: File, x: Float, y: Float): Boolean {
@@ -108,7 +108,7 @@ class EdgeCaseScreensTest {
     }
 
     @Test
-    @Config(sdk = [36], qualifiers = "w390dp-h844dp-night-xhdpi")
+    @Config(sdk = [36], qualifiers = "es-rES-w390dp-h844dp-night-xhdpi")
     fun `a phone in dark mode gets the dark notebook, bars and dialogs included`() {
         firstVisit("oscuro", "Ana")
         val window = compose.activity.window

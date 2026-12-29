@@ -88,6 +88,7 @@ import com.cortins.carlostravels.ui.motion.LocalReducedMotion
 import com.cortins.carlostravels.ui.motion.Motion
 import com.cortins.carlostravels.ui.motion.entering
 import com.cortins.carlostravels.ui.motion.rememberPlay
+import com.cortins.carlostravels.ui.theme.LocalDarkTheme
 import com.cortins.carlostravels.ui.theme.Theme
 import com.cortins.carlostravels.ui.theme.Type
 import com.cortins.carlostravels.ui.trips.MemberDraft
@@ -249,7 +250,7 @@ fun TripRoute(
                             editTrip = { editor = Editor.TRIP },
                         ),
                     )
-                    Tab.MAP -> MapScreen(state, reveal = !routeSeen, onRevealed = { routeSeen = true })
+                    Tab.MAP -> MapScreen(state, dark = LocalDarkTheme.current, reveal = !routeSeen, onRevealed = { routeSeen = true })
                     Tab.EXPENSES -> ExpensesScreen(
                         state, reader,
                         ExpensesActions(

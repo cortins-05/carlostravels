@@ -59,7 +59,7 @@ import com.cortins.carlostravels.ui.components.IconAction
 import com.cortins.carlostravels.ui.components.SecondaryButton
 import com.cortins.carlostravels.ui.motion.LocalReducedMotion
 import com.cortins.carlostravels.ui.motion.Motion
-import com.cortins.carlostravels.ui.theme.Palette
+import com.cortins.carlostravels.ui.theme.Theme
 import com.cortins.carlostravels.ui.theme.Type
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -356,7 +356,7 @@ class MapLibreRenderer(private val thumbnail: (String) -> File) : MapRenderer {
             AndroidView({ view }, Modifier.matchParentSize())
             if (failed && style == null) {
                 Column(
-                    Modifier.matchParentSize().background(Palette.Paper).padding(20.dp),
+                    Modifier.matchParentSize().background(Theme.colors.paper).padding(20.dp),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -368,10 +368,10 @@ class MapLibreRenderer(private val thumbnail: (String) -> File) : MapRenderer {
                 Text(
                     stringResource(R.string.map_no_network),
                     style = Type.small,
-                    color = Palette.Ink,
+                    color = Theme.colors.onSun,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp)
-                        .clip(RoundedCornerShape(8.dp)).background(Palette.Sun)
+                        .clip(RoundedCornerShape(8.dp)).background(Theme.colors.sun)
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                 )
             }
@@ -429,12 +429,12 @@ private data class StickerKey(val day: Int, val more: Int, val media: String?) {
 @Composable
 private fun Crowd(stops: List<Stop>, onChoose: (Stop) -> Unit, onClose: () -> Unit, modifier: Modifier) {
     Column(
-        modifier.fillMaxWidth().padding(8.dp).shadow(6.dp, RoundedCornerShape(10.dp)).background(Palette.White),
+        modifier.fillMaxWidth().padding(8.dp).shadow(6.dp, RoundedCornerShape(10.dp)).background(Theme.colors.cardRaised),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 pluralStringResource(R.plurals.stops_here, stops.size, stops.size),
-                style = Type.heading(17), color = Palette.Ink,
+                style = Type.heading(17), color = Theme.colors.ink,
                 modifier = Modifier.weight(1f).padding(start = 12.dp),
             )
             IconAction(AppIcons.Close, stringResource(R.string.close), onClose)
@@ -450,16 +450,16 @@ private fun Crowd(stops: List<Stop>, onChoose: (Stop) -> Unit, onClose: () -> Un
                 ) {
                     Text(
                         stringResource(R.string.day_number, stop.dayNumber),
-                        style = Type.heading(15), color = Palette.Berry,
+                        style = Type.heading(15), color = Theme.colors.berryAccent,
                     )
                     Text(
                         stop.name ?: "${Dates.weekday(stop.day)} ${Dates.short(stop.day).substringAfter(' ')}",
-                        style = Type.bold, color = Palette.Ink, modifier = Modifier.weight(1f),
+                        style = Type.bold, color = Theme.colors.ink, modifier = Modifier.weight(1f),
                     )
                     val photos = stop.photoMediaIds.size
                     Text(
                         pluralStringResource(R.plurals.photos, photos, photos),
-                        style = Type.small, color = Palette.Muted,
+                        style = Type.small, color = Theme.colors.muted,
                     )
                 }
             }

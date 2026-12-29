@@ -57,7 +57,7 @@ import org.robolectric.annotation.GraphicsMode
  * app, hide the main action or change a figure.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "w390dp-h844dp-xhdpi")
+@Config(sdk = [36], qualifiers = "es-rES-w390dp-h844dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class HostileScreensTest {
     @get:Rule
@@ -191,20 +191,20 @@ class HostileScreensTest {
     fun `memory`() = show(Tab.MEMORY, "recuerdo") { MemoryScreen(state, null, {}, {}) }
 
     @Test
-    @Config(sdk = [36], qualifiers = "w360dp-h640dp-xhdpi", fontScale = 2f)
+    @Config(sdk = [36], qualifiers = "es-rES-w360dp-h640dp-xhdpi", fontScale = 2f)
     fun `diary on a small screen with the largest letters`() = diary("pequeno-letra-2")
 
     @Test
-    @Config(sdk = [36], qualifiers = "w360dp-h640dp-xhdpi", fontScale = 2f)
+    @Config(sdk = [36], qualifiers = "es-rES-w360dp-h640dp-xhdpi", fontScale = 2f)
     fun `expenses on a small screen with the largest letters`() = expenses("pequeno-letra-2")
 
     // Half a Pixel in split screen.
     @Test
-    @Config(sdk = [36], qualifiers = "w411dp-h400dp-xhdpi")
+    @Config(sdk = [36], qualifiers = "es-rES-w411dp-h400dp-xhdpi")
     fun `diary in half a screen`() = diary("media-pantalla")
 
     @Test
-    @Config(sdk = [36], qualifiers = "w411dp-h400dp-xhdpi")
+    @Config(sdk = [36], qualifiers = "es-rES-w411dp-h400dp-xhdpi")
     fun `expenses in half a screen`() = expenses("media-pantalla")
 
     private fun left(text: String) =

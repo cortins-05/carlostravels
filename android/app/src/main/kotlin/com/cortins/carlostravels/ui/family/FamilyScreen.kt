@@ -109,6 +109,12 @@ fun FamilyScreen(
                 Appearance(themeMode, onThemeMode)
                 WhereTheDataIs()
                 About(version)
+                // The first run offers the family: this is how to go on without one.
+                if (family == null) {
+                    TextButton(onClick = actions.close) {
+                        Text(stringResource(R.string.family_later), style = Type.bold)
+                    }
+                }
             }
         }
     }
@@ -176,10 +182,6 @@ private fun OurFamily(family: Family?, actions: FamilyActions) {
         Modifier.fillMaxWidth(), icon = AppIcons.Camera,
     )
     SecondaryButton(stringResource(R.string.family_paste), { pasting = true }, Modifier.fillMaxWidth())
-    TextButton(onClick = actions.close) {
-        Text(stringResource(if (family == null) R.string.family_later else R.string.family_done), style = Type.bold)
-    }
-
     if (pasting) {
         PasteDialog(
             onDone = {

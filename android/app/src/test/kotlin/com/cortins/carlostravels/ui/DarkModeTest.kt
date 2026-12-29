@@ -2,11 +2,16 @@ package com.cortins.carlostravels.ui
 
 import android.content.Context
 import android.graphics.drawable.ColorDrawable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -43,10 +48,14 @@ import com.cortins.carlostravels.ui.expenses.ExpensesScreen
 import com.cortins.carlostravels.ui.expenses.ReaderUi
 import com.cortins.carlostravels.ui.family.FamilyActions
 import com.cortins.carlostravels.ui.family.FamilyScreen
+import com.cortins.carlostravels.ui.map.LocalMapRenderer
+import com.cortins.carlostravels.ui.map.MapRenderer
+import com.cortins.carlostravels.ui.map.MapScreen
 import com.cortins.carlostravels.ui.memory.MemoryScreen
 import com.cortins.carlostravels.ui.theme.CarlosTravelsTheme
 import com.cortins.carlostravels.ui.theme.DarkColors
 import com.cortins.carlostravels.ui.theme.LightColors
+import com.cortins.carlostravels.ui.theme.LocalDarkTheme
 import com.cortins.carlostravels.ui.theme.Palette
 import com.cortins.carlostravels.ui.trip.Tab
 import com.cortins.carlostravels.ui.trip.TripScaffold
@@ -126,7 +135,7 @@ class ContrastTest {
 
 /** Every screen by day and by night, to be looked at side by side. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "w390dp-h844dp-xhdpi")
+@Config(sdk = [36], qualifiers = "es-rES-w390dp-h844dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DarkScreenshotTest {
     @get:Rule
@@ -180,7 +189,7 @@ class DarkScreenshotTest {
     }
 
     @Test
-    @Config(qualifiers = "w390dp-h1900dp-xhdpi")
+    @Config(qualifiers = "es-rES-w390dp-h1900dp-xhdpi")
     fun `expenses and breakdown`() {
         show(tab = Tab.EXPENSES) { ExpensesScreen(state, ReaderUi(), ExpensesActions()) }
         both("tema-gastos")
@@ -190,6 +199,21 @@ class DarkScreenshotTest {
     fun recap() {
         show(tab = Tab.MEMORY) { MemoryScreen(state, null, {}, {}) }
         both("tema-recuerdo")
+    }
+
+    @Test
+    fun `whole map screen`() {
+        val placeholder = MapRenderer { content, modifier ->
+            Box(modifier.background(if (content.dark) Color(0xFF11241F) else Color(0xFFDCEBDD)), Alignment.Center) {
+                Text("[ mapa no disponible en las pruebas: ${content.stops.size} paradas ]")
+            }
+        }
+        show(tab = Tab.MAP) {
+            CompositionLocalProvider(LocalMapRenderer provides placeholder) {
+                MapScreen(state, dark = LocalDarkTheme.current)
+            }
+        }
+        both("tema-mapa")
     }
 
     @Test
@@ -205,14 +229,14 @@ class DarkScreenshotTest {
     }
 
     @Test
-    @Config(qualifiers = "w390dp-h1300dp-xhdpi")
+    @Config(qualifiers = "es-rES-w390dp-h1300dp-xhdpi")
     fun `my family`() {
         show(content = family())
         both("tema-familia")
     }
 
     @Test
-    @Config(qualifiers = "w390dp-h2600dp-xhdpi")
+    @Config(qualifiers = "es-rES-w390dp-h2600dp-xhdpi")
     fun `my family with letters twice the size`() {
         show(fontScale = 2f, content = family(ThemeMode.DARK))
         both("tema-familia-letra-2")
@@ -226,7 +250,7 @@ class DarkScreenshotTest {
     }
 
     @Test
-    @Config(qualifiers = "w390dp-h1900dp-xhdpi")
+    @Config(qualifiers = "es-rES-w390dp-h1900dp-xhdpi")
     fun `expense form with its lines`() {
         show {
             ExpenseEditor(
@@ -263,7 +287,7 @@ class DarkScreenshotTest {
 
 /** The stored choice, from "Mi familia" to the first frame of the next launch. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "w390dp-h844dp-xhdpi")
+@Config(sdk = [36], qualifiers = "es-rES-w390dp-h844dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ThemeChoiceTest {
     @get:Rule

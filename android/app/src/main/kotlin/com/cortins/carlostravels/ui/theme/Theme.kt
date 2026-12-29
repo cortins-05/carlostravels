@@ -129,14 +129,6 @@ object Theme {
 }
 
 object Palette {
-    // Only ui/map still uses these fixed light colours, until it takes them from Theme.colors.
-    val Paper = LightColors.paper
-    val Berry = LightColors.berry
-    val Sky = LightColors.sky
-    val Muted = LightColors.muted
-    val Dotted = LightColors.dotted
-    val White = LightColors.card
-
     /** Colours a person can pick; all readable with white text on top. */
     val members = listOf("#0B5D53", "#B01E52", "#2E6FA7", "#8A4FBF", "#A34E0E", "#3D6B2C", "#22262B", "#8C2F39")
 
