@@ -65,6 +65,9 @@ object Type {
     val small = TextStyle(fontFamily = Nunito, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, lineHeight = 17.sp)
 }
 
+/** Figures of equal width, so that the columns of a ticket line up. */
+val Tabular = TextStyle(fontFeatureSettings = "tnum")
+
 private fun typography(): Typography {
     val base = Typography()
     fun TextStyle.nunito() = copy(fontFamily = Nunito)

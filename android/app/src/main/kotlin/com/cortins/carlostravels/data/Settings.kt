@@ -12,6 +12,9 @@ data class Profile(val name: String, val color: String)
 /** A photo of a ticket still waiting in [path] to be saved. */
 data class UnsavedTicket(val tripId: String, val day: String, val path: String)
 
+/** A camera shot that reached neither the trip nor the gallery, waiting to be tried again. */
+data class UnsavedPhoto(val tripId: String, val authorId: String, val day: String, val path: String)
+
 /** Things that belong to this installation and are never synchronised. */
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -72,6 +75,23 @@ class Settings(context: Context) {
         putStringSet(UNSAVED_TICKETS, tickets.map { "${it.tripId}|${it.day}|${it.path}" }.toSet())
     }
 
+    /** Camera shots that could be stored nowhere: tried again without asking. */
+    fun unsavedPhotos(): List<UnsavedPhoto> = prefs.getStringSet(UNSAVED_PHOTOS, null).orEmpty()
+        .mapNotNull {
+            val parts = it.split('|', limit = 4)
+            if (parts.size == 4) UnsavedPhoto(parts[0], parts[1], parts[2], parts[3]) else null
+        }
+        .sortedBy { it.path }
+
+    fun addUnsavedPhoto(photo: UnsavedPhoto) = storeUnsavedPhotos(unsavedPhotos().filter { it.path != photo.path } + photo)
+
+    fun removeUnsavedPhoto(path: String) = storeUnsavedPhotos(unsavedPhotos().filter { it.path != path })
+
+    // Written at once: the shot it points to is the only copy of that picture.
+    private fun storeUnsavedPhotos(photos: List<UnsavedPhoto>) = prefs.edit(commit = true) {
+        putStringSet(UNSAVED_PHOTOS, photos.map { "${it.tripId}|${it.authorId}|${it.day}|${it.path}" }.toSet())
+    }
+
     fun setMyMember(tripId: String, memberId: String) = prefs.edit { putString("me:$tripId", memberId) }
 
     /** The member of a trip that is this phone's owner: the stored one, else the same name. */
@@ -90,6 +110,7 @@ class Settings(context: Context) {
         const val FAMILY_ID = "familyId"
         const val FAMILY_NAME = "familyName"
         const val UNSAVED_TICKETS = "unsavedTickets"
+        const val UNSAVED_PHOTOS = "unsavedPhotos"
         const val DAMAGED = "databaseDamaged"
     }
 }

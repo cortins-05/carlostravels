@@ -222,6 +222,21 @@ class PhotoImportTest {
     }
 
     @Test
+    fun `a picture too large for the memory left is a photo that failed, not a closed app`() {
+        assertNull(store.import("image/jpeg", true) { throw OutOfMemoryError("too large") })
+        val bytes = quadrants()
+        var reads = 0
+        assertNull(
+            store.import("image/jpeg", true) {
+                object : ByteArrayInputStream(bytes) {
+                    override fun read(b: ByteArray): Int = if (reads++ > 0) throw OutOfMemoryError("later") else super.read(b)
+                }
+            },
+        )
+        assertEquals(emptyList<String>(), storedFiles())
+    }
+
+    @Test
     fun `a truncated or damaged file is either refused cleanly or keeps its original intact`() {
         val bytes = quadrants()
         for (length in listOf(0, 1, 2, 20, bytes.size / 4, bytes.size / 2, bytes.size - 2)) {

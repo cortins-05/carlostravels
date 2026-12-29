@@ -7,6 +7,7 @@ import androidx.annotation.StringRes
 import com.cortins.carlostravels.data.Change
 import com.cortins.carlostravels.data.Settings
 import com.cortins.carlostravels.data.TripRepository
+import com.cortins.carlostravels.data.UnsavedPhoto
 import com.cortins.carlostravels.data.UnsavedTicket
 import com.cortins.carlostravels.data.db.KeepingOpenHelperFactory
 import com.cortins.carlostravels.data.media.Gallery
@@ -28,6 +29,7 @@ import com.cortins.carlostravels.receipts.OcrReceiptReader
 import com.cortins.carlostravels.receipts.ReadResult
 import com.cortins.carlostravels.receipts.ReceiptProcessor
 import com.cortins.carlostravels.receipts.ReceiptReader
+import com.cortins.carlostravels.receipts.linesOf
 import com.cortins.carlostravels.receipts.readingOf
 import com.cortins.carlostravels.ui.expenses.ReaderUi
 import com.cortins.carlostravels.ui.trips.TripDraft
@@ -70,8 +72,9 @@ class AppContainer(private val context: Context) {
     val repository = TripRepository(database, settings.deviceId)
     val images = ImageStore(context)
     private val gallery = Gallery(context)
-    private val aiReader: AiReceiptReader = GeminiReceiptReader()
-    val ocrReader: ReceiptReader = OcrReceiptReader()
+    private val textReader = OcrReceiptReader()
+    private val aiReader: AiReceiptReader = GeminiReceiptReader { textReader.text(it).orEmpty() }
+    val ocrReader: ReceiptReader = textReader
     val processor = ReceiptProcessor(repository, aiReader, images::file)
 
     val events = Channel<UiEvent>(Channel.BUFFERED)
@@ -92,6 +95,7 @@ class AppContainer(private val context: Context) {
     private val exportState = MutableStateFlow<Int?>(null)
     val exporting: StateFlow<Int?> = exportState
     private val importQueue = Mutex()
+    private val retryQueue = Mutex()
     private var exportJob: Job? = null
     /** Just added here: the screens animate each of these once. */
     val fresh = FreshItems()
@@ -101,7 +105,10 @@ class AppContainer(private val context: Context) {
     val unsavedTickets: StateFlow<List<UnsavedTicket>> = unsavedTicketState
 
     init {
-        scope.launch(Dispatchers.IO) { images.cleanUpPartial() }
+        scope.launch(Dispatchers.IO) {
+            images.cleanUpPartial()
+            retryUnsavedPhotos()
+        }
     }
 
     private fun message(text: Int, vararg args: Any) {
@@ -242,23 +249,77 @@ class AppContainer(private val context: Context) {
     /** A shot from the in-app camera also goes to the phone's gallery. */
     fun addCameraPhoto(tripId: String, authorId: String, day: String, shot: File) {
         scope.launch(Dispatchers.IO) {
-            // Gallery first: if there is no room for our copies, the shot still exists.
-            val inGallery = gallery.save(shot, "CarlosTravels_${System.currentTimeMillis()}.jpg", "image/jpeg")
-            var stored = false
-            try {
-                val image = images.import("image/jpeg", keepOriginal = true) { shot.inputStream() }
-                if (image != null) {
-                    recordPhoto(image, tripId, authorId, day)
-                    stored = true
+            val (stored, inGallery) = storeShot(tripId, authorId, day, shot)
+            when {
+                stored || inGallery -> {
+                    if (!stored) events.trySend(UiEvent.PhotosFailed(1))
+                    if (!inGallery) message(R.string.gallery_copy_failed)
+                    shot.delete()
+                    retryUnsavedPhotos()
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e("CarlosTravels", "Cannot add a shot", e)
+                else -> {
+                    // Nowhere else holds this picture: out of the cache, which the system
+                    // empties when the phone is full, and remembered to try again.
+                    val kept = keepShot(shot)
+                    settings.addUnsavedPhoto(UnsavedPhoto(tripId, authorId, day, kept.path))
+                    message(R.string.photo_kept)
+                }
             }
-            if (!stored) events.trySend(UiEvent.PhotosFailed(1))
-            if (!inGallery) message(R.string.gallery_copy_failed)
-            if (inGallery || stored) shot.delete()
+        }
+    }
+
+    /** Whether the shot is now in the trip, and whether it is in the gallery. */
+    private suspend fun storeShot(tripId: String, authorId: String, day: String, shot: File): Pair<Boolean, Boolean> {
+        // Gallery first: if there is no room for our copies, the shot still exists.
+        val inGallery = gallery.save(shot, "CarlosTravels_${System.currentTimeMillis()}.jpg", "image/jpeg")
+        var stored = false
+        try {
+            val image = images.import("image/jpeg", keepOriginal = true) { shot.inputStream() }
+            if (image != null) {
+                recordPhoto(image, tripId, authorId, day)
+                stored = true
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("CarlosTravels", "Cannot add a shot", e)
+        }
+        return stored to inGallery
+    }
+
+    /**
+     * Shots that could be stored nowhere when they were taken. Each stays on disk until it is in
+     * the trip or in the gallery; if its trip is gone, the gallery is the only place left.
+     */
+    suspend fun retryUnsavedPhotos() {
+        if (!retryQueue.tryLock()) return
+        try {
+            for (photo in settings.unsavedPhotos()) {
+                val shot = File(photo.path)
+                if (!shot.exists()) {
+                    settings.removeUnsavedPhoto(photo.path)
+                    continue
+                }
+                val tripExists = try {
+                    repository.tripStateNow(photo.tripId) != null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    continue
+                }
+                val (stored, inGallery) = if (tripExists) {
+                    storeShot(photo.tripId, photo.authorId, photo.day, shot)
+                } else {
+                    false to gallery.save(shot, "CarlosTravels_${System.currentTimeMillis()}.jpg", "image/jpeg")
+                }
+                if (stored || inGallery) {
+                    settings.removeUnsavedPhoto(photo.path)
+                    shot.delete()
+                    message(if (stored) R.string.photo_recovered else R.string.photo_recovered_gallery)
+                }
+            }
+        } finally {
+            retryQueue.unlock()
         }
     }
 
@@ -346,15 +407,25 @@ class AppContainer(private val context: Context) {
                     is ReadResult.Failed -> result.partial
                     ReadResult.Deferred -> null
                 }
+                val ok = result is ReadResult.Read && result.proposal.ok
+                val readingId = newId()
+                val reading = readingOf(receiptId, repository.deviceId, System.currentTimeMillis(), ok, proposal)
                 if (result != ReadResult.Deferred) {
-                    repository.put(
-                        EntityType.RECEIPT_READING, tripId, newId(),
-                        readingOf(receiptId, repository.deviceId, System.currentTimeMillis(), result is ReadResult.Read, proposal),
-                    )
+                    repository.put(EntityType.RECEIPT_READING, tripId, readingId, reading)
                 }
+                // The form opens with the total; the lines join it when they are ready.
+                if (ok) readerState.update { it.copy(reading = null, readingLines = receiptId) }
                 events.trySend(UiEvent.OpenReceipt(tripId, receiptId))
+                if (ok) {
+                    val lines = aiReader.linesOf(
+                        images.file(image.mediaId), proposal?.currency ?: state.trip.value.baseCurrency,
+                    )
+                    if (lines.isNotEmpty()) {
+                        repository.put(EntityType.RECEIPT_READING, tripId, readingId, reading.copy(items = lines))
+                    }
+                }
             } finally {
-                readerState.update { it.copy(reading = null) }
+                readerState.update { it.copy(reading = null, readingLines = null) }
             }
         }
     }

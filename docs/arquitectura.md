@@ -85,7 +85,7 @@ Instantes en milisegundos UTC. Fechas de calendario como `AAAA-MM-DD`. Los ident
 
 Aclaraciones:
 
-- `category`: `food`, `transport`, `lodging`, `activities`, `shopping`, `other`. Un valor desconocido se muestra como `other`.
+- `category`: id de una categoría: `food`, `transport`, `lodging`, `activities`, `shopping`, `other` o una creada en el viaje. Un valor desconocido se muestra como `other`. Ver `docs/categorias.md`.
 - `authorId`, `payerId` y `participantIds` son identificadores de `member`.
 - `width` y `height` son los de la versión reducida.
 - Primero se convierte el importe a moneda base y después se reparte.

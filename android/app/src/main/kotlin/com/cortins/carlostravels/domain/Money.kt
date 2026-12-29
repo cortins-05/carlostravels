@@ -29,8 +29,11 @@ object Money {
         else -> 2
     }
 
-    fun isCurrency(code: String): Boolean =
-        code.length == 3 && runCatching { Currency.getInstance(code) }.isSuccess
+    // The list, not Currency.getInstance: some phones build a currency from any three letters,
+    // and a typing mistake such as "EUE" would pass.
+    private val known: Set<String> by lazy { Currency.getAvailableCurrencies().mapTo(HashSet()) { it.currencyCode } }
+
+    fun isCurrency(code: String): Boolean = code in known
 
     /**
      * Parses what a person types: "12,50", "12.50" or "1.234,56". Returns null when the text
@@ -112,8 +115,11 @@ object Money {
             .toPlainString().replace('.', ',')
 
     fun format(amountMinor: Long, currency: String): String {
+        // A code this phone does not know, as another phone could send: never under another
+        // currency's symbol.
+        if (!isCurrency(currency)) return "${formatNumber(amountMinor, currency)}\u00a0$currency"
         val format = NumberFormat.getCurrencyInstance(spain)
-        if (isCurrency(currency)) format.currency = Currency.getInstance(currency)
+        format.currency = Currency.getInstance(currency)
         val digits = decimals(currency)
         format.minimumFractionDigits = digits
         format.maximumFractionDigits = digits

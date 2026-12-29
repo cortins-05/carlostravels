@@ -57,6 +57,9 @@ object Motion {
     const val COLLAGE_DROP = 350
     const val FIELD_STEP = 120
     const val SCAN = 1100
+    /** Between one line of a breakdown and the next, for at most [LINE_STAGGERED] of them. */
+    const val LINE_STEP = 40
+    const val LINE_STAGGERED = 6
 
     /** A spring with little bounce, with a fixed duration. */
     val bounce = CubicBezierEasing(0.3f, 1.3f, 0.6f, 1f)

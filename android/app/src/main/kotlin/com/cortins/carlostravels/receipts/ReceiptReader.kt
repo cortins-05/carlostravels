@@ -1,8 +1,11 @@
 package com.cortins.carlostravels.receipts
 
+import com.cortins.carlostravels.domain.ReceiptItem
 import com.cortins.carlostravels.domain.ReceiptProposal
 import java.io.File
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withTimeoutOrNull
 
 sealed interface ReadResult {
     data class Read(val proposal: ReceiptProposal) : ReadResult
@@ -26,4 +29,22 @@ interface AiReceiptReader : ReceiptReader {
 
     /** Downloads the model, emitting the bytes received so far; fails with an exception. */
     fun download(): Flow<Long>
+
+    /**
+     * The lines of a ticket whose total has already been read, as a request of its own: whatever
+     * happens here, the main fields are safe. Call it through [linesOf].
+     */
+    suspend fun readItems(image: File, currency: String): List<ReceiptItem> = emptyList()
+}
+
+/** How long to wait for the lines before giving up on them. */
+const val LINES_TIMEOUT = 90_000L
+
+/** The lines of a ticket, or an empty list when they cannot be had for any reason. */
+suspend fun AiReceiptReader.linesOf(image: File, currency: String): List<ReceiptItem> = try {
+    withTimeoutOrNull(LINES_TIMEOUT) { readItems(image, currency) }.orEmpty()
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    emptyList()
 }
