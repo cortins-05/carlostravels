@@ -267,3 +267,25 @@ private struct TwoAccounts: HTTPClient {
         #expect(state.pending == 0)
     }
 }
+
+@Suite struct GroupWordsTests {
+    private func status(_ name: String, pending: Int, running: Bool = false) -> GroupStatus {
+        var state = ConnectionState()
+        state.kind = .drive
+        state.lastSync = 1
+        state.pending = pending
+        return GroupStatus(
+            group: TravelGroup(id: name, name: name), state: state, progress: SyncProgress(running: running))
+    }
+
+    @Test func thePhoneIsDoneOnlyWhenEveryGroupIs() {
+        let done = status("Casa", pending: 0)
+        let waiting = status("Cuadrilla", pending: 2)
+        #expect(behind([done, waiting])?.group.name == "Cuadrilla")
+        #expect(behind([done])?.group.name == "Casa")
+        #expect(behind([]) == nil)
+        #expect(phoneNoticeText([done, waiting]) == "«Cuadrilla»: 2 cosas por subir")
+        #expect(phoneNoticeText([waiting]) == "2 cosas por subir")
+        #expect(phoneNoticeText([done]) == nil)
+    }
+}

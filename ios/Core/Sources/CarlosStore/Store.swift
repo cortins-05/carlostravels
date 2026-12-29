@@ -344,6 +344,15 @@ public final class Store: Sendable {
         }
     }
 
+    /// The name and kind as this phone shows them.
+    public func renameGroup(_ group: TravelGroup) throws {
+        try database.write { db in
+            try db.execute(
+                sql: "UPDATE groups SET name = ?, kind = ? WHERE id = ?",
+                arguments: [group.name, group.kind.rawValue, group.id])
+        }
+    }
+
     /// The group of each trip that has one. A group that was left is no longer listed, so its
     /// trips are without group until it is joined again.
     public func tripGroups() throws -> [String: String] {

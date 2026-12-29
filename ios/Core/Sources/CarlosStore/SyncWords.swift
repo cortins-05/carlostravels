@@ -77,3 +77,46 @@ public func syncNoticeText(_ state: ConnectionState, _ progress: SyncProgress) -
     if down.left > 0 { return "Por bajar: \(photos(down.left))" }
     return nil
 }
+
+// MARK: Several groups
+
+/// From the answer that least allows switching the wifi off to the one that does.
+private let urgency: [SyncAnswer] = [.keepWifi, .keep, .checking, .later, .waitingWifi, .never, .done]
+
+private func shared(_ groups: [GroupStatus]) -> [GroupStatus] { groups.filter { $0.state.kind != .local } }
+
+/// The group that says whether the wifi may go: the worst off of those that share. "Ya puedes
+/// desconectar" is only said when that one is done, so all are. Nil when none shares.
+public func behind(_ groups: [GroupStatus]) -> GroupStatus? {
+    func rank(_ status: GroupStatus) -> Int {
+        urgency.firstIndex(of: syncAnswer(status.state, status.progress)) ?? 0
+    }
+    return shared(groups).min { rank($0) < rank($1) }
+}
+
+/// What is moving in every shared group, for the drawing and the bars.
+public func totalProgress(_ groups: [GroupStatus]) -> SyncProgress {
+    let all = shared(groups).map(\.progress)
+    func sum(_ parts: [[SyncLoad: SyncAmount]]) -> [SyncLoad: SyncAmount] {
+        parts.reduce(into: [:]) { result, part in
+            for (load, amount) in part { result[load] = (result[load] ?? SyncAmount()) + amount }
+        }
+    }
+    // Never more than what the least advanced one says.
+    return SyncProgress(
+        running: all.contains(where: \.running), up: sum(all.map(\.up)), down: sum(all.map(\.down)),
+        upFraction: all.compactMap(\.upFraction).min(), downFraction: all.compactMap(\.downFraction).min())
+}
+
+/// With several groups that share, what is said names the one it is about.
+public func named(_ status: GroupStatus, among groups: [GroupStatus], _ text: String) -> String {
+    shared(groups).count > 1 ? "«\(status.group.name)»: \(text)" : text
+}
+
+/// The small notice for the whole phone: the first group that has something to say.
+public func phoneNoticeText(_ groups: [GroupStatus]) -> String? {
+    for status in shared(groups) {
+        if let text = syncNoticeText(status.state, status.progress) { return named(status, among: groups, text) }
+    }
+    return nil
+}

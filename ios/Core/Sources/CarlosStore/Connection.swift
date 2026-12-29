@@ -364,7 +364,9 @@ public actor Connection {
     /// invitation, when there was one. A typed code may turn out to be of another group of that
     /// server: then it is that one this phone joins, and this one stays as it was.
     @discardableResult
-    public func connectServer(_ address: String, code typed: String, invited: Family? = nil) async throws -> Family {
+    public func connectServer(
+        _ address: String, code typed: String, invited: Family? = nil, kind invitedKind: GroupKind = .family
+    ) async throws -> Family {
         guard invited == nil || invited?.id == group else { throw SyncError(.badRequest) }
         await lock()
         defer { unlock() }
@@ -386,7 +388,9 @@ public actor Connection {
             paired = try await api.pair(code: code, deviceId: store.deviceId, deviceName: deviceName, family: current)
         }
         let joined = Family(id: paired.familyId, name: paired.familyName)
-        try await other(joined).adoptServer(address, token: paired.token, as: joined, locking: joined.id != group)
+        try await other(joined).adoptServer(
+            address, token: paired.token, as: TravelGroup(id: joined.id, name: joined.name, kind: invitedKind),
+            locking: joined.id != group)
         return joined
     }
 
@@ -422,13 +426,13 @@ public actor Connection {
     }
 
     /// `locking` when asked by another group's connection, which holds only its own turn.
-    private func adoptServer(_ address: String, token: String, as named: Family, locking: Bool) async throws {
+    private func adoptServer(_ address: String, token: String, as named: TravelGroup, locking: Bool) async throws {
         if locking { await lock() }
         defer { if locking { unlock() } }
         await leave(next: address)
         guard secrets.write(tokenName, token) else { throw SyncError(.phoneFull) }
         use(.server, server: address)
-        try keep(named)
+        try store.addGroup(named)
         try connected()
     }
 
@@ -445,14 +449,11 @@ public actor Connection {
         secrets.write(tokenName, nil)
         use(.drive)
         set([Key.account: account])
-        try keep(named)
+        try store.addGroup(TravelGroup(id: named.id, name: named.name))
         try connected()
     }
 
-    /// Adds the group when it was not one of this phone yet.
-    private func keep(_ named: Family) throws {
-        try store.addGroup(TravelGroup(id: named.id, name: named.name))
-    }
+
 
     private func connected() throws {
         try engine(InMemoryTransport()).prepare()

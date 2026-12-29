@@ -41,11 +41,15 @@ public struct OAuthRequest: Sendable {
     let verifier: String
     let state: String
 
-    public init(clientId: String) {
-        self.init(clientId: clientId, verifier: Self.random(), state: Self.random())
+    /// The account of a group that is already connected: only that one is asked for again.
+    private let account: String?
+
+    public init(clientId: String, account: String? = nil) {
+        self.init(clientId: clientId, verifier: Self.random(), state: Self.random(), account: account)
     }
 
-    init(clientId: String, verifier: String, state: String) {
+    init(clientId: String, verifier: String, state: String, account: String? = nil) {
+        self.account = account
         self.clientId = clientId
         self.verifier = verifier
         self.state = state
@@ -80,7 +84,8 @@ public struct OAuthRequest: Sendable {
             URLQueryItem(name: "code_challenge_method", value: "S256"),
             URLQueryItem(name: "state", value: state),
             // Each group has its own account: the person must be able to choose it every time.
-            URLQueryItem(name: "prompt", value: "select_account"),
+            account.map { URLQueryItem(name: "login_hint", value: $0) }
+                ?? URLQueryItem(name: "prompt", value: "select_account"),
         ]
         return components.url!
     }
