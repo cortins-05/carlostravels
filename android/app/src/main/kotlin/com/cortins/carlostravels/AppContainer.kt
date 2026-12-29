@@ -121,15 +121,6 @@ class AppContainer(private val context: Context) {
     /** Camera shots of tickets that are safe on disk but not in any trip. */
     val unsavedTickets: StateFlow<List<UnsavedTicket>> = unsavedTicketState
 
-    init {
-        scope.launch(Dispatchers.IO) {
-            images.cleanUpPartial()
-            retryUnsavedPhotos()
-            sweepFormShots()
-            removeUnrecordedMedia()
-        }
-    }
-
     private fun message(text: Int, vararg args: Any) {
         events.trySend(UiEvent.Message(text, args.toList()))
     }
@@ -729,6 +720,16 @@ class AppContainer(private val context: Context) {
                 part.delete()
                 exportState.value = null
             }
+        }
+    }
+
+    // Last on purpose: it runs at once on another thread and uses what is declared above.
+    init {
+        scope.launch(Dispatchers.IO) {
+            images.cleanUpPartial()
+            retryUnsavedPhotos()
+            sweepFormShots()
+            removeUnrecordedMedia()
         }
     }
 
