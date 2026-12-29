@@ -49,9 +49,11 @@ final class ScreenshotTests: XCTestCase {
         app.swipeUp()
         app.swipeUp()
         keep(app, "grupos-movil" + suffix)
-        app.swipeDown()
-        app.swipeDown()
-        for _ in 0..<3 where !friends.isHittable { app.swipeDown() }
+        // Reopened to be back at the top: swiping down would close the sheet.
+        app.buttons["Cerrar"].tap()
+        XCTAssertTrue(groups.waitForExistence(timeout: 10))
+        groups.tap()
+        XCTAssertTrue(friends.waitForExistence(timeout: 10), "no se abre Grupos")
         friends.tap()
         XCTAssertTrue(app.buttons["Invitar"].waitForExistence(timeout: 10), "no se abre el grupo")
         keep(app, "grupo" + suffix)
