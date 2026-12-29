@@ -81,7 +81,7 @@ interface AppDao {
     suspend fun setMeta(row: MetaRow)
 }
 
-@Database(entities = [EventRow::class, EntityRow::class, MetaRow::class], version = 1, exportSchema = false)
+@Database(entities = [EventRow::class, EntityRow::class, MetaRow::class], version = 1, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): AppDao
 }

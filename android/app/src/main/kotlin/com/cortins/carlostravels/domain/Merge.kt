@@ -20,7 +20,9 @@ object Merge {
     /** Returns the new state, or null when the event does not change anything. */
     fun apply(current: EntityState?, event: Event): EntityState? {
         if (event.op != Op.PUT && event.op != Op.DELETE) return null
-        if (current != null && event.hlc <= current.hlc) return null
+        if (!Hlc.isValid(event.hlc)) return null
+        // A stored stamp that is not valid never wins over a valid one.
+        if (current != null && event.hlc <= current.hlc && Hlc.isValid(current.hlc)) return null
         return EntityState(
             entity = event.entity,
             entityId = event.entityId,

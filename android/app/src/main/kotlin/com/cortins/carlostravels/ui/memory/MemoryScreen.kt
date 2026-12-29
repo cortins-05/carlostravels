@@ -1,6 +1,9 @@
 package com.cortins.carlostravels.ui.memory
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +50,9 @@ import com.cortins.carlostravels.ui.components.IconAction
 import com.cortins.carlostravels.ui.components.MediaImage
 import com.cortins.carlostravels.ui.components.Polaroid
 import com.cortins.carlostravels.ui.components.PrimaryButton
+import com.cortins.carlostravels.ui.motion.Motion
+import com.cortins.carlostravels.ui.motion.rememberProgress
+import com.cortins.carlostravels.ui.motion.touchCompletes
 import com.cortins.carlostravels.ui.theme.Palette
 import com.cortins.carlostravels.ui.theme.Type
 
@@ -70,9 +76,18 @@ fun MemoryScreen(
     onShare: () -> Unit,
     onGallery: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Drop the photos onto the collage; [onShown] then says it has been done. */
+    animate: Boolean = false,
+    onShown: () -> Unit = {},
 ) {
     val collage = highlights(state.photos, 5)
-    Column(modifier.fillMaxSize().background(Palette.Teal).verticalScroll(rememberScrollState())) {
+    val play = remember { animate && collage.isNotEmpty() }
+    val time = rememberProgress(play, Motion.COLLAGE, linear = true)
+    LaunchedEffect(Unit) { if (play) onShown() }
+    Column(
+        modifier.fillMaxSize().background(Palette.Teal).touchCompletes(time)
+            .verticalScroll(rememberScrollState()),
+    ) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 14.dp, top = 14.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.memory_overline), style = Type.hand(24), color = Palette.Sun)
@@ -117,6 +132,8 @@ fun MemoryScreen(
                             Dates.short(photo.value.day).substringBefore(' '),
                             state.dayPlace(photo.value.day),
                         ).joinToString(" · ")
+                        val order = row * 2 + column
+                        val starts = order * (Motion.COLLAGE - Motion.COLLAGE_DROP) / (collage.size - 1).coerceAtLeast(1)
                         Polaroid(
                             mediaId = photo.value.mediaId,
                             caption = caption,
@@ -126,6 +143,13 @@ fun MemoryScreen(
                             imageHeight = if (large) 118.dp else 100.dp,
                             modifier = Modifier
                                 .weight(if (column == 0) widths[row % 3].first else widths[row % 3].second)
+                                .graphicsLayer {
+                                    val own = ((time.value * Motion.COLLAGE - starts) / Motion.COLLAGE_DROP).coerceIn(0f, 1f)
+                                    if (own < 1f) {
+                                        translationY = (Motion.bounce.transform(own) - 1f) * 60.dp.toPx()
+                                        alpha = (own * 3f).coerceAtMost(1f)
+                                    }
+                                }
                                 .padding(top = if (column == 1 && row % 2 == 0) 0.dp else if (column == 1) 24.dp else 6.dp),
                         )
                     }

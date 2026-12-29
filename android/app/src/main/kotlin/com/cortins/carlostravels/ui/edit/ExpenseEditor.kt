@@ -1,6 +1,8 @@
 package com.cortins.carlostravels.ui.edit
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,11 +34,17 @@ import com.cortins.carlostravels.ui.components.Field
 import com.cortins.carlostravels.ui.components.MediaImage
 import com.cortins.carlostravels.ui.components.PrimaryButton
 import com.cortins.carlostravels.ui.components.SecondaryButton
+import com.cortins.carlostravels.ui.components.discardGuard
+import com.cortins.carlostravels.ui.motion.Motion
+import com.cortins.carlostravels.ui.motion.rememberProgress
 import com.cortins.carlostravels.ui.theme.Palette
 import com.cortins.carlostravels.ui.theme.Type
 
 /** Where the values of the form came from, to tell the person how much to trust them. */
 enum class Prefill { NONE, AI_PROPOSAL, OCR_HINT }
+
+/** Fields filled one by one after reading a ticket. */
+private const val FIELDS = 3
 
 private val commonCurrencies = listOf("EUR", "USD", "GBP", "CHF", "JPY", "MAD")
 
@@ -69,7 +77,7 @@ fun ExpenseEditor(
     initial: Expense,
     title: String,
     prefill: Prefill,
-    /** OCR results that arrive after the form opens; they only fill empty fields. */
+    /** OCR results that arrive after the form opens: applied once, to fields nobody has touched. */
     hint: ReceiptProposal?,
     lookingForHint: Boolean,
     /** True when some other expense already confirms this ticket. */
@@ -92,20 +100,42 @@ fun ExpenseEditor(
     var participants by rememberSaveable { mutableStateOf(initial.participantIds.joinToString(",")) }
     var warning by rememberSaveable { mutableStateOf(false) }
     var discarding by rememberSaveable { mutableStateOf(false) }
-    BackHandler(onBack = onClose)
+    // The fields the person has used, as ",name,name,". Survives rotation like the values.
+    var touched by rememberSaveable { mutableStateOf(",") }
+    var hintApplied by rememberSaveable { mutableStateOf(false) }
+    fun touch(field: String) {
+        if (",$field," !in touched) touched += "$field,"
+    }
+    fun untouched(field: String) = ",$field," !in touched
+    val close = discardGuard(touched != ",", onClose)
+    BackHandler(onBack = close)
+
+    fun chooseCurrency(code: String) {
+        touch("currency")
+        // Choosing the currency already there must not erase the rate.
+        if (code == currency) return
+        currency = code
+        rate = if (code == base) "1" else ""
+    }
 
     LaunchedEffect(hint) {
-        if (hint == null) return@LaunchedEffect
-        if (concept.isBlank()) concept = hint.merchant.orEmpty()
-        hint.currency?.let {
-            if (amount.isBlank()) {
-                currency = it
-                rate = if (it == base) "1" else ""
+        if (hint == null || hintApplied) return@LaunchedEffect
+        hintApplied = true
+        if (untouched("concept") && concept.isBlank()) concept = hint.merchant.orEmpty()
+        // An amount only makes sense in its own currency.
+        if (untouched("amount") && amount.isBlank() && hint.amountMinor != null &&
+            (untouched("currency") || hint.currency == null || hint.currency == currency)
+        ) {
+            hint.currency?.let {
+                if (it != currency) {
+                    currency = it
+                    rate = if (it == base) "1" else ""
+                }
             }
+            amount = Money.toInput(hint.amountMinor, currency)
         }
-        if (amount.isBlank()) hint.amountMinor?.let { amount = Money.toInput(it, hint.currency ?: base) }
-        hint.date?.let { day = it }
-        hint.category?.let { category = it }
+        if (untouched("day")) hint.date?.let { day = it }
+        if (untouched("category")) hint.category?.let { category = it }
     }
 
     val selected = participants.split(',').filter { it.isNotEmpty() }.toSet()
@@ -133,7 +163,14 @@ fun ExpenseEditor(
         )
     }
 
-    EditorScreen(title, onClose, onDelete) {
+    // A proposal read by the model fills the form one field after another, once.
+    var filled by rememberSaveable { mutableStateOf(false) }
+    val play = remember { prefill == Prefill.AI_PROPOSAL && !filled }
+    val filling = rememberProgress(play, FIELDS * Motion.FIELD_STEP, linear = true)
+    LaunchedEffect(Unit) { filled = true }
+    fun Modifier.field(order: Int) = graphicsLayer { alpha = (filling.value * FIELDS - order).coerceIn(0f, 1f) }
+
+    EditorScreen(title, close, onDelete) {
         val notice = when {
             prefill == Prefill.AI_PROPOSAL -> R.string.proposal_notice
             prefill == Prefill.OCR_HINT && lookingForHint -> R.string.ocr_running
@@ -149,9 +186,12 @@ fun ExpenseEditor(
                 Modifier.fillMaxWidth().height(260.dp), full = true, contentScale = ContentScale.Fit,
             )
         }
-        Field(concept, { concept = it.take(80) }, stringResource(R.string.expense_title_field))
         Field(
-            amount, { amount = it.take(18) }, stringResource(R.string.amount),
+            concept, { touch("concept"); concept = it.take(80) }, stringResource(R.string.expense_title_field),
+            Modifier.field(0),
+        )
+        Field(
+            amount, { touch("amount"); amount = it.take(18) }, stringResource(R.string.amount), Modifier.field(1),
             keyboard = KeyboardType.Decimal,
             error = if (amount.isNotBlank() && amountMinor == null) stringResource(R.string.invalid_amount) else null,
         )
@@ -160,20 +200,17 @@ fun ExpenseEditor(
             (listOf(base, currency) + commonCurrencies).filter { it.length == 3 }.distinct(),
             selected = { it == currency },
             text = { it },
-            onClick = {
-                currency = it
-                rate = if (it == base) "1" else ""
-            },
+            onClick = ::chooseCurrency,
         )
         Field(
-            currency, { currency = it.filter(Char::isLetter).take(3).uppercase(); rate = if (currency == base) "1" else "" },
+            currency, { chooseCurrency(it.filter(Char::isLetter).take(3).uppercase()) },
             stringResource(R.string.currency_code),
             error = if (!Money.isCurrency(currency)) stringResource(R.string.invalid_currency) else null,
             capitalization = KeyboardCapitalization.Characters,
         )
         if (currency != base) {
             Field(
-                rate, { rate = it.take(18) }, stringResource(R.string.rate, base, currency),
+                rate, { touch("rate"); rate = it.take(18) }, stringResource(R.string.rate, base, currency),
                 keyboard = KeyboardType.Decimal,
                 error = if (rate.isNotBlank() && parsedRate == null) stringResource(R.string.invalid_rate) else null,
             )
@@ -183,26 +220,27 @@ fun ExpenseEditor(
             stringResource(R.string.category), Category.all,
             selected = { it == category },
             text = { stringResource(categoryLabel(it)) },
-            onClick = { category = it },
+            onClick = { touch("category"); category = it },
         )
         Chips(
             stringResource(R.string.payer), state.members,
             selected = { it.id == payer },
             text = { it.value.name },
-            onClick = { payer = it.id },
+            onClick = { touch("payer"); payer = it.id },
         )
         Chips(
             stringResource(R.string.participants), state.members,
             selected = { it.id in selected },
             text = { it.value.name },
             onClick = {
+                touch("participants")
                 participants = (if (it.id in selected) selected - it.id else selected + it.id).joinToString(",")
             },
         )
         if (selected.isEmpty()) {
             Text(stringResource(R.string.participants_required), style = Type.small, color = Palette.Berry)
         }
-        DateField(stringResource(R.string.day), day, { day = it })
+        DateField(stringResource(R.string.day), day, { touch("day"); day = it }, Modifier.field(2))
         PrimaryButton(
             stringResource(R.string.save),
             onClick = { if (alreadyConfirmed) warning = true else save() },

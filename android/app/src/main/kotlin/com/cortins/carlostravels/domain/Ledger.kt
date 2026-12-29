@@ -28,7 +28,7 @@ object Ledger {
         val result = mutableMapOf<String, Long>()
         for (expense in expenses) {
             if (expense.participantIds.isEmpty()) continue
-            val total = baseAmount(expense, baseCurrency)
+            val total = baseAmount(expense, baseCurrency) ?: continue
             result.merge(expense.payerId, total, Long::plus)
             for ((id, share) in split(total, expense.participantIds)) result.merge(id, -share, Long::plus)
         }
@@ -54,14 +54,17 @@ object Ledger {
         return transfers
     }
 
-    fun baseAmount(expense: Expense, baseCurrency: String): Long =
-        Money.toBase(expense.amountMinor, expense.currency, expense.rateToBase, baseCurrency)
+    /** The amount in the trip's currency, or null when the stored rate is unusable. */
+    fun baseAmount(expense: Expense, baseCurrency: String): Long? =
+        Money.toBaseOrNull(expense.amountMinor, expense.currency, expense.rateToBase, baseCurrency)
 
     fun totals(expenses: List<Expense>, baseCurrency: String, memberIds: List<String>): Totals {
-        val counted = expenses.filter { it.participantIds.isNotEmpty() }
-        val total = counted.sumOf { baseAmount(it, baseCurrency) }
-        val paid = counted.groupBy { it.payerId }
-            .mapValues { (_, list) -> list.sumOf { baseAmount(it, baseCurrency) } }
+        val amounts = expenses.filter { it.participantIds.isNotEmpty() }
+            .mapNotNull { expense -> baseAmount(expense, baseCurrency)?.let { expense to it } }
+        val counted = amounts.map { it.first }
+        val total = amounts.sumOf { it.second }
+        val paid = amounts.groupBy { it.first.payerId }
+            .mapValues { (_, list) -> list.sumOf { it.second } }
         val balances = balances(counted, baseCurrency)
         val everyone = memberIds.toSet()
         val shared = everyone.isNotEmpty() && counted.all { it.participantIds.toSet() == everyone }

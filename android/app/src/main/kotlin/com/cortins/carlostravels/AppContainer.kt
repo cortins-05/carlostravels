@@ -8,6 +8,7 @@ import androidx.room.Room
 import com.cortins.carlostravels.data.Change
 import com.cortins.carlostravels.data.Settings
 import com.cortins.carlostravels.data.TripRepository
+import com.cortins.carlostravels.data.UnsavedTicket
 import com.cortins.carlostravels.data.db.AppDatabase
 import com.cortins.carlostravels.data.media.Gallery
 import com.cortins.carlostravels.data.media.ImageStore
@@ -31,9 +32,11 @@ import com.cortins.carlostravels.receipts.ReceiptReader
 import com.cortins.carlostravels.receipts.readingOf
 import com.cortins.carlostravels.ui.expenses.ReaderUi
 import com.cortins.carlostravels.ui.trips.TripDraft
+import com.cortins.carlostravels.ui.motion.FreshItems
 import java.io.File
 import java.io.IOException
 import java.time.LocalDate
+import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -47,6 +50,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -76,7 +80,7 @@ class AppContainer(private val context: Context) {
         SupervisorJob() + Dispatchers.Default +
             CoroutineExceptionHandler { _, error ->
                 Log.e("CarlosTravels", "Background work failed", error)
-                events.trySend(UiEvent.PhotosFailed(1))
+                message(R.string.save_failed)
             },
     )
 
@@ -88,6 +92,12 @@ class AppContainer(private val context: Context) {
     val exporting: StateFlow<Int?> = exportState
     private val importQueue = Mutex()
     private var exportJob: Job? = null
+    /** Just added here: the screens animate each of these once. */
+    val fresh = FreshItems()
+    private val unsavedTicketState = MutableStateFlow(settings.unsavedTickets().filter { File(it.path).exists() })
+
+    /** Camera shots of tickets that are safe on disk but not in any trip. */
+    val unsavedTickets: StateFlow<List<UnsavedTicket>> = unsavedTicketState
 
     init {
         scope.launch(Dispatchers.IO) { images.cleanUpPartial() }
@@ -115,18 +125,24 @@ class AppContainer(private val context: Context) {
 
     // Trips
 
-    /** Returns once the trip is stored, so that its screen finds it. */
-    suspend fun saveTrip(existing: TripState?, draft: TripDraft): String {
-        val tripId = existing?.trip?.id ?: newId()
+    /**
+     * Returns once the trip is stored, so that its screen finds it. Saving the same form again,
+     * with the same [formId], writes the same entities instead of new ones.
+     */
+    suspend fun saveTrip(existing: TripState?, draft: TripDraft, formId: String = newId()): String {
+        val tripId = existing?.trip?.id ?: formId
+        // The accounts are already in this currency: it cannot change under them.
+        val currency = existing?.takeIf { it.expenses.isNotEmpty() || it.receipts.isNotEmpty() }
+            ?.trip?.value?.baseCurrency ?: draft.baseCurrency
         val changes = mutableListOf(
             Change.put(
                 EntityType.TRIP, tripId, tripId,
-                Trip(draft.name, draft.startDate, draft.endDate, draft.baseCurrency, existing?.trip?.value?.closedAt),
+                Trip(draft.name, draft.startDate, draft.endDate, currency, existing?.trip?.value?.closedAt),
             ),
         )
         val kept = mutableSetOf<String>()
-        for (member in draft.members) {
-            val id = member.id ?: newId()
+        for ((index, member) in draft.members.withIndex()) {
+            val id = member.id ?: UUID.nameUUIDFromBytes("$formId/$index".toByteArray()).toString()
             kept += id
             if (member.isMe) settings.setMyMember(tripId, id)
             val value = Member(member.name, member.color)
@@ -142,13 +158,26 @@ class AppContainer(private val context: Context) {
         return tripId
     }
 
-    fun updateTrip(existing: TripState, draft: TripDraft) {
-        scope.launch { saveTrip(existing, draft) }
-    }
-
     fun launchWrite(block: suspend TripRepository.() -> Unit) {
         scope.launch { repository.block() }
     }
+
+    /**
+     * For forms, which stay open until this says the data is stored. The write itself runs in the
+     * container's scope, so leaving the screen does not cancel it.
+     */
+    suspend fun trySave(block: suspend () -> Unit): Boolean = scope.async {
+        try {
+            block()
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("CarlosTravels", "Cannot save", e)
+            message(R.string.save_failed)
+            false
+        }
+    }.await()
 
     fun delete(entity: String, tripId: String, id: String) = launchWrite { delete(entity, tripId, id) }
 
@@ -156,9 +185,12 @@ class AppContainer(private val context: Context) {
 
     private suspend fun recordPhoto(image: ImportedImage, tripId: String, authorId: String, day: String) {
         val info = image.info
+        val id = newId()
+        // Announced before the screen can see it.
+        fresh.add(id)
         try {
             repository.put(
-                EntityType.PHOTO, tripId, newId(),
+                EntityType.PHOTO, tripId, id,
                 Photo(
                     mediaId = image.mediaId,
                     authorId = authorId,
@@ -185,19 +217,22 @@ class AppContainer(private val context: Context) {
         scope.launch {
             importQueue.withLock {
                 var failed = 0
-                uris.forEachIndexed { index, uri ->
-                    importState.value = index + 1 to uris.size
-                    try {
-                        val image = images.import(uri, keepOriginal = true)
-                        if (image == null) failed++ else recordPhoto(image, tripId, authorId, day)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Log.e("CarlosTravels", "Cannot add a photo", e)
-                        failed++
+                try {
+                    uris.forEachIndexed { index, uri ->
+                        importState.value = index + 1 to uris.size
+                        try {
+                            val image = images.import(uri, keepOriginal = true)
+                            if (image == null) failed++ else recordPhoto(image, tripId, authorId, day)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Log.e("CarlosTravels", "Cannot add a photo", e)
+                            failed++
+                        }
                     }
+                } finally {
+                    importState.value = null
                 }
-                importState.value = null
                 if (failed > 0) events.trySend(UiEvent.PhotosFailed(failed))
             }
         }
@@ -208,10 +243,21 @@ class AppContainer(private val context: Context) {
         scope.launch(Dispatchers.IO) {
             // Gallery first: if there is no room for our copies, the shot still exists.
             val inGallery = gallery.save(shot, "CarlosTravels_${System.currentTimeMillis()}.jpg", "image/jpeg")
-            val image = images.import("image/jpeg", keepOriginal = true) { shot.inputStream() }
-            if (image == null) events.trySend(UiEvent.PhotosFailed(1)) else recordPhoto(image, tripId, authorId, day)
+            var stored = false
+            try {
+                val image = images.import("image/jpeg", keepOriginal = true) { shot.inputStream() }
+                if (image != null) {
+                    recordPhoto(image, tripId, authorId, day)
+                    stored = true
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("CarlosTravels", "Cannot add a shot", e)
+            }
+            if (!stored) events.trySend(UiEvent.PhotosFailed(1))
             if (!inGallery) message(R.string.gallery_copy_failed)
-            if (inGallery || image != null) shot.delete()
+            if (inGallery || stored) shot.delete()
         }
     }
 
@@ -253,26 +299,37 @@ class AppContainer(private val context: Context) {
 
     /**
      * Stores the ticket first, so it is never lost, then reads it here when this phone can.
-     * Either way the person confirms before an expense exists.
+     * Either way the person confirms before an expense exists. A camera [shot] is deleted only
+     * once the ticket is saved; if it cannot be, it is kept and offered again.
      */
-    fun addReceipt(state: TripState, day: String, open: () -> java.io.InputStream?, done: () -> Unit = {}) {
+    fun addReceipt(state: TripState, day: String, open: () -> java.io.InputStream?, shot: File? = null) {
         scope.launch(Dispatchers.IO) {
-            val image = images.import(null, keepOriginal = false) { open() ?: throw IOException("Cannot open ticket") }
-            done()
+            val tripId = state.trip.id
+            val receiptId = newId()
+            val image = storeTicket(state, receiptId, day, open)
             if (image == null) {
+                if (shot != null) {
+                    val ticket = UnsavedTicket(tripId, day, shot.path)
+                    settings.addUnsavedTicket(ticket)
+                    unsavedTicketState.update { list -> list.filter { it.path != shot.path } + ticket }
+                }
                 message(R.string.receipt_failed_save)
                 return@launch
             }
-            val tripId = state.trip.id
-            val receiptId = newId()
-            processor.markAttempted(receiptId)
-            repository.put(
-                EntityType.RECEIPT, tripId, receiptId,
-                Receipt(image.mediaId, state.myMemberId, System.currentTimeMillis(), day.ifEmpty { LocalDate.now().toString() }),
-            )
+            shot?.let(::forgetTicket)
+            shot?.delete()
             refreshReader()
-            if (readerState.value.status != ModelStatus.AVAILABLE) {
-                message(R.string.receipt_delegated)
+            val status = readerState.value.status
+            if (status != ModelStatus.AVAILABLE) {
+                // Not tried here: it must still be read once the model is ready.
+                processor.unmarkAttempted(receiptId)
+                message(
+                    when (status) {
+                        ModelStatus.DOWNLOADABLE -> R.string.receipt_saved_downloadable
+                        ModelStatus.DOWNLOADING -> R.string.receipt_saved_downloading
+                        else -> R.string.receipt_saved_by_hand
+                    },
+                )
                 return@launch
             }
             readerState.update { it.copy(reading = receiptId) }
@@ -297,6 +354,75 @@ class AppContainer(private val context: Context) {
         }
     }
 
+    /** Null when nothing was saved; then no file of ours is left behind. */
+    private suspend fun storeTicket(
+        state: TripState,
+        receiptId: String,
+        day: String,
+        open: () -> java.io.InputStream?,
+    ): ImportedImage? {
+        var image: ImportedImage? = null
+        return try {
+            val imported = images.import(null, keepOriginal = false) { open() ?: throw IOException("Cannot open ticket") }
+                ?: return null
+            image = imported
+            processor.markAttempted(receiptId)
+            repository.put(
+                EntityType.RECEIPT, state.trip.id, receiptId,
+                Receipt(
+                    imported.mediaId, state.myMemberId, System.currentTimeMillis(),
+                    day.ifEmpty { LocalDate.now().toString() },
+                ),
+            )
+            imported
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("CarlosTravels", "Cannot save a ticket", e)
+            image?.let(images::discard)
+            null
+        }
+    }
+
+    private fun forgetTicket(shot: File) {
+        settings.removeUnsavedTicket(shot.path)
+        unsavedTicketState.update { list -> list.filter { it.path != shot.path } }
+    }
+
+    fun retryTicket(ticket: UnsavedTicket) {
+        // Off the list while it is tried, so the question does not stay on screen.
+        hideTicket(ticket)
+        scope.launch(Dispatchers.IO) {
+            val state = repository.tripStateNow(ticket.tripId)
+            if (state == null) {
+                unsavedTicketState.update { it + ticket }
+                message(R.string.receipt_failed_save)
+                return@launch
+            }
+            val me = settings.myMember(ticket.tripId, state.members.map { it.id to it.value.name })
+            val shot = File(ticket.path)
+            addReceipt(state.copy(myMemberId = me), ticket.day, { shot.inputStream() }, shot)
+        }
+    }
+
+    fun saveTicketToGallery(ticket: UnsavedTicket) {
+        scope.launch(Dispatchers.IO) {
+            val shot = File(ticket.path)
+            if (gallery.save(shot, "CarlosTravels_ticket_${System.currentTimeMillis()}.jpg", "image/jpeg")) {
+                forgetTicket(shot)
+                shot.delete()
+                message(R.string.ticket_saved_to_gallery)
+            } else {
+                message(R.string.ticket_gallery_failed)
+            }
+        }
+    }
+
+    /** Asked again the next time the app starts: the shot stays where it is. */
+    fun hideTicket(ticket: UnsavedTicket) {
+        unsavedTicketState.update { list -> list - ticket }
+    }
+
     // Memory
 
     fun export(state: TripState) {
@@ -313,7 +439,9 @@ class AppContainer(private val context: Context) {
                 }
                 if (!part.renameTo(target)) throw IOException("Cannot finish the PDF")
                 events.trySend(UiEvent.Share(target))
-            } catch (e: IOException) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
                 Log.e("CarlosTravels", "Export failed", e)
                 message(R.string.export_failed)
             } finally {

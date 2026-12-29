@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -48,6 +50,8 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,6 +63,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -72,6 +77,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cortins.carlostravels.R
 import com.cortins.carlostravels.domain.Dates
+import com.cortins.carlostravels.ui.motion.pressable
 import com.cortins.carlostravels.ui.theme.Palette
 import com.cortins.carlostravels.ui.theme.Type
 import java.time.Instant
@@ -110,10 +116,12 @@ fun PrimaryButton(
     contentColor: Color = Palette.White,
     enabled: Boolean = true,
 ) {
+    val interaction = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.heightIn(min = 50.dp),
+        interactionSource = interaction,
+        modifier = modifier.pressable(interaction).heightIn(min = 50.dp),
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = contentColor),
     ) {
         if (icon != null) {
@@ -126,9 +134,11 @@ fun PrimaryButton(
 
 @Composable
 fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+    val interaction = remember { MutableInteractionSource() }
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 48.dp),
+        interactionSource = interaction,
+        modifier = modifier.pressable(interaction).heightIn(min = 48.dp),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.Teal),
         border = BorderStroke(2.dp, Palette.Teal),
     ) {
@@ -152,6 +162,7 @@ fun Polaroid(
     imageHeight: Dp = 120.dp,
     captionSize: Int = 19,
     onClick: (() -> Unit)? = null,
+    tapeAlpha: () -> Float = { 1f },
 ) {
     Box(modifier.rotate(rotation)) {
         Column(
@@ -172,7 +183,7 @@ fun Polaroid(
         }
         if (taped) {
             Box(
-                Modifier.align(Alignment.TopCenter).offset(y = (-9).dp).rotate(-4f)
+                Modifier.align(Alignment.TopCenter).offset(y = (-9).dp).graphicsLayer { alpha = tapeAlpha() }.rotate(-4f)
                     .size(64.dp, 19.dp).background(Palette.Sun.copy(alpha = 0.9f)),
             )
         }
@@ -230,6 +241,24 @@ fun EditorScreen(
             onDismiss = { confirming = false },
         )
     }
+}
+
+/**
+ * What closing a form does: at once when nothing was changed, after asking when something would be
+ * lost. Use the result both for the close button and for the back gesture.
+ */
+@Composable
+fun discardGuard(dirty: Boolean, onClose: () -> Unit): () -> Unit {
+    var asking by rememberSaveable { mutableStateOf(false) }
+    val changed by rememberUpdatedState(dirty)
+    val close by rememberUpdatedState(onClose)
+    if (asking) {
+        ConfirmDialog(
+            stringResource(R.string.discard_changes_title), stringResource(R.string.discard_changes_text),
+            stringResource(R.string.discard_changes), { asking = false; close() }, { asking = false },
+        )
+    }
+    return remember { { if (changed) asking = true else close() } }
 }
 
 @Composable
@@ -305,7 +334,8 @@ fun ColorPicker(selected: String, onSelect: (String) -> Unit) {
             val description = stringResource(R.string.color_option, index + 1)
             Box(
                 Modifier.size(52.dp)
-                    .clickable(role = Role.RadioButton) { onSelect(hex) }
+                    // Announces which colour is selected, not only draws the ring.
+                    .selectable(selected = hex == selected, role = Role.RadioButton) { onSelect(hex) }
                     .semantics { contentDescription = description },
                 contentAlignment = Alignment.Center,
             ) {

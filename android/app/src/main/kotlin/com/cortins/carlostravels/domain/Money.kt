@@ -19,6 +19,8 @@ object Money {
     private val fourDecimals = setOf("CLF", "UYW")
     private val spain = Locale.forLanguageTag("es-ES")
     private const val MAX_MINOR = 1_000_000_000_000_000L
+    private const val MAX_RATE_LENGTH = 32
+    private val plainPattern = Regex("""[0-9]+(\.[0-9]*)?|\.[0-9]+""")
 
     fun decimals(currency: String): Int = when (currency) {
         in zeroDecimals -> 0
@@ -44,7 +46,11 @@ object Money {
             lastComma >= 0 && lastDot >= 0 -> {
                 val decimal = if (lastComma > lastDot) ',' else '.'
                 val grouping = if (decimal == ',') '.' else ','
-                clean.replace(grouping.toString(), "").replace(decimal, '.')
+                // One decimal mark, and thousands in threes: "1.2.3,4" is a typing mistake.
+                val parts = clean.split(decimal)
+                if (parts.size != 2 || grouping in parts[1]) return null
+                if (!Regex("""[1-9]\d{0,2}(\$grouping\d{3})*""").matches(parts[0])) return null
+                parts[0].replace(grouping.toString(), "") + "." + parts[1]
             }
             lastComma >= 0 -> clean.replace(',', '.')
             // "1.234" is one thousand two hundred and thirty four for a two-decimal currency.
@@ -61,14 +67,37 @@ object Money {
     }
 
     fun parseRate(text: String): String? {
-        val value = text.trim().replace(',', '.').toBigDecimalOrNull() ?: return null
-        if (value.signum() <= 0 || value.precision() > 18 || value.scale() > 12) return null
-        return value.stripTrailingZeros().toPlainString()
+        // Trailing zeros first: "0,9200000000000" is simply 0.92.
+        val value = plainDecimal(text.trim().replace(',', '.'))?.stripTrailingZeros() ?: return null
+        // At most 12 decimals, 18 significant digits and 18 digits before the point.
+        if (value.signum() <= 0 || value.scale() > 12 || value.precision() > 18) return null
+        if (value.precision() - value.scale() > 18) return null
+        return value.toPlainString()
+    }
+
+    /**
+     * Digits with an optional point, of bounded length. No signs or exponents: "1e2000000000" is
+     * a valid BigDecimal that would take all the memory to use.
+     */
+    private fun plainDecimal(text: String): BigDecimal? =
+        if (text.length <= MAX_RATE_LENGTH && plainPattern.matches(text)) BigDecimal(text) else null
+
+    /** [toBase], or null when the rate or the amount, which may come from another phone, is unusable. */
+    fun toBaseOrNull(amountMinor: Long, currency: String, rateToBase: String, baseCurrency: String): Long? = try {
+        toBase(amountMinor, currency, rateToBase, baseCurrency).takeIf { it in -MAX_MINOR..MAX_MINOR }
+    } catch (_: IllegalArgumentException) {
+        null
+    } catch (_: ArithmeticException) {
+        null
     }
 
     /** Converts to minor units of the base currency, rounding half up. */
     fun toBase(amountMinor: Long, currency: String, rateToBase: String, baseCurrency: String): Long {
-        val rate = if (currency == baseCurrency) BigDecimal.ONE else BigDecimal(rateToBase)
+        val rate = if (currency == baseCurrency) {
+            BigDecimal.ONE
+        } else {
+            requireNotNull(plainDecimal(rateToBase)?.takeIf { it.signum() > 0 }) { "Invalid rate" }
+        }
         return BigDecimal.valueOf(amountMinor)
             .movePointLeft(decimals(currency))
             .multiply(rate)

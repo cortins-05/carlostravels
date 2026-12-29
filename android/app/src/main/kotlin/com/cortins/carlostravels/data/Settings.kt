@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.StateFlow
 /** Who uses this phone. */
 data class Profile(val name: String, val color: String)
 
+/** A photo of a ticket still waiting in [path] to be saved. */
+data class UnsavedTicket(val tripId: String, val day: String, val path: String)
+
 /** Things that belong to this installation and are never synchronised. */
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -42,6 +45,22 @@ class Settings(context: Context) {
         familyFlow.value = family
     }
 
+    /** Ticket shots that could not be saved, kept until the person says what to do with them. */
+    fun unsavedTickets(): List<UnsavedTicket> = prefs.getStringSet(UNSAVED_TICKETS, null).orEmpty()
+        .mapNotNull {
+            val parts = it.split('|', limit = 3)
+            if (parts.size == 3) UnsavedTicket(parts[0], parts[1], parts[2]) else null
+        }
+        .sortedBy { it.path }
+
+    fun addUnsavedTicket(ticket: UnsavedTicket) = storeUnsaved(unsavedTickets().filter { it.path != ticket.path } + ticket)
+
+    fun removeUnsavedTicket(path: String) = storeUnsaved(unsavedTickets().filter { it.path != path })
+
+    private fun storeUnsaved(tickets: List<UnsavedTicket>) = prefs.edit {
+        putStringSet(UNSAVED_TICKETS, tickets.map { "${it.tripId}|${it.day}|${it.path}" }.toSet())
+    }
+
     fun setMyMember(tripId: String, memberId: String) = prefs.edit { putString("me:$tripId", memberId) }
 
     /** The member of a trip that is this phone's owner: the stored one, else the same name. */
@@ -59,5 +78,6 @@ class Settings(context: Context) {
         const val COLOR = "color"
         const val FAMILY_ID = "familyId"
         const val FAMILY_NAME = "familyName"
+        const val UNSAVED_TICKETS = "unsavedTickets"
     }
 }

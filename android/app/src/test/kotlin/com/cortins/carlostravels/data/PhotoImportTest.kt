@@ -1,0 +1,234 @@
+package com.cortins.carlostravels.data
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.net.Uri
+import androidx.exifinterface.media.ExifInterface
+import androidx.test.core.app.ApplicationProvider
+import com.cortins.carlostravels.CarlosTravelsApp
+import com.cortins.carlostravels.UiEvent
+import com.cortins.carlostravels.data.media.ImageStore
+import com.cortins.carlostravels.domain.EntityType
+import com.cortins.carlostravels.domain.Trip
+import com.cortins.carlostravels.domain.TripState
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class PhotoImportTest {
+    private val context = ApplicationProvider.getApplicationContext<CarlosTravelsApp>()
+    private val store = ImageStore(context, spareBytes = 0, usableSpace = { Long.MAX_VALUE })
+
+    private fun storedFiles(): List<String> = listOf("media", "thumbs", "originals")
+        .flatMap { folder -> File(context.filesDir, folder).walk().filter { it.isFile }.map { "$folder/${it.name}" }.toList() }
+
+    /** Four coloured quadrants: red, green on top; blue, yellow below. */
+    private fun quadrants(exif: ExifInterface.() -> Unit = {}): ByteArray {
+        val bitmap = Bitmap.createBitmap(120, 80, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint()
+        listOf(Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW).forEachIndexed { index, color ->
+            paint.color = color
+            val x = (index % 2) * 60f
+            val y = (index / 2) * 40f
+            canvas.drawRect(x, y, x + 60, y + 40, paint)
+        }
+        val file = File(context.cacheDir, "quadrants.jpg")
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 100, it) }
+        ExifInterface(file.path).apply { exif(); saveAttributes() }
+        return file.readBytes()
+    }
+
+    private fun import(bytes: ByteArray) = store.import("image/jpeg", keepOriginal = true) { ByteArrayInputStream(bytes) }
+
+    private fun corners(file: File): String {
+        val bitmap = BitmapFactory.decodeFile(file.path)
+        fun name(x: Int, y: Int): Char {
+            val pixel = bitmap.getPixel(x, y)
+            val r = Color.red(pixel) > 128
+            val g = Color.green(pixel) > 128
+            return if (r && g) 'Y' else if (r) 'R' else if (g) 'G' else 'B'
+        }
+        val (w, h) = bitmap.width to bitmap.height
+        return "${name(w / 4, h / 4)}${name(3 * w / 4, h / 4)}${name(w / 4, 3 * h / 4)}${name(3 * w / 4, 3 * h / 4)}"
+    }
+
+    @Test
+    fun `every EXIF orientation ends upright in the reduced copy and the thumbnail`() {
+        // Top left, top right, bottom left, bottom right, as the EXIF standard defines each value.
+        val expected = mapOf(
+            1 to "RGBY", 2 to "GRYB", 3 to "YBGR", 4 to "BYRG",
+            5 to "RBGY", 6 to "BRYG", 7 to "YGBR", 8 to "GYRB",
+            // Nonsense values are left as stored.
+            0 to "RGBY", 9 to "RGBY", 4000 to "RGBY",
+        )
+        for ((orientation, corners) in expected) {
+            val bytes = quadrants { setAttribute(ExifInterface.TAG_ORIENTATION, orientation.toString()) }
+            val image = import(bytes)!!
+            assertEquals("orientation $orientation", corners, corners(store.file(image.mediaId)))
+            assertEquals("thumbnail $orientation", corners, corners(store.thumbnail(image.mediaId)))
+            val turned = orientation in 5..8
+            assertEquals("size $orientation", if (turned) 80 to 120 else 120 to 80, image.width to image.height)
+            assertArrayEquals(bytes, store.originalFile(image.mediaId, "jpg").readBytes())
+        }
+    }
+
+    @Test
+    fun `dates that cannot be right are ignored`() {
+        for (date in listOf("0000:00:00 00:00:00", "    :  :     :  :  ", "2026:13:40 99:99:99", "ayer", "")) {
+            val info = import(quadrants { setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, date) })!!.info
+            assertNull("'$date'", info.takenAt)
+            assertNull("'$date'", info.day)
+        }
+        val info = import(
+            quadrants {
+                setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, "2026:10:10 11:05:00")
+                setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, "+99:99")
+            },
+        )!!.info
+        assertEquals("2026-10-10", info.day)
+    }
+
+    @Test
+    fun `a camera with a reset clock does not send the photo back to 1970`() {
+        // iOS rejects years up to 1970; such a day would add a 1970 page to the diary.
+        val info = import(quadrants { setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, "1970:01:01 00:00:00") })!!.info
+        assertNull(info.day)
+    }
+
+    private fun gps(lat: String, lng: String) = quadrants {
+        setAttribute(ExifInterface.TAG_GPS_LATITUDE, lat)
+        setAttribute(ExifInterface.TAG_GPS_LATITUDE_REF, "N")
+        setAttribute(ExifInterface.TAG_GPS_LONGITUDE, lng)
+        setAttribute(ExifInterface.TAG_GPS_LONGITUDE_REF, "E")
+    }
+
+    @Test
+    fun `a position of zero zero means no position`() {
+        val info = import(gps("0/1,0/1,0/1", "0/1,0/1,0/1"))!!.info
+        assertNull(info.lat)
+        assertNull(info.lng)
+    }
+
+    @Test
+    fun `a position written as 0 divided by 0 is not a position`() {
+        val info = import(gps("0/0,0/0,0/0", "0/0,0/0,0/0"))!!.info
+        assertEquals(null to null, info.lat to info.lng)
+    }
+
+    @Test
+    fun `a position outside the planet is not a position`() {
+        val info = import(gps("200/1,0/1,0/1", "500/1,0/1,0/1"))!!.info
+        assertEquals(null to null, info.lat to info.lng)
+    }
+
+    @Test
+    fun `a failure at any step leaves no file behind`() {
+        val bytes = quadrants()
+        assertNull(store.import("image/jpeg", true) { throw IOException("cannot open") })
+        assertNull(store.import("image/jpeg", true) { throw SecurityException("permission gone") })
+        assertNull(
+            store.import("image/jpeg", true) {
+                object : InputStream() {
+                    override fun read(): Int = throw IOException("dies at once")
+                }
+            },
+        )
+        assertEquals(emptyList<String>(), storedFiles())
+
+        // The reduced copy, then the thumbnail, cannot be written.
+        for (blocked in listOf("media", "thumbs")) {
+            val folder = File(context.filesDir, blocked)
+            folder.deleteRecursively()
+            folder.writeText("not a folder")
+            assertNull(blocked, import(bytes))
+            folder.delete()
+            assertEquals(blocked, emptyList<String>(), storedFiles())
+        }
+    }
+
+    @Test
+    fun `a truncated or damaged file is either refused cleanly or keeps its original intact`() {
+        val bytes = quadrants()
+        for (length in listOf(0, 1, 2, 20, bytes.size / 4, bytes.size / 2, bytes.size - 2)) {
+            val part = bytes.copyOf(length)
+            val before = storedFiles()
+            val image = import(part)
+            if (image == null) {
+                assertEquals("length $length", before, storedFiles())
+            } else {
+                assertArrayEquals(part, store.originalFile(image.mediaId, image.original!!.ext).readBytes())
+                assertTrue(store.file(image.mediaId).length() > 0)
+            }
+        }
+    }
+
+    // The whole path of adding photos, with the real container and database.
+
+    private fun <T> waitFor(block: suspend () -> T?): T = runBlocking {
+        withTimeout(20_000) {
+            var value = block()
+            while (value == null) {
+                delay(20)
+                value = block()
+            }
+            value
+        }
+    }
+
+    private fun add(vararg sources: Pair<String, ByteArray?>): Pair<TripState, Int> {
+        val container = context.container
+        runBlocking {
+            container.repository.put(EntityType.TRIP, "t", "t", Trip("x", "2026-10-09", "2026-10-09", "EUR"))
+        }
+        val uris = sources.map { (name, bytes) ->
+            val file = File(context.cacheDir, name)
+            if (bytes != null) file.writeBytes(bytes)
+            Uri.fromFile(file)
+        }
+        container.addPhotos("t", "me", "2026-10-09", uris)
+        waitFor { if (container.importing.value == null) runBlocking { delay(300); Unit } else null }
+        waitFor { if (container.importing.value == null) Unit else null }
+        var failed = 0
+        while (true) {
+            val event = container.events.tryReceive().getOrNull() ?: break
+            if (event is UiEvent.PhotosFailed) failed += event.count
+        }
+        return runBlocking { container.repository.tripStateNow("t")!! } to failed
+    }
+
+    @Test
+    fun `one bad file among several does not stop the others`() {
+        val (state, failed) = add(
+            "one.jpg" to quadrants(), "bad.jpg" to ByteArray(300) { 1 }, "gone.jpg" to null, "two.jpg" to quadrants(),
+        )
+        assertEquals(2, state.photos.size)
+        assertEquals(2, failed)
+        assertEquals("three files per good photo and nothing else", 6, storedFiles().size)
+    }
+
+    @Test
+    fun `a photo with an unreadable position is still added`() {
+        val (state, failed) = add("nan.jpg" to gps("0/0,0/0,0/0", "0/0,0/0,0/0"))
+        assertEquals("failed=$failed", 1, state.photos.size)
+    }
+}

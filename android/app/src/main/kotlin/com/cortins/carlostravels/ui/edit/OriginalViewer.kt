@@ -8,6 +8,8 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.CircularProgressIndicator
@@ -28,6 +30,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.cortins.carlostravels.R
 import com.cortins.carlostravels.ui.components.AppIcons
 import com.cortins.carlostravels.ui.components.IconAction
@@ -44,24 +47,26 @@ private const val PIXEL_BUDGET = 24_500_000.0
 private sealed interface Decoded {
     data object Loading : Decoded
     data object Failed : Decoded
-    data class Ready(val image: androidx.compose.ui.graphics.ImageBitmap) : Decoded
+    data class Ready(val image: androidx.compose.ui.graphics.ImageBitmap, val reduced: Boolean) : Decoded
 }
 
 /** The untouched original, decoded at its own size when it fits in one bitmap, with pinch zoom. */
 @Composable
-fun OriginalViewer(file: File, onClose: () -> Unit) {
+fun OriginalViewer(file: File, pixelBudget: Double = PIXEL_BUDGET, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
     val decoded by produceState<Decoded>(Decoded.Loading, file.path) {
         value = withContext(Dispatchers.IO) {
             try {
+                var reduced = false
                 val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
                     val pixels = info.size.width.toDouble() * info.size.height
-                    if (pixels > PIXEL_BUDGET) {
-                        val scale = sqrt(PIXEL_BUDGET / pixels)
+                    if (pixels > pixelBudget) {
+                        reduced = true
+                        val scale = sqrt(pixelBudget / pixels)
                         decoder.setTargetSize((info.size.width * scale).toInt(), (info.size.height * scale).toInt())
                     }
                 }
-                Decoded.Ready(bitmap.asImageBitmap())
+                Decoded.Ready(bitmap.asImageBitmap(), reduced)
             } catch (_: IOException) {
                 Decoded.Failed
             } catch (_: OutOfMemoryError) {
@@ -97,6 +102,14 @@ fun OriginalViewer(file: File, onClose: () -> Unit) {
                         translationY = offset.y
                     },
                 contentScale = ContentScale.Fit,
+            )
+        }
+        if ((decoded as? Decoded.Ready)?.reduced == true) {
+            Text(
+                stringResource(R.string.original_scaled_down),
+                style = Type.small, color = Color.White,
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .background(Color.Black.copy(alpha = 0.7f)).padding(12.dp),
             )
         }
         IconAction(AppIcons.Close, stringResource(R.string.close), onClose, Color.White)

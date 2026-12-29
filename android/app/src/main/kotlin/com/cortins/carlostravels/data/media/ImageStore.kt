@@ -9,6 +9,7 @@ import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
 import com.cortins.carlostravels.data.newId
 import com.cortins.carlostravels.domain.OriginalFile
+import com.cortins.carlostravels.domain.isRealPosition
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -97,7 +98,11 @@ class ImageStore(
 
     /** Removes copies interrupted by the process dying. */
     fun cleanUpPartial() {
-        originalDir.listFiles { file -> file.name.endsWith(PART) }?.forEach { it.delete() }
+        // Every file is written under this suffix and renamed when complete, so nothing an
+        // entity refers to is ever touched.
+        for (folder in listOf(originalDir, mediaDir, thumbDir)) {
+            folder.listFiles { file -> file.name.endsWith(PART) }?.forEach { it.delete() }
+        }
     }
 
     suspend fun import(uri: Uri, keepOriginal: Boolean): ImportedImage? = withContext(Dispatchers.IO) {
@@ -194,8 +199,13 @@ class ImageStore(
 
     private fun write(bitmap: Bitmap, target: File, quality: Int) {
         target.parentFile?.mkdirs()
-        val written = target.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, quality, it) }
-        if (!written) throw IOException("Cannot write ${target.name}")
+        val part = File(target.path + PART)
+        try {
+            val written = part.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, quality, it) }
+            if (!written || !part.renameTo(target)) throw IOException("Cannot write ${target.name}")
+        } finally {
+            part.delete()
+        }
     }
 
     companion object {
@@ -241,7 +251,8 @@ class ImageStore(
                     ?: exif.getAttribute(ExifInterface.TAG_DATETIME)
                 )?.let {
                 try {
-                    LocalDateTime.parse(it.trim(), exifDate)
+                    // A camera with its clock reset says 1970: that is no date at all.
+                    LocalDateTime.parse(it.trim(), exifDate).takeIf { date -> date.year > 1970 }
                 } catch (_: DateTimeException) {
                     null
                 }
@@ -253,8 +264,8 @@ class ImageStore(
                     null
                 }
             }
-            // Redacted locations come back missing or as 0,0.
-            val position = exif.latLong?.takeIf { it[0] != 0.0 || it[1] != 0.0 }
+            // Redacted locations come back missing or as 0,0; broken ones out of range or not a number.
+            val position = exif.latLong?.takeIf { isRealPosition(it[0], it[1]) }
             return CaptureInfo(
                 takenAt = local?.atZone(offset ?: zone)?.toInstant()?.toEpochMilli(),
                 day = local?.toLocalDate()?.toString(),

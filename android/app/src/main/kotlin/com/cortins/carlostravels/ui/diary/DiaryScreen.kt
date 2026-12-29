@@ -1,5 +1,17 @@
 package com.cortins.carlostravels.ui.diary
 
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,6 +69,14 @@ import com.cortins.carlostravels.ui.components.Polaroid
 import com.cortins.carlostravels.ui.components.PrimaryButton
 import com.cortins.carlostravels.ui.components.ScreenTitle
 import com.cortins.carlostravels.ui.components.dashedCircle
+import com.cortins.carlostravels.ui.motion.Entrance
+import com.cortins.carlostravels.ui.motion.LocalFresh
+import com.cortins.carlostravels.ui.motion.LocalReducedMotion
+import com.cortins.carlostravels.ui.motion.Motion
+import com.cortins.carlostravels.ui.motion.entering
+import com.cortins.carlostravels.ui.motion.entrance
+import com.cortins.carlostravels.ui.motion.pageTurn
+import com.cortins.carlostravels.ui.motion.rememberEntrance
 import com.cortins.carlostravels.ui.theme.Palette
 import com.cortins.carlostravels.ui.theme.Type
 
@@ -100,8 +120,17 @@ fun DiaryScreen(state: TripState, day: String, actions: DiaryActions, modifier: 
             IconAction(AppIcons.Back, stringResource(R.string.all_trips), actions.allTrips)
         }
         DayTabs(state, day, actions.selectDay)
+        var lastDay by rememberSaveable { mutableStateOf(day) }
+        val reduced = LocalReducedMotion.current
+        val page = remember(day) {
+            Animatable(if (reduced || day == lastDay) 0f else if (day > lastDay) 1f else -1f)
+        }
+        LaunchedEffect(page) {
+            lastDay = day
+            page.animateTo(0f, tween(Motion.PAGE, easing = Motion.smooth))
+        }
         LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
+            Modifier.weight(1f).fillMaxWidth().pageTurn(page),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -151,7 +180,8 @@ fun DiaryScreen(state: TripState, day: String, actions: DiaryActions, modifier: 
             }
             items(places, key = { it.id }) { place ->
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 66.dp).clip(RoundedCornerShape(6.dp))
+                    Modifier.fillMaxWidth().entrance(place.id, Entrance.STAMP).heightIn(min = 66.dp)
+                        .clip(RoundedCornerShape(6.dp))
                         .background(Palette.White).border(2.dp, Palette.Teal, RoundedCornerShape(6.dp))
                         .clickable(role = Role.Button) { actions.openPlace(place.id) }
                         .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -173,7 +203,8 @@ fun DiaryScreen(state: TripState, day: String, actions: DiaryActions, modifier: 
             }
             items(expenses, key = { it.id }) { expense ->
                 Row(
-                    Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(RoundedCornerShape(12.dp))
+                    Modifier.fillMaxWidth().entrance(expense.id, Entrance.TICKET).height(IntrinsicSize.Min)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(Palette.Sky).clickable(role = Role.Button) { actions.openExpense(expense.id) }
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -188,7 +219,11 @@ fun DiaryScreen(state: TripState, day: String, actions: DiaryActions, modifier: 
                     }
                     Box(Modifier.width(2.dp).fillMaxHeight().background(Palette.Dotted))
                     val base = state.trip.value.baseCurrency
-                    Text(Money.format(Ledger.baseAmount(expense.value, base), base), style = Type.heading(23))
+                    Text(
+                        Ledger.baseAmount(expense.value, base)?.let { Money.format(it, base) }
+                            ?: stringResource(R.string.amount_unconvertible),
+                        style = Type.heading(23),
+                    )
                 }
             }
         }
@@ -267,22 +302,37 @@ private fun PhotoPrint(
     height: Int,
 ) {
     val author = name(photo.value.authorId)
+    val fresh = LocalFresh.current
+    val drop = rememberEntrance(photo.id, Entrance.PHOTO)
+    var centre by remember { mutableStateOf(TransformOrigin.Center) }
+    val window = LocalWindowInfo.current
     Polaroid(
         mediaId = photo.value.mediaId,
         caption = photo.value.caption?.let { stringResource(R.string.photo_caption_line, it, author) } ?: author,
         description = photo.value.caption ?: stringResource(R.string.photo_of, author),
-        modifier = modifier,
+        modifier = modifier.entering(drop, Entrance.PHOTO).onGloballyPositioned {
+            val middle = it.boundsInWindow().center
+            val size = window.containerSize
+            if (size.width > 0 && size.height > 0) {
+                centre = TransformOrigin(middle.x / size.width, middle.y / size.height)
+            }
+        },
+        // The tape goes on once the photo has landed.
+        tapeAlpha = { ((drop.value - 0.75f) * 4f).coerceIn(0f, 1f) },
         rotation = rotation,
         taped = taped,
         imageHeight = height.dp,
-        onClick = { onOpen(photo.id) },
+        onClick = {
+            fresh.photoOrigin = centre
+            onOpen(photo.id)
+        },
     )
 }
 
 @Composable
 private fun NoteCard(note: Record<Note>, author: String, onOpen: (String) -> Unit, modifier: Modifier) {
     Column(
-        modifier.rotate(-1.5f).background(Palette.Sun)
+        modifier.entrance(note.id, Entrance.NOTE).rotate(-1.5f).background(Palette.Sun)
             .clickable(role = Role.Button) { onOpen(note.id) }
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {

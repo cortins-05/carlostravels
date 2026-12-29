@@ -50,6 +50,11 @@ fun TripListScreen(
         ScreenTitle(stringResource(R.string.trips_title), null) {
             IconAction(AppIcons.Person, stringResource(R.string.profile), onProfile)
         }
+        Text(
+            stringResource(R.string.data_only_here),
+            style = Type.small, color = Palette.Muted,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
+        )
         LazyColumn(
             Modifier.weight(1f),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),

@@ -2,6 +2,8 @@ package com.cortins.carlostravels.ui.family
 
 import android.content.ClipboardManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -43,6 +45,12 @@ import com.cortins.carlostravels.ui.components.Field
 import com.cortins.carlostravels.ui.components.IconAction
 import com.cortins.carlostravels.ui.components.PrimaryButton
 import com.cortins.carlostravels.ui.components.SecondaryButton
+import com.cortins.carlostravels.ui.motion.Entrance
+import com.cortins.carlostravels.ui.motion.FreshItems
+import com.cortins.carlostravels.ui.motion.Motion
+import com.cortins.carlostravels.ui.motion.entering
+import com.cortins.carlostravels.ui.motion.entrance
+import com.cortins.carlostravels.ui.motion.rememberPlay
 import com.cortins.carlostravels.ui.theme.Palette
 import com.cortins.carlostravels.ui.theme.Type
 
@@ -121,10 +129,17 @@ private fun Home(family: Family?, actions: FamilyActions) {
             modifier = Modifier.fillMaxWidth(),
         )
     } else {
-        Text(family.name, style = Type.heading(32))
+        // Joining or creating stamps the name of the family.
+        Text(family.name, style = Type.heading(32), modifier = Modifier.entrance(FreshItems.FAMILY, Entrance.STAMP))
         if (inviting) {
             val link = Invitation.https(family)
-            QrCode(link, stringResource(R.string.family_qr, family.name), Modifier.widthIn(max = 360.dp).fillMaxWidth())
+            var seen by rememberSaveable { mutableStateOf(false) }
+            val appear = rememberPlay(remember { !seen }, Motion.CARD)
+            LaunchedEffect(Unit) { seen = true }
+            QrCode(
+                link, stringResource(R.string.family_qr, family.name),
+                Modifier.entering(appear, Entrance.CARD).widthIn(max = 360.dp).fillMaxWidth(),
+            )
             Text(stringResource(R.string.family_invite_help), style = Type.body, color = Palette.Muted)
             PrimaryButton(
                 stringResource(R.string.family_share),

@@ -62,6 +62,8 @@ android {
 
 ksp {
     arg("room.generateKotlin", "true")
+    // Committed: each released version of the database, to write and test migrations.
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 tasks.withType<Test>().configureEach {
@@ -76,6 +78,7 @@ tasks.withType<Test>().configureEach {
         providers.gradleProperty("shotsDir")
             .getOrElse(layout.buildDirectory.dir("outputs/screenshots").get().asFile.absolutePath),
     )
+    systemProperty("schemasDir", file("schemas").absolutePath)
     maxHeapSize = "2g"
 }
 

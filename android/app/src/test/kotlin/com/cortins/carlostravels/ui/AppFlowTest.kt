@@ -32,6 +32,10 @@ class AppFlowTest {
         compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
     }
 
+    private fun awaitGone(text: String) = compose.waitUntil(10_000) {
+        compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty()
+    }
+
     private fun type(label: String, value: String) =
         compose.onNode(hasSetTextAction() and hasText(label, substring = true)).performScrollTo().performTextInput(value)
 
@@ -60,6 +64,8 @@ class AppFlowTest {
         tap("Nota")
         type("¿Qué ha pasado?", "Llegamos con sol")
         compose.onNodeWithText("Guardar").performScrollTo().performClick()
+        // The form closes only once the note is stored.
+        awaitGone("Nueva nota")
         await("Llegamos con sol")
 
         tap("Gastos")
@@ -68,6 +74,7 @@ class AppFlowTest {
         type("Concepto", "Cena")
         type("Importe", "24,50")
         compose.onNodeWithText("Guardar").performScrollTo().performClick()
+        awaitGone("Nuevo gasto")
         await("24,50")
         compose.onAllNodesWithText("24,50", substring = true).onFirst().performScrollTo().assertIsDisplayed()
 

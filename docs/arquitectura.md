@@ -57,6 +57,16 @@ CarlosTravels/
 - Un `v` desconocido no se aplica ni se descarta: se avisa de que hay que actualizar la app.
 - Los campos desconocidos se ignoran.
 
+Sellos que no se aceptan:
+
+- El formato es estricto: 15 cifras ASCII, guion, 4 cifras, guion y un `deviceId` de 1 a 64 caracteres entre `A-Z`, `a-z`, `0-9` y `-`. Un evento con un sello mal formado se ignora.
+- Un evento de otro móvil fechado **más de 24 horas por delante** del reloj local no se aplica ni adelanta el reloj local. El lote queda sin marcar como aplicado y se vuelve a leer en la siguiente sincronización, así que no se pierde.
+
+Descargas:
+
+- Todo archivo descargado se escribe en un temporal (`.part`), se comprueba y solo entonces se mueve de forma atómica a su nombre. Al arrancar se borran los temporales que hayan quedado.
+- De la versión reducida no hay resumen: se descarta si está vacía o si empieza como un JPEG y le falta el final.
+
 ### Entidades (`data`)
 
 Instantes en milisegundos UTC. Fechas de calendario como `AAAA-MM-DD`. Los identificadores son UUID en minúsculas.
@@ -118,6 +128,9 @@ Reglas:
 - Importes en **unidades menores enteras** según los decimales ISO 4217 de la moneda. Nunca coma flotante.
 - `rateToBase` es un decimal en texto (unidades de moneda base por unidad de moneda original); `"1"` si coinciden.
 - Conversión a moneda base: redondeo medio hacia arriba a la unidad menor.
+- Al escribir un importe, los separadores de millares deben agrupar de tres en tres. Un tipo de cambio se escribe como decimal simple, sin signo ni exponente.
+- Un gasto recibido con un `rateToBase` no válido (o cuyo resultado se sale de rango) no entra en totales ni saldos y se muestra como "sin cambio válido"; no interrumpe nada.
+- La moneda base de un viaje no cambia una vez que hay gastos o tickets.
 - Reparto a partes iguales. Las unidades sobrantes van de una en una a los participantes ordenados por identificador, para que todos los móviles den lo mismo.
 - Los saldos suman siempre cero. Para saldar: el mayor deudor paga al mayor acreedor y se repite; en empate, por identificador.
 

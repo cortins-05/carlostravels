@@ -5,6 +5,11 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.delay
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -29,6 +34,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -55,6 +61,7 @@ import com.cortins.carlostravels.domain.Place
 import com.cortins.carlostravels.domain.ReceiptProposal
 import com.cortins.carlostravels.domain.Stops
 import com.cortins.carlostravels.domain.TripState
+import com.cortins.carlostravels.receipts.ModelStatus
 import com.cortins.carlostravels.receipts.ReadResult
 import com.cortins.carlostravels.ui.components.AppIcons
 import com.cortins.carlostravels.ui.diary.DiaryActions
@@ -78,10 +85,18 @@ import com.cortins.carlostravels.ui.theme.Type
 import com.cortins.carlostravels.ui.trips.MemberDraft
 import com.cortins.carlostravels.ui.trips.TripDraft
 import com.cortins.carlostravels.ui.trips.TripFormScreen
+import com.cortins.carlostravels.ui.motion.Entrance
+import com.cortins.carlostravels.ui.motion.FreshItems
+import com.cortins.carlostravels.ui.motion.LocalFresh
+import com.cortins.carlostravels.ui.motion.LocalReducedMotion
+import com.cortins.carlostravels.ui.motion.Motion
+import com.cortins.carlostravels.ui.motion.entering
+import com.cortins.carlostravels.ui.motion.rememberPlay
 import java.io.File
 import java.io.FileInputStream
 import java.time.LocalDate
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 private class Loaded(val state: TripState?)
 
@@ -133,12 +148,18 @@ fun TripRoute(
     var choosingPhoto by rememberSaveable { mutableStateOf(false) }
     var shotPath by rememberSaveable { mutableStateOf<String?>(null) }
     var shotIsReceipt by rememberSaveable { mutableStateOf(false) }
+    // The collage and the map camera play once per visit to the trip.
+    var memorySeen by rememberSaveable { mutableStateOf(false) }
 
     val today = LocalDate.now().toString()
     val day = chosenDay?.takeIf { it in state.days }
         ?: today.takeIf { it in state.days } ?: state.days.firstOrNull() ?: today
 
     LaunchedEffect(Unit) { container.refreshReader() }
+    // A download started before this process: follow it to show its progress.
+    LaunchedEffect(reader.status) {
+        if (reader.status == ModelStatus.DOWNLOADING) container.downloadModel()
+    }
     LaunchedEffect(receiptToOpen, state.pending) {
         val pending = state.pending.firstOrNull { it.receipt.id == receiptToOpen } ?: return@LaunchedEffect
         // Never pull the rug from under a form that is already open.
@@ -152,8 +173,8 @@ fun TripRoute(
         onReceiptOpened()
     }
 
-    fun addTicket(open: () -> java.io.InputStream?, done: () -> Unit = {}) =
-        container.addReceipt(state, day, open, done)
+    fun addTicket(open: () -> java.io.InputStream?, shot: File? = null) =
+        container.addReceipt(state, day, open, shot)
 
     val photoPicker = rememberLauncherForActivityResult(PickMultipleVisualMedia()) { uris: List<Uri> ->
         container.addPhotos(state.trip.id, state.myMemberId, day, uris)
@@ -166,7 +187,7 @@ fun TripRoute(
         shotPath = null
         if (shot != null && taken && shot.length() > 0) {
             if (shotIsReceipt) {
-                addTicket({ FileInputStream(shot) }) { shot.delete() }
+                addTicket({ FileInputStream(shot) }, shot)
             } else {
                 container.addCameraPhoto(state.trip.id, state.myMemberId, day, shot)
             }
@@ -235,11 +256,14 @@ fun TripRoute(
                     )
                     Tab.MEMORY -> MemoryScreen(
                         state, exporting,
+                        animate = !memorySeen,
+                        onShown = { memorySeen = true },
                         onShare = { container.export(state) },
                         onGallery = { editor = Editor.GALLERY },
                     )
                 }
             }
+            DoneStamp(Modifier.align(Alignment.Center))
             val progress = importing
             if (progress != null) {
                 Text(
@@ -310,6 +334,26 @@ private fun EditorContent(
     val tripId = state.trip.id
     val me = state.myMemberId
     val now = System.currentTimeMillis()
+    // Kept across rotation: saving the same form twice writes the same entity.
+    val newEntityId = rememberSaveable { newId() }
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
+
+    fun new(id: String?) = if (id == null) listOf(newEntityId) else emptyList()
+
+    /** The form stays open, with what was typed, unless the data is really stored. */
+    fun save(added: List<String> = emptyList(), write: suspend () -> Unit) {
+        if (saving) return
+        saving = true
+        // Announced before the write, so that the page already knows when it shows it.
+        added.forEach(container.fresh::add)
+        scope.launch {
+            val stored = container.trySave(write)
+            saving = false
+            // Nothing happened, so there is nothing left to show for it.
+            if (stored) close() else added.forEach { container.fresh.take(it) }
+        }
+    }
     val near = remember { Stops.of(state).lastOrNull()?.let { GeoPoint(it.lat, it.lng) } }
     fun blankExpense() = Expense(
         authorId = me, payerId = me, title = "", amountMinor = 0, currency = state.trip.value.baseCurrency,
@@ -335,8 +379,8 @@ private fun EditorContent(
                 },
             ),
             editing = true,
-            currencyLocked = state.expenses.isNotEmpty(),
-            onSave = { container.updateTrip(state, it); close() },
+            currencyLocked = state.expenses.isNotEmpty() || state.receipts.isNotEmpty(),
+            onSave = { save { container.saveTrip(state, it, newEntityId) } },
             onDelete = { delete(EntityType.TRIP, tripId) },
             onClose = close,
         )
@@ -347,10 +391,7 @@ private fun EditorContent(
             val initial = record?.value ?: remember { Note(me, "", com.cortins.carlostravels.domain.Dates.onDay(day, now), day) }
             NoteEditor(
                 initial, record != null,
-                onSave = {
-                    container.launchWrite { put(EntityType.NOTE, tripId, id ?: newId(), it) }
-                    close()
-                },
+                onSave = { save(new(id)) { container.repository.put(EntityType.NOTE, tripId, id ?: newEntityId, it) } },
                 onDelete = record?.let { { delete(EntityType.NOTE, it.id) } },
                 onClose = close,
             )
@@ -364,10 +405,7 @@ private fun EditorContent(
             }
             PlaceEditor(
                 initial, record != null, near,
-                onSave = {
-                    container.launchWrite { put(EntityType.PLACE, tripId, id ?: newId(), it) }
-                    close()
-                },
+                onSave = { save(new(id)) { container.repository.put(EntityType.PLACE, tripId, id ?: newEntityId, it) } },
                 onDelete = record?.let { { delete(EntityType.PLACE, it.id) } },
                 onClose = close,
             )
@@ -381,24 +419,33 @@ private fun EditorContent(
                 OriginalViewer(file) { open("${Editor.PHOTO}:${record.id}") }
                 return
             }
-            PhotoEditor(
-                photo,
-                author = state.membersById[photo.authorId]?.name ?: stringResource(R.string.someone),
-                original = when {
-                    file == null -> OriginalState.NONE
-                    file.exists() -> OriginalState.PRESENT
-                    else -> OriginalState.MISSING
-                },
-                near = near,
-                onViewOriginal = { open("${Editor.ORIGINAL}:${record.id}") },
-                onSaveOriginal = { container.saveOriginal(photo) },
-                onSave = {
-                    container.launchWrite { put(EntityType.PHOTO, tripId, record.id, it) }
-                    close()
-                },
-                onDelete = { delete(EntityType.PHOTO, record.id) },
-                onClose = close,
-            )
+            // Grows from where it was on the page.
+            val origin = remember { container.fresh.takeOrigin() }
+            val grown = rememberPlay(origin != null, Motion.PHOTO_OPEN)
+            Box(Modifier.graphicsLayer {
+                if (origin != null && grown.value < 1f) {
+                    transformOrigin = origin
+                    scaleX = 0.3f + 0.7f * grown.value
+                    scaleY = scaleX
+                    alpha = grown.value
+                }
+            }) {
+                PhotoEditor(
+                    photo,
+                    author = state.membersById[photo.authorId]?.name ?: stringResource(R.string.someone),
+                    original = when {
+                        file == null -> OriginalState.NONE
+                        file.exists() -> OriginalState.PRESENT
+                        else -> OriginalState.MISSING
+                    },
+                    near = near,
+                    onViewOriginal = { open("${Editor.ORIGINAL}:${record.id}") },
+                    onSaveOriginal = { container.saveOriginal(photo) },
+                    onSave = { save { container.repository.put(EntityType.PHOTO, tripId, record.id, it) } },
+                    onDelete = { delete(EntityType.PHOTO, record.id) },
+                    onClose = close,
+                )
+            }
         }
 
         Editor.GALLERY -> GalleryScreen(state, { open("${Editor.PHOTO}:$it") }, close)
@@ -411,10 +458,7 @@ private fun EditorContent(
                 state, initial,
                 title = stringResource(if (record == null) R.string.new_expense else R.string.edit_expense),
                 prefill = Prefill.NONE, hint = null, lookingForHint = false, alreadyConfirmed = false,
-                onSave = {
-                    container.launchWrite { put(EntityType.EXPENSE, tripId, id ?: newId(), it) }
-                    close()
-                },
+                onSave = { save(new(id)) { container.repository.put(EntityType.EXPENSE, tripId, id ?: newEntityId, it) } },
                 onDelete = record?.let { { delete(EntityType.EXPENSE, it.id) } },
                 onDiscardReceipt = null,
                 onClose = close,
@@ -451,8 +495,10 @@ private fun EditorContent(
                 lookingForHint = looking,
                 alreadyConfirmed = state.expenses.any { it.value.receiptMediaId == receipt.value.mediaId },
                 onSave = {
-                    container.launchWrite { put(EntityType.EXPENSE, tripId, newId(), it) }
-                    close()
+                    // Confirming a ticket ends with its stamp.
+                    save(listOf(newEntityId, FreshItems.DONE)) {
+                        container.repository.put(EntityType.EXPENSE, tripId, newEntityId, it)
+                    }
                 },
                 onDelete = null,
                 onDiscardReceipt = { delete(EntityType.RECEIPT, receipt.id) },
@@ -462,4 +508,26 @@ private fun EditorContent(
 
         else -> Gone()
     }
+}
+
+/** "Done", stamped over the page after confirming a ticket. It takes no touches. */
+@Composable
+private fun DoneStamp(modifier: Modifier) {
+    val fresh = LocalFresh.current
+    val reduced = LocalReducedMotion.current
+    var showing by remember { mutableStateOf(fresh.take(FreshItems.DONE) && !reduced) }
+    if (!showing) return
+    val progress = rememberPlay(true, Motion.STAMP)
+    val haptic = LocalHapticFeedback.current
+    LaunchedEffect(Unit) {
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        delay((Motion.STAMP + Motion.STAMP_HOLD).toLong())
+        showing = false
+    }
+    Text(
+        stringResource(R.string.done_stamp),
+        style = Type.heading(40), color = Palette.Berry,
+        modifier = modifier.entering(progress, Entrance.STAMP).graphicsLayer { rotationZ = -8f }
+            .background(Palette.White).border(4.dp, Palette.Berry).padding(horizontal = 24.dp, vertical = 8.dp),
+    )
 }

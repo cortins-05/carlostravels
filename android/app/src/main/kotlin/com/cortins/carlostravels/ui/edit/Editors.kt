@@ -26,6 +26,7 @@ import com.cortins.carlostravels.ui.components.Field
 import com.cortins.carlostravels.ui.components.MediaImage
 import com.cortins.carlostravels.ui.components.PrimaryButton
 import com.cortins.carlostravels.ui.components.SecondaryButton
+import com.cortins.carlostravels.ui.components.discardGuard
 import com.cortins.carlostravels.ui.map.GeoPoint
 import com.cortins.carlostravels.ui.map.LocationPicker
 import com.cortins.carlostravels.ui.map.coordinates
@@ -43,8 +44,9 @@ fun NoteEditor(
 ) {
     var text by rememberSaveable { mutableStateOf(initial.text) }
     var day by rememberSaveable { mutableStateOf(initial.day) }
-    BackHandler(onBack = onClose)
-    EditorScreen(stringResource(if (editing) R.string.edit_note else R.string.new_note), onClose, onDelete) {
+    val close = discardGuard(text != initial.text || day != initial.day, onClose)
+    BackHandler(onBack = close)
+    EditorScreen(stringResource(if (editing) R.string.edit_note else R.string.new_note), close, onDelete) {
         Field(text, { text = it.take(2000) }, stringResource(R.string.note_text), singleLine = false)
         DateField(stringResource(R.string.day), day, { day = it })
         PrimaryButton(
@@ -75,6 +77,7 @@ fun PlaceEditor(
     var position by rememberSaveable {
         mutableStateOf(GeoPoint(initial.lat, initial.lng).takeIf { it.isValid }?.let(::coordinates).orEmpty())
     }
+    val startPosition = GeoPoint(initial.lat, initial.lng).takeIf { it.isValid }?.let(::coordinates).orEmpty()
     var picking by rememberSaveable { mutableStateOf(false) }
     val point = GeoPoint.parse(position)
     val context = LocalContext.current
@@ -83,8 +86,12 @@ fun PlaceEditor(
         LocationPicker(point, near, { position = coordinates(it); picking = false }, { picking = false })
         return
     }
-    BackHandler(onBack = onClose)
-    EditorScreen(stringResource(if (editing) R.string.edit_place else R.string.new_place), onClose, onDelete) {
+    val close = discardGuard(
+        name != initial.name || comment != initial.comment.orEmpty() || day != initial.day || position != startPosition,
+        onClose,
+    )
+    BackHandler(onBack = close)
+    EditorScreen(stringResource(if (editing) R.string.edit_place else R.string.new_place), close, onDelete) {
         Field(name, { name = it.take(80) }, stringResource(R.string.place_name))
         Text(
             if (point == null) stringResource(R.string.location_missing) else stringResource(R.string.location_set, position),

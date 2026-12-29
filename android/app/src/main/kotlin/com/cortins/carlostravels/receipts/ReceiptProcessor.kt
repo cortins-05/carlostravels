@@ -57,6 +57,12 @@ class ReceiptProcessor(
         attempted += receiptId
     }
 
+    /** Undoes [markAttempted] when the ticket was not actually read. */
+    fun unmarkAttempted(receiptId: String) {
+        attempted -= receiptId
+        wake()
+    }
+
     suspend fun run() {
         attempted.clear()
         combine(repository.changes(), modelChanged) { a, b -> a to b }
