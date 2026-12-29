@@ -15,7 +15,8 @@ public enum PhotoMetadata {
     /// taken as local to `fallback`. The day is the local day where the photo was taken.
     public static func takenAt(_ exif: String, offset: String?, fallback: TimeZone) -> (millis: Int64, day: String)? {
         let parts = exif.split(whereSeparator: { $0 == ":" || $0 == " " }).compactMap { Int($0) }
-        guard parts.count == 6, let day = CalendarDay(dayText(parts)), parts[0] > 1970 else { return nil }
+        guard parts.count == 6, (0...23).contains(parts[3]), (0...59).contains(parts[4]),
+              (0...59).contains(parts[5]), let day = CalendarDay(dayText(parts)), parts[0] > 1970 else { return nil }
         var zone = fallback
         if let offset, let parsed = timeZone(offset) { zone = parsed }
         var calendar = Calendar(identifier: .gregorian)
@@ -41,13 +42,19 @@ public enum PhotoMetadata {
         return TimeZone(secondsFromGMT: (sign == "-" ? -1 : 1) * (hours * 3600 + minutes * 60))
     }
 
+    /// A position worth putting on a map: finite, in range and not the "no fix" point 0,0.
+    public static func isRealPosition(lat: Double, lng: Double) -> Bool {
+        // NaN is in no range, so it is rejected too.
+        (-90...90).contains(lat) && (-180...180).contains(lng) && (lat != 0 || lng != 0)
+    }
+
     /// EXIF GPS stores absolute values plus a hemisphere letter. (0, 0) means "no fix".
     public static func coordinate(lat: Double?, latRef: String?, lng: Double?, lngRef: String?)
         -> (lat: Double, lng: Double)? {
         guard let lat, let lng else { return nil }
         let latitude = latRef?.uppercased() == "S" ? -abs(lat) : abs(lat)
         let longitude = lngRef?.uppercased() == "W" ? -abs(lng) : abs(lng)
-        guard abs(latitude) <= 90, abs(longitude) <= 180, latitude != 0 || longitude != 0 else { return nil }
+        guard isRealPosition(lat: latitude, lng: longitude) else { return nil }
         return (latitude, longitude)
     }
 }

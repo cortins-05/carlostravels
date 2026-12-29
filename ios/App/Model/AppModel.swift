@@ -65,7 +65,7 @@ final class AppModel {
                 for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
             let files = MediaFiles(root: root)
             try files.prepare()
-            files.clearStaging()
+            files.cleanUpPartial()
             let store = try Store(path: root.appendingPathComponent("carlos.sqlite").path)
             return AppModel(store: store, files: files)
         } catch {
@@ -202,7 +202,7 @@ final class AppModel {
                     }
                     let files = self.files
                     let imported = try await PhotoImporter.importPhoto(picked, files: files)
-                    if !record(imported, tripId: tripId, authorId: author, keepOriginalOnFailure: false) {
+                    if record(imported, tripId: tripId, authorId: author, keepOriginalOnFailure: false) == nil {
                         failed += 1
                     }
                 } catch {
@@ -216,53 +216,82 @@ final class AppModel {
         }
     }
 
-    /// A shot of the in-app camera: the photo library gets the same bytes.
-    func addCameraShot(_ data: Data, ext: String, location: (lat: Double, lng: Double)?, tripId: String) {
+    /// A shot of the in-app camera: the photo library gets the same bytes. The photo is saved
+    /// before anything that can take long, and the position is added when it is known.
+    func addCameraShot(
+        _ data: Data, ext: String, position: Task<(lat: Double, lng: Double)?, Never>, tripId: String
+    ) {
         guard let author = tripState?.myMemberId else { return }
         Task {
             importProgress = "Guardando la foto"
-            defer { importProgress = nil }
-            let inLibrary = await PhotoLibrary.save(data: data)
-            if !inLibrary {
-                report("La foto no se ha podido copiar a tu fototeca. Revisa el permiso en Ajustes.")
-            }
+            var saved: (id: String, photo: ImportedPhoto)?
+            var orphan: ImportedPhoto?
             do {
                 let files = self.files
                 let picked = try await PhotoImporter.stage(data, ext: ext, files: files)
-                var imported = try await PhotoImporter.importPhoto(picked, files: files)
-                if imported.lat == nil, let location {
-                    imported.lat = location.lat
-                    imported.lng = location.lng
+                let imported = try await PhotoImporter.importPhoto(picked, files: files)
+                // Until the library has its copy, ours is the only one: it is never removed.
+                if let id = record(imported, tripId: tripId, authorId: author, keepOriginalOnFailure: true) {
+                    saved = (id, imported)
+                } else {
+                    // Nothing refers to this original; the shot itself is still in memory.
+                    orphan = imported
                 }
-                // Without a copy in the library, ours is the only one: it is never removed.
-                _ = record(imported, tripId: tripId, authorId: author, keepOriginalOnFailure: !inLibrary)
-            } catch {
-                report("No se ha podido guardar la foto. Comprueba que queda espacio libre.")
+            } catch {}
+            importProgress = nil
+            guard let saved else {
+                let inLibrary = await PhotoLibrary.save(data: data)
+                if inLibrary, let orphan {
+                    files.discardFailedImport(mediaId: orphan.mediaId, originalExtension: orphan.original.ext)
+                }
+                report(inLibrary
+                    ? "No se ha podido guardar la foto en el viaje, pero está en tu fototeca. Libera espacio y añádela desde ahí."
+                    : "No se ha podido guardar la foto. Comprueba que queda espacio libre.")
+                return
+            }
+            if await !PhotoLibrary.save(data: data) {
+                report("La foto no se ha podido copiar a tu fototeca. Revisa el permiso en Ajustes.")
+            }
+            if saved.photo.lat == nil, let location = await position.value {
+                addLocation(location, toPhoto: saved.id, tripId: tripId)
             }
         }
     }
 
+    /// Unless the photo was deleted, or got a position, while the fix was on its way.
+    private func addLocation(_ location: (lat: Double, lng: Double), toPhoto id: String, tripId: String) {
+        guard let record = (try? store.tripState(tripId))?.photos.first(where: { $0.id == id }),
+              record.value.lat == nil
+        else { return }
+        var photo = record.value
+        photo.lat = location.lat
+        photo.lng = location.lng
+        save { [try .put(EntityType.photo, tripId: tripId, id: id, photo)] }
+    }
+
     private func record(
         _ imported: ImportedPhoto, tripId: String, authorId: String, keepOriginalOnFailure: Bool
-    ) -> Bool {
+    ) -> String? {
         let photo = Photo(
             mediaId: imported.mediaId, authorId: authorId, takenAt: imported.takenAt, day: imported.day,
             lat: imported.lat, lng: imported.lng, width: imported.width, height: imported.height,
             original: imported.original)
-        let saved = save { [try .put(EntityType.photo, tripId: tripId, id: newID(), photo)] }
+        let id = newID()
+        let saved = save { [try .put(EntityType.photo, tripId: tripId, id: id, photo)] }
         if !saved {
             files.discardFailedImport(
                 mediaId: imported.mediaId,
                 originalExtension: keepOriginalOnFailure ? nil : imported.original.ext)
         }
-        return saved
+        return saved ? id : nil
     }
 
     // MARK: Tickets
 
     /// Creates a `receipt` from a picture; only the reduced version is kept.
-    func addTicket(_ source: PickedFile, tripId: String) async {
-        guard let author = tripState?.myMemberId else { return }
+    /// False when nothing was saved: the caller must keep the picture.
+    func addTicket(_ source: PickedFile, tripId: String) async -> Bool {
+        guard let author = tripState?.myMemberId else { return false }
         do {
             let files = self.files
             let image = try await PhotoImporter.importTicket(source, files: files)
@@ -272,9 +301,11 @@ final class AppModel {
                 day: CalendarDay(date: Date(), timeZone: .current).text)
             if !save({ [try .put(EntityType.receipt, tripId: tripId, id: newID(), receipt)] }) {
                 files.discardFailedImport(mediaId: image, originalExtension: nil)
+                return false
             }
+            return true
         } catch {
-            report("No se ha podido guardar el ticket.")
+            return false
         }
     }
 }

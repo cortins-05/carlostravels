@@ -48,10 +48,9 @@ struct AddSheet: View {
         .fullScreenCover(isPresented: $takingPhoto) {
             CameraView { data, ext in
                 guard let tripId = model.openTripId else { return }
-                Task {
-                    let position = await location.current()
-                    model.addCameraShot(data, ext: ext, location: position, tripId: tripId)
-                }
+                // The photo is saved at once; the position joins it when it arrives.
+                let position = Task { await location.current() }
+                model.addCameraShot(data, ext: ext, position: position, tripId: tripId)
                 dismiss()
             }
         }

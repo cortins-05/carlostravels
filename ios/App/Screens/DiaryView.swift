@@ -313,8 +313,13 @@ private struct ExpenseCard: View {
                 }
                 .multilineTextAlignment(.leading)
                 Spacer()
-                Text(Money.format(expense.amountMinor, currency: expense.currency))
-                    .appFont(.title, 22).foregroundStyle(Theme.ink)
+                VStack(alignment: .trailing) {
+                    Text(Money.format(expense.amountMinor, currency: expense.currency))
+                        .appFont(.title, 22).foregroundStyle(Theme.ink)
+                    if Ledger.baseAmount(expense, baseCurrency: state.trip.value.baseCurrency) == nil {
+                        Text("sin cambio válido").appFont(.bold, 13).foregroundStyle(Theme.berry)
+                    }
+                }
             }
             .padding(14)
             .background(Theme.sky, in: RoundedRectangle(cornerRadius: 12))

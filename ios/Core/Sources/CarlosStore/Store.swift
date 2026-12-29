@@ -96,11 +96,26 @@ public final class Store: Sendable {
         try write([.delete(entity, tripId: tripId, id: id)])
     }
 
-    /// Applies events written by other devices. Repeated or old events change nothing.
-    /// The local clock follows them because it is read from the newest event of the log.
-    public func applyRemote(_ events: [Event]) throws {
-        try database.write { db in
-            for event in events { try Self.store(db, event, outbox: false) }
+    /// Applies events written by other devices. Repeated or old events change nothing, and
+    /// events with a malformed stamp are ignored. The local clock follows the accepted ones because
+    /// it is read from the newest event of the log.
+    ///
+    /// Returns how many were left for later because their stamp is too far ahead of this phone's
+    /// clock: the caller must offer them again.
+    @discardableResult
+    public func applyRemote(_ events: [Event]) throws -> Int {
+        let current = now()
+        return try database.write { db in
+            var deferred = 0
+            for event in events {
+                guard let stamp = HLC(event.hlc) else { continue }
+                if stamp.isTooFarAhead(now: current) {
+                    deferred += 1
+                    continue
+                }
+                try Self.store(db, event, outbox: false)
+            }
+            return deferred
         }
     }
 

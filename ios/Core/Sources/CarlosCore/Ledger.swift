@@ -41,11 +41,14 @@ public enum Ledger {
         return result
     }
 
-    /// The amount in the trip's currency, or nil when the stored rate is unusable.
+    /// The amount in the trip's currency, or nil when the stored rate is unusable or the amount,
+    /// which may come from another phone, is out of range.
     public static func baseAmount(_ expense: Expense, baseCurrency: String) -> Int64? {
-        Money.toBase(
+        let amount = Money.toBase(
             amountMinor: expense.amountMinor, currency: expense.currency,
             rateToBase: expense.rateToBase, baseCurrency: baseCurrency)
+        guard let amount, amount.magnitude <= Money.maxMinor.magnitude else { return nil }
+        return amount
     }
 
     /// Positive means the group owes this member; the balances always add up to zero.

@@ -24,7 +24,9 @@ enum Vectors {
         let format: [Format]
         let invalid: [String]
         let ascending: [String]
+        struct Ahead: Decodable { let text: String; let now: Int64; let tooFar: Bool }
         let clock: [Clock]
+        let ahead: [Ahead]
     }
 
     @Test func all() throws {
@@ -36,6 +38,9 @@ enum Vectors {
         }
         for text in file.invalid { #expect(HLC(text) == nil, "\(text)") }
         #expect(file.ascending.compactMap(HLC.init).shuffled().sorted().map(\.encoded) == file.ascending)
+        for item in file.ahead {
+            #expect(HLC(item.text)?.isTooFarAhead(now: item.now) == item.tooFar, "\(item.text)")
+        }
         for item in file.clock {
             var clock = HLCClock(deviceId: item.deviceId)
             for step in item.steps {

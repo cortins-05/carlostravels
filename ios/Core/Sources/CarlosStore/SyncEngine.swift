@@ -30,9 +30,11 @@ public struct SyncEngine: Sendable {
                 if try store.meta(key) != nil { continue }
                 switch EventCodec.decode(try await transport.readBatch(ref)) {
                 case .ok(let batch):
-                    try store.applyRemote(batch.events)
-                    try store.setMeta(key, "1")
-                    received += 1
+                    // Events from the future keep the batch unmarked: it is read again later.
+                    if try store.applyRemote(batch.events) == 0 {
+                        try store.setMeta(key, "1")
+                        received += 1
+                    }
                 case .needsUpdate:
                     // Left unmarked so that an updated app applies it later.
                     needsUpdate = true
@@ -77,9 +79,22 @@ public struct SyncEngine: Sendable {
             for mediaId in wanted {
                 let url = mediaURL(mediaId)
                 if !FileManager.default.fileExists(atPath: url.path) {
-                    _ = try await transport.readMedia(tripId: trip.id, mediaId: mediaId, target: url)
+                    try await download(mediaId, tripId: trip.id, to: url)
                 }
             }
         }
+    }
+
+    /// Only a whole picture ever appears under its final name.
+    private func download(_ mediaId: String, tripId: String, to url: URL) async throws {
+        let files = FileManager.default
+        try files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let part = MediaFiles.partial(url)
+        try? files.removeItem(at: part)
+        defer { try? files.removeItem(at: part) }
+        guard try await transport.readMedia(tripId: tripId, mediaId: mediaId, target: part),
+              try MediaFiles.looksWhole(part)
+        else { return }
+        try files.moveItem(at: part, to: url)
     }
 }
