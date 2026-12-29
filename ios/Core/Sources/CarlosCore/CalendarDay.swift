@@ -37,6 +37,19 @@ public struct CalendarDay: Sendable, Hashable, Comparable {
         day = parts.day!
     }
 
+    /// The same time of day as `millis`, on `day`: what keeps the order of a moved entry.
+    public static func moving(_ millis: Int64, to day: String, timeZone: TimeZone = .current) -> Int64 {
+        guard let date = CalendarDay(day) else { return millis }
+        let calendar = calendar(timeZone)
+        let old = Date(timeIntervalSince1970: Double(millis) / 1000)
+        var parts = calendar.dateComponents([.hour, .minute, .second, .nanosecond], from: old)
+        parts.year = date.year
+        parts.month = date.month
+        parts.day = date.day
+        guard let moved = calendar.date(from: parts) else { return millis }
+        return Int64((moved.timeIntervalSince1970 * 1000).rounded())
+    }
+
     public var text: String {
         func pad(_ value: Int, _ width: Int) -> String {
             let digits = String(value)

@@ -49,6 +49,16 @@ public struct TripState: Sendable {
             categories: categories)
     }
 
+    public func photos(on day: String) -> [Record<Photo>] { photos.filter { $0.value.day == day } }
+
+    /// The pictures of the recap: one per day, then the rest.
+    public func highlights(_ count: Int) -> [Record<Photo>] {
+        var seen: Set<String> = []
+        let first = photos.filter { seen.insert($0.value.day).inserted }
+        let ids = Set(first.map(\.id))
+        return Array((first + photos.filter { !ids.contains($0.id) }).prefix(count))
+    }
+
     public func name(of memberId: String) -> String { membersById[memberId]?.name ?? "Alguien" }
 
     /// A short label for a day: the name of the first place visited, if any.

@@ -50,6 +50,26 @@ final class ScreenshotTests: XCTestCase {
         keep(app, "familia-movil" + suffix)
     }
 
+    /// Moves a photo to the next day and finds it there by turning the page.
+    @MainActor func testCambiarDia() {
+        let app = launch("diario", dark: false)
+        let photo = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "La torre")).firstMatch
+        XCTAssertTrue(photo.waitForExistence(timeout: 60), "no está la foto")
+        photo.tap()
+        let change = app.buttons["change-day"]
+        XCTAssertTrue(change.waitForExistence(timeout: 10), "no está Cambiar día")
+        keep(app, "foto-cambiar-dia")
+        change.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Día 3")).firstMatch.tap()
+        app.buttons["Guardar"].tap()
+        let gone = expectation(for: NSPredicate(format: "hittable == false"), evaluatedWith: photo)
+        wait(for: [gone], timeout: 10)
+        app.swipeLeft()
+        let moved = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: photo)
+        wait(for: [moved], timeout: 10)
+        keep(app, "diario-dia-siguiente")
+    }
+
     @MainActor func testCategorias() { categories(dark: false) }
     @MainActor func testCategoriasOscuro() { categories(dark: true) }
 

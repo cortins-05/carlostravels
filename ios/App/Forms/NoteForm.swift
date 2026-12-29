@@ -33,9 +33,10 @@ struct NoteForm: View {
 
     private func save() -> Bool {
         guard let state = model.tripState else { return false }
-        let note = Note(
-            authorId: record?.value.authorId ?? state.myMemberId, text: trimmed,
-            createdAt: record?.value.createdAt ?? instant(on: day), day: day)
+        var note = record?.value
+            ?? Note(authorId: state.myMemberId, text: "", createdAt: instant(on: day), day: day)
+        note.text = trimmed
+        note.move(to: day)
         return model.save {
             [try .put(EntityType.note, tripId: state.trip.id, id: record?.id ?? newID(), note)]
         }

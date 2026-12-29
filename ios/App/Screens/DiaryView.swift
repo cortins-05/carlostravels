@@ -19,7 +19,7 @@ private enum DiaryEntry: Identifiable {
     /// The day's entries in time order, photos in pairs. Expenses have no time: they go last.
     static func of(_ state: TripState, day: String) -> [DiaryEntry] {
         var timed: [(time: Int64, entry: DiaryEntry)] = []
-        timed += state.photos.filter { $0.value.day == day }.map { (time: $0.value.takenAt, entry: DiaryEntry.photos([$0])) }
+        timed += state.photos(on: day).map { (time: $0.value.takenAt, entry: DiaryEntry.photos([$0])) }
         timed += state.notes.filter { $0.value.day == day }.map { (time: $0.value.createdAt, entry: DiaryEntry.note($0)) }
         timed += state.places.filter { $0.value.day == day }.map { (time: $0.value.visitedAt, entry: DiaryEntry.place($0)) }
         var result: [DiaryEntry] = []

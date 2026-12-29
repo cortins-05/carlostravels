@@ -240,6 +240,25 @@ public struct ReceiptReading: Codable, Sendable, Hashable {
     }
 }
 
+// A person may correct the day of anything. The time of day stays, so the order within the new day is
+// the expected one; the picture's file and its original are not touched.
+
+extension Photo {
+    public mutating func move(to newDay: String, timeZone: TimeZone = .current) {
+        guard newDay != day else { return }
+        takenAt = CalendarDay.moving(takenAt, to: newDay, timeZone: timeZone)
+        day = newDay
+    }
+}
+
+extension Note {
+    public mutating func move(to newDay: String, timeZone: TimeZone = .current) {
+        guard newDay != day else { return }
+        createdAt = CalendarDay.moving(createdAt, to: newDay, timeZone: timeZone)
+        day = newDay
+    }
+}
+
 /// A live entity together with its identity and the clock of the event that produced it.
 public struct Record<Value: Sendable & Hashable>: Sendable, Hashable, Identifiable {
     public var id: String

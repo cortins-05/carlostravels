@@ -96,8 +96,9 @@ struct PlaceForm: View {
         let place = Place(
             authorId: record?.value.authorId ?? state.myMemberId, name: trimmed,
             lat: coordinate.latitude, lng: coordinate.longitude,
-            visitedAt: record?.value.visitedAt ?? instant(on: day), day: day,
-            comment: note.isEmpty ? nil : note)
+            visitedAt: record.map { $0.value.day == day ? $0.value.visitedAt
+                : CalendarDay.moving($0.value.visitedAt, to: day) } ?? instant(on: day),
+            day: day, comment: note.isEmpty ? nil : note)
         return model.save {
             [try .put(EntityType.place, tripId: state.trip.id, id: record?.id ?? newID(), place)]
         }

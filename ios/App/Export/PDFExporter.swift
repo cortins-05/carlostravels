@@ -66,7 +66,7 @@ enum PDFExporter {
     }
 
     private static func section(_ day: String, _ state: TripState, _ files: MediaFiles, _ cursor: Cursor) {
-        let photos = state.photos.filter { $0.value.day == day }
+        let photos = state.photos(on: day)
         let notes = state.notes.filter { $0.value.day == day }
         let places = state.places.filter { $0.value.day == day }
         if photos.isEmpty && notes.isEmpty && places.isEmpty { return }
