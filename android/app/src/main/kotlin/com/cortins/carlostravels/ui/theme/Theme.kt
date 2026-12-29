@@ -7,12 +7,14 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import com.cortins.carlostravels.R
 
@@ -109,7 +111,13 @@ fun CarlosTravelsTheme(content: @Composable () -> Unit) {
         ),
         typography = typography(),
     ) {
-        // Screens draw on plain backgrounds, without a Surface to set the text colour.
-        CompositionLocalProvider(LocalContentColor provides Palette.Ink, content = content)
+        CompositionLocalProvider(
+            // Screens draw on plain backgrounds, without a Surface to set the text colour.
+            LocalContentColor provides Palette.Ink,
+            // Everything is written in Spanish: on a phone set to a language read from right to
+            // left, the screens are not mirrored around it.
+            LocalLayoutDirection provides LayoutDirection.Ltr,
+            content = content,
+        )
     }
 }
