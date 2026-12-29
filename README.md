@@ -71,3 +71,7 @@ Sin Mac, el flujo manual **iOS** de GitHub Actions compila, prueba y deja un IPA
 - El mapa se descarga de [OpenFreeMap](https://openfreemap.org), que ve qué zonas se consultan.
 - Los botones para abrir un sitio en Google Maps o Apple Maps envían sus coordenadas a ese servicio.
 - El enlace de invitación contiene el nombre de la familia. Compártelo solo con quien deba unirse.
+
+## Servidor propio (opcional)
+
+En `server/` hay un servicio pequeño con Docker para sincronizar sin depender de Google Drive. Las apps todavía no se conectan a él. Instalación paso a paso en [docs/servidor.md](docs/servidor.md).
