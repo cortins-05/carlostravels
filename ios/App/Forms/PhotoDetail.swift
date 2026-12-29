@@ -13,9 +13,15 @@ struct PhotoDetail: View {
 
     private var record: CarlosCore.Record<Photo>? { model.tripState?.photos.first { $0.id == photoId } }
 
+    private var dirty: Bool {
+        guard loaded, let photo = record?.value else { return false }
+        return caption != (photo.caption ?? "") || day != photo.day
+    }
+
     var body: some View {
         EditScaffold(
-            title: "Foto", canSave: record != nil, deleteLabel: "Borrar la foto", save: save, delete: delete
+            title: "Foto", canSave: record != nil, deleteLabel: "Borrar la foto", dirty: dirty,
+            save: save, delete: delete
         ) {
             if let photo = record?.value {
                 Section {

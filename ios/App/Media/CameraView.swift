@@ -48,7 +48,13 @@ final class CameraController: NSObject, AVCapturePhotoCaptureDelegate, @unchecke
 
     func capture(_ completion: @escaping @Sendable (Data?, String) -> Void) {
         queue.async {
-            guard self.completion == nil, self.session.isRunning else { return }
+            // Every request is answered, or the shutter would stay disabled.
+            guard self.completion == nil, self.session.isRunning,
+                  let video = self.output.connection(with: .video), video.isEnabled, video.isActive
+            else {
+                completion(nil, "jpg")
+                return
+            }
             self.completion = completion
             let hevc = self.output.availablePhotoCodecTypes.contains(.hevc)
             self.pendingExtension = hevc ? "heic" : "jpg"
@@ -71,6 +77,18 @@ final class CameraController: NSObject, AVCapturePhotoCaptureDelegate, @unchecke
             let completion = self.completion
             self.completion = nil
             completion?(data, self.pendingExtension)
+        }
+    }
+
+    /// Comes last, also when the capture failed before there was any photo to process.
+    func photoOutput(
+        _ output: AVCapturePhotoOutput, didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings,
+        error: (any Error)?
+    ) {
+        queue.async {
+            let completion = self.completion
+            self.completion = nil
+            completion?(nil, self.pendingExtension)
         }
     }
 }

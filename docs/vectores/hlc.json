@@ -17,6 +17,12 @@
       "counter": 9999,
       "deviceId": "bbbbbbbb-0000-4000-8000-000000000002",
       "text": "001767225600000-9999-bbbbbbbb-0000-4000-8000-000000000002"
+    },
+    {
+      "millis": 1767225600000,
+      "counter": 0,
+      "deviceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "text": "001767225600000-0000-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     }
   ],
   "invalid": [
@@ -25,7 +31,17 @@
     "001767225600000-3-d",
     "001767225600000-0003-",
     "00176722560000x-0003-d",
-    "001767225600000-0003"
+    "001767225600000-0003",
+    "001767225600000-0000-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "001767225600000-0000-con espacio",
+    "001767225600000-0000-guion_bajo",
+    "001767225600000-0000-ñ",
+    "001767225600000-0000-a.b",
+    "001767225600000-0000-a\n",
+    "001767225600000-0000-",
+    "0017672256000000-0000-a",
+    "001767225600000-00000-a",
+    "٠٠١٧٦٧٢٢٥٦٠٠٠٠٠-0000-a"
   ],
   "ascending": [
     "001767225599999-9999-bbbbbbbb-0000-4000-8000-000000000002",
@@ -124,6 +140,58 @@
           "expect": "001767243600001-0000-aaaaaaaa-0000-4000-8000-000000000001"
         }
       ]
+    },
+    {
+      "name": "un sello mal formado no mueve el reloj",
+      "deviceId": "aaaaaaaa-0000-4000-8000-000000000001",
+      "steps": [
+        {
+          "tick": 1767225600000,
+          "expect": "001767225600000-0000-aaaaaaaa-0000-4000-8000-000000000001"
+        },
+        {
+          "observe": "001767999999999-0000-con espacio"
+        },
+        {
+          "observe": "001767999999999-0000-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        {
+          "tick": 1767225600000,
+          "expect": "001767225600000-0001-aaaaaaaa-0000-4000-8000-000000000001"
+        }
+      ]
+    }
+  ],
+  "ahead": [
+    {
+      "text": "001767139200000-0000-bbbbbbbb-0000-4000-8000-000000000002",
+      "now": 1767225600000,
+      "tooFar": false
+    },
+    {
+      "text": "001767225600000-0000-bbbbbbbb-0000-4000-8000-000000000002",
+      "now": 1767225600000,
+      "tooFar": false
+    },
+    {
+      "text": "001767311999999-0000-bbbbbbbb-0000-4000-8000-000000000002",
+      "now": 1767225600000,
+      "tooFar": false
+    },
+    {
+      "text": "001767312000000-0000-bbbbbbbb-0000-4000-8000-000000000002",
+      "now": 1767225600000,
+      "tooFar": false
+    },
+    {
+      "text": "001767312000001-0000-bbbbbbbb-0000-4000-8000-000000000002",
+      "now": 1767225600000,
+      "tooFar": true
+    },
+    {
+      "text": "001801785600000-0000-bbbbbbbb-0000-4000-8000-000000000002",
+      "now": 1767225600000,
+      "tooFar": true
     }
   ]
 }

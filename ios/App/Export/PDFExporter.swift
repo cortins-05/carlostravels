@@ -120,7 +120,9 @@ enum PDFExporter {
             let expense = record.value
             cursor.text(
                 "\(CalendarDay.short(expense.day)) · \(expense.title) — \(state.name(of: expense.payerId)) · "
-                    + Money.format(expense.amountMinor, currency: expense.currency), .body, 12)
+                    + Money.format(expense.amountMinor, currency: expense.currency)
+                    + (Ledger.baseAmount(expense, baseCurrency: base) == nil ? " (sin cambio válido)" : ""),
+                .body, 12)
         }
         cursor.text("Total: \(Money.format(state.totals.totalMinor, currency: base))", .title, 20)
         for transfer in state.totals.transfers {

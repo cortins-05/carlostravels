@@ -37,6 +37,8 @@ public enum Stops {
             Point(day: $0.value.day, time: $0.value.visitedAt, lat: $0.value.lat, lng: $0.value.lng,
                   name: $0.value.name)
         }
+        // Another phone may send positions that no map can show.
+        points.removeAll { !PhotoMetadata.isRealPosition(lat: $0.lat, lng: $0.lng) }
         var result: [Stop] = []
         for (day, ofDay) in Dictionary(grouping: points, by: \.day).sorted(by: { $0.key < $1.key }) {
             var groups: [[Point]] = []

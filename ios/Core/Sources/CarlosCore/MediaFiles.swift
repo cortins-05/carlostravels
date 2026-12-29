@@ -29,16 +29,46 @@ public struct MediaFiles: Sendable {
     public var thumbnailsDirectory: URL { root.appendingPathComponent("thumbs", isDirectory: true) }
     public var stagingDirectory: URL { root.appendingPathComponent("staging", isDirectory: true) }
 
-    public func reduced(_ mediaId: String) -> URL { mediaDirectory.appendingPathComponent("\(mediaId).jpg") }
-    public func thumbnail(_ mediaId: String) -> URL { thumbnailsDirectory.appendingPathComponent("\(mediaId).jpg") }
+    /// Suffix of a file that is still being written.
+    public static let partialExtension = "part"
+
+    public func reduced(_ mediaId: String) -> URL {
+        mediaDirectory.appendingPathComponent("\(Self.safeName(mediaId)).jpg")
+    }
+    public func thumbnail(_ mediaId: String) -> URL {
+        thumbnailsDirectory.appendingPathComponent("\(Self.safeName(mediaId)).jpg")
+    }
     public func original(_ mediaId: String, ext: String) -> URL {
-        originalsDirectory.appendingPathComponent("\(mediaId).\(Self.safeExtension(ext))")
+        originalsDirectory.appendingPathComponent("\(Self.safeName(mediaId)).\(Self.safeExtension(ext))")
+    }
+
+    /// The identifier can come from another device: it must not be able to name another folder.
+    static func safeName(_ mediaId: String) -> String {
+        mediaId.filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }
+    }
+
+    /// Where `file` is written before it takes its name.
+    public static func partial(_ file: URL) -> URL { file.appendingPathExtension(partialExtension) }
+
+    /// The mailbox has no digest of reduced pictures. They are JPEG, so one that starts as such
+    /// but lacks the closing marker was cut; an empty file is never a picture.
+    public static func looksWhole(_ file: URL) throws -> Bool {
+        let input = try FileHandle(forReadingFrom: file)
+        defer { try? input.close() }
+        let length = try input.seekToEnd()
+        if length == 0 { return false }
+        if length < 2 { return true }
+        try input.seek(toOffset: 0)
+        guard try input.read(upToCount: 2) == Data([0xFF, 0xD8]) else { return true }
+        try input.seek(toOffset: length - 2)
+        return try input.read(upToCount: 2) == Data([0xFF, 0xD9])
     }
 
     /// Keeps only letters and digits: the extension can come from another device.
     public static func safeExtension(_ ext: String) -> String {
         let clean = ext.lowercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
-        return clean.isEmpty || clean.count > 8 ? "bin" : clean
+        // "part" is reserved: the start up cleanup removes files with that suffix.
+        return clean.isEmpty || clean.count > 8 || clean == partialExtension ? "bin" : clean
     }
 
     public static func mimeType(ext: String) -> String {
@@ -67,6 +97,19 @@ public struct MediaFiles: Sendable {
         let files = (try? FileManager.default.contentsOfDirectory(
             at: stagingDirectory, includingPropertiesForKeys: nil)) ?? []
         for file in files { try? FileManager.default.removeItem(at: file) }
+    }
+
+    /// Removes every file that a killed app left half written. Only finished files are ever
+    /// referenced, and they never carry the partial suffix.
+    public func cleanUpPartial() {
+        clearStaging()
+        for directory in [mediaDirectory, originalsDirectory, thumbnailsDirectory] {
+            let files = (try? FileManager.default.contentsOfDirectory(
+                at: directory, includingPropertiesForKeys: nil)) ?? []
+            for file in files where file.pathExtension == Self.partialExtension {
+                try? FileManager.default.removeItem(at: file)
+            }
+        }
     }
 
     /// Copies without loading the file in memory, hashing what is read. The destination appears

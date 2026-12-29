@@ -26,6 +26,11 @@ struct ExpenseDraft {
 }
 
 struct ExpenseForm: View {
+    struct Fields: Equatable {
+        var title, amount, currency, rate, category, day, payerId: String
+        var participants: Set<String>
+    }
+
     let draft: ExpenseDraft
     @Environment(AppModel.self) var model
     @State var title = ""
@@ -37,6 +42,8 @@ struct ExpenseForm: View {
     @State var payerId = ""
     @State var participants: Set<String> = []
     @State var loaded = false
+    /// The fields as the form opened.
+    @State var initial: Fields?
     /// Fields of a read ticket shown so far; they appear one after another.
     @State var filled: Int?
     @Environment(\.accessibilityReduceMotion) var reduceMotion
@@ -47,6 +54,12 @@ struct ExpenseForm: View {
     private var trimmed: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var mediaId: String? { draft.receipt?.value.mediaId ?? draft.expense?.receiptMediaId }
 
+    var fields: Fields {
+        Fields(
+            title: title, amount: amount, currency: currency, rate: rate, category: category, day: day,
+            payerId: payerId, participants: participants)
+    }
+
     private var canSave: Bool {
         !trimmed.isEmpty && (amountMinor ?? 0) > 0 && rateText != nil && !payerId.isEmpty
             && !participants.isEmpty && !category.isEmpty
@@ -56,7 +69,7 @@ struct ExpenseForm: View {
         EditScaffold(
             title: draft.recordId != nil ? "Gasto" : (draft.receipt != nil ? "Confirmar ticket" : "Nuevo gasto"),
             canSave: canSave, deleteLabel: draft.recordId == nil ? nil : "Borrar el gasto",
-            save: save, delete: delete
+            dirty: initial != nil && initial != fields, save: save, delete: delete
         ) {
             if let mediaId {
                 Section("Ticket") {
@@ -132,6 +145,7 @@ struct ExpenseForm: View {
     private func load() {
         guard !loaded, let state = model.tripState else { return }
         loaded = true
+        defer { initial = fields }
         startFilling()
         day = draft.day
         currency = base

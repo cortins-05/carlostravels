@@ -7,11 +7,13 @@ struct NoteForm: View {
     @Environment(AppModel.self) var model
     @State var text: String
     @State var day: String
+    private let initialDay: String
 
     init(record: CarlosCore.Record<Note>?, day: String) {
         self.record = record
         _text = State(initialValue: record?.value.text ?? "")
         _day = State(initialValue: record?.value.day ?? day)
+        initialDay = record?.value.day ?? day
     }
 
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -19,7 +21,8 @@ struct NoteForm: View {
     var body: some View {
         EditScaffold(
             title: record == nil ? "Nueva nota" : "Nota", canSave: !trimmed.isEmpty,
-            deleteLabel: record == nil ? nil : "Borrar la nota", save: save, delete: delete
+            deleteLabel: record == nil ? nil : "Borrar la nota",
+            dirty: text != (record?.value.text ?? "") || day != initialDay, save: save, delete: delete
         ) {
             Section {
                 TextField("¿Qué ha pasado?", text: $text, axis: .vertical).lineLimit(4...12)

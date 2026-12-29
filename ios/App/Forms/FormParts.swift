@@ -51,11 +51,14 @@ struct EditScaffold<Content: View>: View {
     let title: String
     let canSave: Bool
     var deleteLabel: String?
+    /// Something was typed or changed that cancelling would lose.
+    var dirty = false
     let save: @MainActor () -> Bool
     var delete: @MainActor () -> Bool = { false }
     @ViewBuilder var content: Content
     @Environment(\.dismiss) var dismiss
     @State var confirming = false
+    @State var confirmingDiscard = false
 
     var body: some View {
         NavigationStack {
@@ -70,7 +73,10 @@ struct EditScaffold<Content: View>: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancelar") { if dirty { confirmingDiscard = true } else { dismiss() } }
+                        .discardConfirmation(isPresented: $confirmingDiscard) { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Guardar") { if save() { dismiss() } }.disabled(!canSave)
                 }
@@ -78,6 +84,16 @@ struct EditScaffold<Content: View>: View {
             .confirmationDialog("¿Seguro que quieres borrarlo?", isPresented: $confirming, titleVisibility: .visible) {
                 Button("Borrar", role: .destructive) { if delete() { dismiss() } }
             }
+        }
+        .interactiveDismissDisabled(dirty)
+    }
+}
+
+extension View {
+    func discardConfirmation(isPresented: Binding<Bool>, discard: @escaping () -> Void) -> some View {
+        confirmationDialog("¿Descartar los cambios?", isPresented: isPresented, titleVisibility: .visible) {
+            Button("Descartar", role: .destructive, action: discard)
+            Button("Seguir editando", role: .cancel) {}
         }
     }
 }

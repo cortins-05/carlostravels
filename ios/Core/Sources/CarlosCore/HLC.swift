@@ -7,6 +7,9 @@ public func newID() -> String { UUID().uuidString.lowercased() }
 /// The encoded form is compared as text.
 public struct HLC: Sendable, Hashable, Comparable {
     public static let maxCounter = 9999
+    public static let maxDeviceIdLength = 64
+    /// How far ahead of the local clock a stamp from another phone may be.
+    public static let maxAheadMillis: Int64 = 24 * 60 * 60 * 1000
 
     public var millis: Int64
     public var counter: Int
@@ -23,13 +26,21 @@ public struct HLC: Sendable, Hashable, Comparable {
         guard parts.count == 3,
               parts[0].utf8.count == 15, parts[0].utf8.allSatisfy(Self.isDigit),
               parts[1].utf8.count == 4, parts[1].utf8.allSatisfy(Self.isDigit),
-              !parts[2].isEmpty,
+              (1...Self.maxDeviceIdLength).contains(parts[2].utf8.count),
+              parts[2].utf8.allSatisfy(Self.isDeviceIdByte),
               let millis = Int64(parts[0]), let counter = Int(parts[1])
         else { return nil }
         self.init(millis: millis, counter: counter, deviceId: String(parts[2]))
     }
 
     private static func isDigit(_ byte: UInt8) -> Bool { byte >= 48 && byte <= 57 }
+
+    private static func isDeviceIdByte(_ byte: UInt8) -> Bool {
+        isDigit(byte) || (byte >= 65 && byte <= 90) || (byte >= 97 && byte <= 122) || byte == 45
+    }
+
+    /// True for a stamp too far in the future to be accepted yet.
+    public func isTooFarAhead(now: Int64) -> Bool { millis > now + Self.maxAheadMillis }
 
     public var encoded: String {
         func pad(_ value: String, _ width: Int) -> String {

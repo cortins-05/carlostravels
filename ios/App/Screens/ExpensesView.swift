@@ -145,7 +145,12 @@ private struct ExpenseLine: View {
                     Text("\(CalendarDay.short(expense.day)) · \(expense.title)").appFont(.body, 14)
                         .multilineTextAlignment(.leading)
                     Spacer()
-                    Text("\(state.name(of: expense.payerId)) · \(amount)").appFont(.bold, 14)
+                    VStack(alignment: .trailing) {
+                        Text("\(state.name(of: expense.payerId)) · \(amount)").appFont(.bold, 14)
+                        if Ledger.baseAmount(expense, baseCurrency: state.trip.value.baseCurrency) == nil {
+                            Text("sin cambio válido").appFont(.bold, 13).foregroundStyle(Theme.berry)
+                        }
+                    }
                 }
                 .frame(minHeight: 44)
                 Theme.dotted.frame(height: 1)
