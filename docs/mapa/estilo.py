@@ -108,7 +108,7 @@ def layers(c):
             return ["match", ["get", "class"], "motorway", motorway + extra,
                     ["trunk", "primary"], primary + extra, secondary + extra]
 
-        return zoomed(5, at(0.7, 0.5, 0.3), 9, at(1.8, 1.4, 0.8), 12, at(3.6, 3.0, 2.0),
+        return zoomed(5, at(0.7, 0.5, 0.3), 9, at(1.6, 0.9, 0.6), 12, at(3.6, 3.0, 2.0),
                       14, at(6.5, 5.5, 4.2), 18, at(24, 22, 18), base=1.4)
 
     def minor_width(extra):
@@ -194,11 +194,13 @@ def layers(c):
               where=classes("suburb", "quarter", "neighbourhood"),
               layout={"text-letter-spacing": 0.08, "text-transform": "uppercase"}, low=12, high=17),
         label("town-name", "place", CITY_FONT, zoomed(8, 12, 14, 18), where=classes("town"),
-              layout={"symbol-sort-key": ["get", "rank"], **aside}, low=8, high=16),
+              layout={"symbol-sort-key": ["get", "rank"], "text-padding": 10, **aside},
+              low=9.5, high=16),
         # Municipalities around a big city are quieter than the city itself.
         label("city-name", "place", CITY_FONT, zoomed(5, 11, 9, 13, 14, 18),
               where=["all", classes("city"), [">", ["get", "rank"], MAJOR_RANK]],
-              layout={"symbol-sort-key": ["get", "rank"], **aside}, low=5, high=15),
+              layout={"symbol-sort-key": ["get", "rank"], "text-padding": 14, **aside},
+              low=5, high=15),
         label("major-city-name", "place", CITY_FONT,
               zoomed(3, 12.5, 8, ["step", ["get", "rank"], 21, 4, 17], 13,
                      ["step", ["get", "rank"], 27, 4, 23]),

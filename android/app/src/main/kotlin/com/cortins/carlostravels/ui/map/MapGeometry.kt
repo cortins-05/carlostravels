@@ -22,7 +22,7 @@ object MapGeometry {
     private const val STEPS = 24
 
     /** Stops closer than this on screen share one sticker. */
-    const val GROUP_DP = 40.0
+    const val GROUP_DP = 52.0
 
     /** Closest the camera goes to tell grouped stops apart. */
     const val SEPARATE_ZOOM = 17.0

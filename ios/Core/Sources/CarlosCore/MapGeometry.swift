@@ -11,7 +11,7 @@ public enum MapGeometry {
     public static let steps = 24
 
     /// Stops closer than this on screen share one sticker.
-    public static let groupDistance = 40.0
+    public static let groupDistance = 52.0
     /// Closest the camera goes to tell grouped stops apart.
     public static let separateZoom = 17.0
 
