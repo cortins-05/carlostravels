@@ -72,7 +72,7 @@ final class ReceiptQueue {
             let reading = ReceiptReading(
                 receiptId: item.id, readerDeviceId: model.store.deviceId, readAt: Store.systemNow(), ok: ok,
                 merchant: proposal?.merchant, date: proposal?.date, amountMinor: proposal?.amountMinor,
-                currency: proposal?.currency, category: proposal?.category)
+                currency: proposal?.currency, category: proposal?.category, items: proposal?.items)
             let saved = model.save {
                 [try .put(EntityType.receiptReading, tripId: state.trip.id, id: newID(), reading)]
             }

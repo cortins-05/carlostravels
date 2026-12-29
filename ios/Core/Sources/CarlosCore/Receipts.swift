@@ -67,17 +67,20 @@ public struct ReceiptProposal: Sendable, Hashable {
     public var amountMinor: Int64?
     public var currency: String?
     public var category: String?
+    /// Read apart from the main fields; nil when that did not work.
+    public var items: [ExpenseItem]?
 
     /// A reading is only useful, and only marked ok, when it found the total.
     public var ok: Bool { amountMinor != nil }
 
     public init(merchant: String? = nil, date: String? = nil, amountMinor: Int64? = nil,
-                currency: String? = nil, category: String? = nil) {
+                currency: String? = nil, category: String? = nil, items: [ExpenseItem]? = nil) {
         self.merchant = merchant
         self.date = date
         self.amountMinor = amountMinor
         self.currency = currency
         self.category = category
+        self.items = items
     }
 
     /// Discards from the model's answer anything that does not validate. The total must also
@@ -109,6 +112,50 @@ public struct ReceiptProposal: Sendable, Hashable {
             amountMinor: amount,
             currency: validCurrency,
             category: kind.flatMap { ExpenseCategory(rawValue: $0)?.rawValue })
+    }
+
+    /// Longest breakdown asked of a reader.
+    public static let maxReadLines = 40
+
+    /// A line as a reader proposes it.
+    public struct ReadLine: Sendable {
+        public var name: String
+        public var quantity: String?
+        public var amount: String?
+        public var category: String?
+
+        public init(name: String, quantity: String? = nil, amount: String? = nil, category: String? = nil) {
+            self.name = name
+            self.quantity = quantity
+            self.amount = amount
+            self.category = category
+        }
+    }
+
+    /// Lines that add up or pay the total are not things bought.
+    private static let notLines = ["total", "subtotal", "iva", "base imponible", "efectivo", "tarjeta", "cambio"]
+
+    /// The breakdown that can be proposed. An amount that is not in the recognised text is doubtful
+    /// and left at zero, to be checked by a person. No line is made up to reach the total.
+    public static func validatedLines(_ lines: [ReadLine], recognizedText: String, currency: String) -> [ExpenseItem]? {
+        let written = amounts(in: recognizedText, currency: currency)
+        let result = lines.prefix(maxReadLines).compactMap { line -> ExpenseItem? in
+            let name = String(line.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
+            let folded = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            guard !name.isEmpty, !notLines.contains(where: { folded == $0 || folded.hasPrefix($0 + " ") })
+            else { return nil }
+            var text = line.amount?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let negative = text.hasPrefix("-") || text.hasSuffix("-")
+            text = text.trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+            var amount = Money.parse(text, currency: currency) ?? 0
+            if !written.contains(amount) { amount = 0 }
+            let quantity = line.quantity?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return ExpenseItem(
+                id: newID(), name: name, quantity: quantity.flatMap { $0.isEmpty ? nil : String($0.prefix(12)) },
+                amountMinor: negative ? -amount : amount,
+                category: line.category.flatMap { ExpenseCategory(rawValue: $0.lowercased())?.rawValue })
+        }
+        return result.isEmpty ? nil : result
     }
 
     /// Every number of the text that can be read as an amount of the currency.

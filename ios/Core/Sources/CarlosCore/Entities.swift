@@ -145,10 +145,12 @@ public struct Expense: Codable, Sendable, Hashable {
     public var day: String
     public var participantIds: [String]
     public var receiptMediaId: String?
+    /// The lines of the ticket, when there is a breakdown.
+    public var items: [ExpenseItem]?
 
     public init(authorId: String, payerId: String, title: String, amountMinor: Int64, currency: String,
                 rateToBase: String = "1", category: String = "other", day: String,
-                participantIds: [String], receiptMediaId: String? = nil) {
+                participantIds: [String], receiptMediaId: String? = nil, items: [ExpenseItem]? = nil) {
         self.authorId = authorId
         self.payerId = payerId
         self.title = title
@@ -159,6 +161,24 @@ public struct Expense: Codable, Sendable, Hashable {
         self.day = day
         self.participantIds = participantIds
         self.receiptMediaId = receiptMediaId
+        self.items = items
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            authorId: try values.decode(String.self, forKey: .authorId),
+            payerId: try values.decode(String.self, forKey: .payerId),
+            title: try values.decode(String.self, forKey: .title),
+            amountMinor: try values.decode(Int64.self, forKey: .amountMinor),
+            currency: try values.decode(String.self, forKey: .currency),
+            rateToBase: try values.decode(String.self, forKey: .rateToBase),
+            category: try values.decode(String.self, forKey: .category),
+            day: try values.decode(String.self, forKey: .day),
+            participantIds: try values.decode([String].self, forKey: .participantIds),
+            receiptMediaId: try values.decodeIfPresent(String.self, forKey: .receiptMediaId),
+            // A broken breakdown is dropped; the expense and its total stay.
+            items: Itemization.usable((try? values.decodeIfPresent([ExpenseItem].self, forKey: .items)) ?? nil))
     }
 }
 
@@ -186,10 +206,11 @@ public struct ReceiptReading: Codable, Sendable, Hashable {
     public var amountMinor: Int64?
     public var currency: String?
     public var category: String?
+    public var items: [ExpenseItem]?
 
     public init(receiptId: String, readerDeviceId: String, readAt: Int64, ok: Bool,
                 merchant: String? = nil, date: String? = nil, amountMinor: Int64? = nil,
-                currency: String? = nil, category: String? = nil) {
+                currency: String? = nil, category: String? = nil, items: [ExpenseItem]? = nil) {
         self.receiptId = receiptId
         self.readerDeviceId = readerDeviceId
         self.readAt = readAt
@@ -199,6 +220,28 @@ public struct ReceiptReading: Codable, Sendable, Hashable {
         self.amountMinor = amountMinor
         self.currency = currency
         self.category = category
+        self.items = items
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        let items = Itemization.usable((try? values.decodeIfPresent([ExpenseItem].self, forKey: .items)) ?? nil)
+        self.init(
+            receiptId: try values.decode(String.self, forKey: .receiptId),
+            readerDeviceId: try values.decode(String.self, forKey: .readerDeviceId),
+            readAt: try values.decode(Int64.self, forKey: .readAt),
+            ok: try values.decode(Bool.self, forKey: .ok),
+            merchant: try values.decodeIfPresent(String.self, forKey: .merchant),
+            date: try values.decodeIfPresent(String.self, forKey: .date),
+            amountMinor: try values.decodeIfPresent(Int64.self, forKey: .amountMinor),
+            currency: try values.decodeIfPresent(String.self, forKey: .currency),
+            category: try values.decodeIfPresent(String.self, forKey: .category),
+            // Who consumed what is decided on the expense, not by the reader.
+            items: items?.map {
+                var item = $0
+                item.participantIds = nil
+                return item
+            })
     }
 }
 

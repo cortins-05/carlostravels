@@ -69,10 +69,24 @@ enum SampleData {
             (2, "Entradas Palacio da Pena", 0, 8000), (2, "Comida en Sintra", 2, 6400),
             (3, "Marisco en Cascais", 1, 9600), (3, "Taxi al aeropuerto", 3, 2200),
         ]
+        // Only for the screenshots of the breakdown: the other ones keep the accounts of the design.
+        let lines: [(String, Int64, String, [Int])] = [
+            ("Bacalhau à brás", 1850, "food", [0]), ("Sardinas asadas", 2400, "food", [1, 2]),
+            ("Vinho verde", 1600, "food", [0, 2, 3]), ("Pastéis de nata", 640, "food", []),
+            ("Azulejo de recuerdo", 900, "shopping", [3]),
+        ]
+        let breakdown = ProcessInfo.processInfo.arguments.contains("-breakdown")
+            ? lines.map { line in
+                ExpenseItem(
+                    id: newID(), name: line.0, amountMinor: line.1, category: line.2,
+                    participantIds: line.3.isEmpty ? nil : line.3.map { ids[$0] })
+            }
+            : []
         for item in expenses {
             changes.append(try .put(EntityType.expense, tripId: tripId, id: newID(), Expense(
                 authorId: ids[item.2], payerId: ids[item.2], title: item.1, amountMinor: item.3,
-                currency: "EUR", category: "other", day: days[item.0], participantIds: ids)))
+                currency: "EUR", category: "other", day: days[item.0], participantIds: ids,
+                items: item.1 == "Comida en Belém" && !breakdown.isEmpty ? breakdown : nil)))
         }
         return changes
     }

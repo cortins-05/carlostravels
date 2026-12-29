@@ -25,6 +25,24 @@ struct GeneratedReceipt {
     var category: String?
 }
 
+@Generable
+struct GeneratedLine {
+    @Guide(description: "What was bought, as written")
+    var name: String
+    @Guide(description: "Quantity, or nil")
+    var quantity: String?
+    @Guide(description: "Total of the line with a dot for decimals, negative for discounts, or nil")
+    var amount: String?
+    @Guide(description: "One of food, transport, lodging, activities, shopping, other; or nil")
+    var category: String?
+}
+
+@Generable
+struct GeneratedLines {
+    @Guide(description: "Items bought, in order, without totals, taxes or payment lines", .maximumCount(40))
+    var lines: [GeneratedLine]
+}
+
 /// Vision document recognition followed by the on-device model. Only on phones with Apple
 /// Intelligence; the others leave tickets for another phone.
 enum ReceiptReader {
@@ -46,11 +64,13 @@ enum ReceiptReader {
                 to: "Receipt text:\n\(excerpt)", generating: GeneratedReceipt.self,
                 options: GenerationOptions(temperature: 0)
             ).content
-            let proposal = ReceiptProposal.validated(
+            var proposal = ReceiptProposal.validated(
                 merchant: answer.merchant, date: answer.date, total: answer.total,
                 currency: answer.currency, category: answer.category,
                 recognizedText: text, baseCurrency: baseCurrency)
-            return proposal.ok ? .read(proposal) : .failed(proposal)
+            guard proposal.ok else { return .failed(proposal) }
+            proposal.items = await lines(text, currency: proposal.currency ?? baseCurrency)
+            return .read(proposal)
         } catch is CancellationError {
             return .deferred
         } catch let error as LanguageModelSession.GenerationError {
@@ -60,6 +80,30 @@ enum ReceiptReader {
             }
         } catch {
             return .failed(nil)
+        }
+    }
+
+    /// Asked apart, with a fresh context and a bounded answer: whatever goes wrong here, the
+    /// total already read is kept.
+    private static func lines(_ text: String, currency: String) async -> [ExpenseItem]? {
+        do {
+            let session = LanguageModelSession(instructions: """
+                You list the items of a shop or restaurant receipt from its OCR text. Copy only what \
+                is written. Never add up amounts and never invent a line.
+                """)
+            // The items follow the header; what does not fit stays in the total.
+            let answer = try await session.respond(
+                to: "Receipt text:\n\(text.prefix(3000))", generating: GeneratedLines.self,
+                options: GenerationOptions(temperature: 0, maximumResponseTokens: 1800)
+            ).content
+            return ReceiptProposal.validatedLines(
+                answer.lines.map {
+                    ReceiptProposal.ReadLine(
+                        name: $0.name, quantity: $0.quantity, amount: $0.amount, category: $0.category)
+                },
+                recognizedText: text, currency: currency)
+        } catch {
+            return nil
         }
     }
 }
