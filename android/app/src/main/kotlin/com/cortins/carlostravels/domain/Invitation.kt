@@ -7,8 +7,12 @@ import java.nio.charset.CharacterCodingException
 /** A group of phones that will share their trips. */
 data class Family(val id: String, val name: String)
 
+/** The family's own server and a single use code to pair with it. */
+data class ServerInvitation(val url: String, val code: String)
+
 /**
- * The invitation to a family, as a link. It only says which family to join: it is not a key.
+ * The invitation to a family, as a link. Version 1 only says which family to join: it is not a
+ * key. Version 2 adds the family's server and a code that works once and for a few minutes.
  * Everything that arrives in one is untrusted. The rules are in docs/vectores/README.md.
  */
 object Invitation {
@@ -17,10 +21,11 @@ object Invitation {
     private const val MAX_LINK_LENGTH = 2048
     const val MAX_NAME_POINTS = 40
 
-    enum class Error { NOT_INVITATION, ENCODING, DUPLICATE, VERSION, FAMILY_ID, NAME }
+    enum class Error { NOT_INVITATION, ENCODING, DUPLICATE, VERSION, FAMILY_ID, NAME, SERVER, CODE }
 
     sealed interface Result {
-        data class Ok(val family: Family) : Result
+        /** [server] comes in version 2; [drive] says the family shares through Google Drive. */
+        data class Ok(val family: Family, val server: ServerInvitation? = null, val drive: Boolean = false) : Result
         data class Rejected(val error: Error) : Result
     }
 
@@ -41,17 +46,26 @@ object Invitation {
         }
         val values = pairs.toMap()
         if (values.size != pairs.size) return reject(Error.DUPLICATE)
-        if (values["v"] != "1") return reject(Error.VERSION)
+        val version = values["v"]
+        if (version != "1" && version != "2") return reject(Error.VERSION)
         val id = values["f"]?.takeIf { uuid.matches(it) } ?: return reject(Error.FAMILY_ID)
         val name = values["n"]?.takeIf(::isValidName) ?: return reject(Error.NAME)
-        return Result.Ok(Family(id.lowercase(), name))
+        val family = Family(id.lowercase(), name)
+        if (version == "1") return Result.Ok(family, drive = values["t"] == "drive")
+        val server = values["s"]?.takeIf { ServerAddress.isCanonical(it) } ?: return reject(Error.SERVER)
+        val code = values["c"]?.takeIf { pairingCode.matches(it) } ?: return reject(Error.CODE)
+        return Result.Ok(family, ServerInvitation(server, code))
     }
 
     /** The link for the QR code and for sharing. */
-    fun https(family: Family): String = HTTPS_PREFIX + query(family)
+    fun https(family: Family, server: ServerInvitation? = null, drive: Boolean = false): String =
+        HTTPS_PREFIX + query(family, server, drive)
 
     /** The link that opens the app. */
-    fun app(family: Family): String = APP_PREFIX + query(family)
+    fun app(family: Family, server: ServerInvitation? = null, drive: Boolean = false): String =
+        APP_PREFIX + query(family, server, drive)
+
+    private val pairingCode = Regex("[A-Z2-7]{32}")
 
     fun isValidName(name: String): Boolean {
         val points = name.codePoints().toArray()
@@ -69,7 +83,14 @@ object Invitation {
 
     private fun reject(error: Error) = Result.Rejected(error)
 
-    private fun query(family: Family) = "v=1&f=${family.id}&n=${encode(family.name)}"
+    private fun query(family: Family, server: ServerInvitation?, drive: Boolean): String {
+        val common = "f=${family.id}&n=${encode(family.name)}"
+        return when {
+            server != null -> "v=2&$common&s=${encode(server.url)}&c=${server.code}"
+            drive -> "v=1&$common&t=drive"
+            else -> "v=1&$common"
+        }
+    }
 
     private fun encode(text: String) = buildString {
         for (byte in text.toByteArray(Charsets.UTF_8)) {
