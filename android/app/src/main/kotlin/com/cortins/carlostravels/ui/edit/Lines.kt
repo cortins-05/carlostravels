@@ -313,7 +313,10 @@ private fun Line(
             Column(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.line_who), style = Type.small, color = Palette.Muted)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         state.members.filter { it.id in participants }.forEach { member ->
                             FilterChip(
                                 selected = member.id in who,

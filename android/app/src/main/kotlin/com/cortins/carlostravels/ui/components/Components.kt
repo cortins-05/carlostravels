@@ -327,7 +327,10 @@ fun <T> Chips(
 ) {
     Column(Modifier.fillMaxWidth()) {
         Text(label, style = Type.small, color = Palette.Muted)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             options.forEach { option ->
                 FilterChip(
                     selected = selected(option),
@@ -348,7 +351,10 @@ fun <T> Chips(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ColorPicker(selected: String, onSelect: (String) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         Palette.members.forEachIndexed { index, hex ->
             val description = stringResource(R.string.color_option, index + 1)
             Box(
