@@ -20,6 +20,14 @@ data class ReadingNote(val kind: Kind, val reason: String? = null) {
             val kind = Kind.entries.firstOrNull { it.name == parts.getOrNull(0) } ?: return null
             return ReadingNote(kind, parts.getOrNull(2)?.ifEmpty { null }) to (parts.getOrNull(1) == "true")
         }
+
+        /** What to keep after [result], over what was kept before; null when it has nothing to say. */
+        fun after(result: ReadResult, before: String?): String? {
+            // A reading that failed leaves the earlier total proposed, with its doubt.
+            val doubtful = (result as? ReadResult.Read)?.proposal?.doubtfulTotal
+                ?: before?.let(::decode)?.second ?: false
+            return result.note?.encode(doubtful)
+        }
     }
 }
 

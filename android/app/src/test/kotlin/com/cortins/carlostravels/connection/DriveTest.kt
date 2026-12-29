@@ -13,9 +13,16 @@ import com.cortins.carlostravels.data.sync.UploadSessions
 import com.cortins.carlostravels.data.sync.syncHttpClient
 import com.cortins.carlostravels.domain.EntityType
 import com.cortins.carlostravels.domain.Family
+import com.cortins.carlostravels.ui.connection.Answer
+import com.cortins.carlostravels.ui.connection.answer
 import java.io.File
 import kotlin.random.Random
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +31,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -210,6 +218,74 @@ class DriveTest {
         b.syncOk()
         assertEquals(0, b.connection.downloadOriginals())
         assertSame(a, b)
+    }
+
+    @Test
+    fun `an original half sent to a folder that is then deleted starts again in the new one`() = runBlocking {
+        val a = connected("a")
+        a.trip()
+        a.photo(uuid("x"), originalBytes = 20_000_000)
+        // The reduced picture and the first piece of the original.
+        drive.dropAfterPieces = 2
+        a.connection.sync()
+        assertEquals(Problem.UNREACHABLE, a.connection.state.value.problem)
+        drive.dropAfterPieces = -1
+        drive.files.values.single { it.properties["folder"] == "root" }.trashed = true
+        a.syncOk()
+        assertEquals(0, a.connection.state.value.pending)
+        assertTrue(drive.files.values.any { it.properties["kind"] == "original" && !drive.gone(it) })
+        val b = connected("b")
+        b.syncOk()
+        assertEquals(0, b.connection.downloadOriginals())
+    }
+
+    @Test
+    fun `joining another family sends it everything without being asked`() = runBlocking {
+        val a = connected("a")
+        a.trip()
+        a.note("n", "de antes")
+        a.syncOk()
+        val asked = a.scheduler.changes
+        a.settings.saveFamily(Family("33333333-3333-4333-8333-333333333333", "Otra"))
+        withTimeout(5_000) { while (a.connection.state.value.pending == 0) delay(10) }
+        withTimeout(5_000) { while (a.scheduler.changes == asked) delay(10) }
+    }
+
+    @Test
+    fun `a phone just started does not say all is sent before looking`() = runBlocking {
+        val a = connected("a")
+        a.trip()
+        a.syncOk()
+        assertEquals(Answer.DONE, answer(a.connection.state.value, a.connection.progress.value))
+        a.network.set(connected = false)
+        a.note("n", "sin red")
+        a.restart()
+        assertNotEquals(Answer.DONE, answer(a.connection.state.value, a.connection.progress.value))
+        withTimeout(5_000) { while (a.connection.state.value.pending != 1) delay(10) }
+        assertEquals(Answer.LATER, answer(a.connection.state.value, a.connection.progress.value))
+    }
+
+    @Test
+    fun `closing the app in the middle of an original leaves the rest to the system`() = runBlocking {
+        val a = connected("a")
+        a.trip()
+        a.syncOk()
+        a.photo(uuid("x"), originalBytes = 20_000_000)
+        val before = drive.pieces.get()
+        var asked = -1
+        lateinit var run: Job
+        drive.onPiece = {
+            // The first is the reduced picture.
+            if (drive.pieces.get() == before + 2) {
+                Thread.sleep(300)
+                asked = a.scheduler.changes
+                run.cancel()
+            }
+        }
+        run = launch(Dispatchers.Default, CoroutineStart.LAZY) { a.connection.sync() }
+        run.join()
+        assertTrue(a.repository.outbox().isEmpty())
+        withTimeout(5_000) { while (a.scheduler.changes == asked) delay(10) }
     }
 
     @Test

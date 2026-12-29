@@ -38,6 +38,7 @@ class FakeDrive : Dispatcher(), AutoCloseable {
         var content: ByteArray = ByteArray(0),
         var folder: Boolean = false,
         @Volatile var trashed: Boolean = false,
+        val parent: String? = null,
     )
 
     private class Session(val metadata: JsonObject, val size: Int) {
@@ -66,6 +67,9 @@ class FakeDrive : Dispatcher(), AutoCloseable {
     @Volatile var dropAfterPieces = -1
     val pieces = AtomicInteger()
 
+    /** Called as each piece arrives. */
+    @Volatile var onPiece: () -> Unit = {}
+
     init {
         server.dispatcher = this
         server.start()
@@ -89,7 +93,7 @@ class FakeDrive : Dispatcher(), AutoCloseable {
         put("id", item.id)
         put("name", item.name)
         put("createdTime", "2026-10-09T00:00:%09d".format(item.created))
-        put("trashed", item.trashed)
+        put("trashed", gone(item))
         item.description?.let { put("description", it) }
         if (!item.folder) {
             put("size", item.content.size.toString())
@@ -107,6 +111,7 @@ class FakeDrive : Dispatcher(), AutoCloseable {
             description = metadata["description"]?.jsonPrimitive?.content,
             created = number,
             content = content,
+            parent = metadata["parents"]?.jsonArray?.firstOrNull()?.jsonPrimitive?.content,
             folder = metadata["mimeType"]?.jsonPrimitive?.content == "application/vnd.google-apps.folder",
         )
         // Drive's own limit for each property.
@@ -139,6 +144,9 @@ class FakeDrive : Dispatcher(), AutoCloseable {
         }
     }
 
+    /** What is inside a folder in the bin is in the bin too. */
+    fun gone(item: Item): Boolean = item.trashed || item.parent?.let(files::get)?.let(::gone) == true
+
     private fun parse(bytes: ByteArray) = Json.parseToJsonElement(bytes.decodeToString()).jsonObject
 
     private fun list(request: RecordedRequest): MockResponse {
@@ -147,7 +155,7 @@ class FakeDrive : Dispatcher(), AutoCloseable {
         val wanted = Regex("key='([^']*)' and value='([^']*)'").findAll(query)
             .associate { it.groupValues[1] to it.groupValues[2] }
         val found = synchronized(files) {
-            files.values.filter { file -> !file.trashed && wanted.all { file.properties[it.key] == it.value } }
+            files.values.filter { file -> !gone(file) && wanted.all { file.properties[it.key] == it.value } }
         }
         val from = request.url.queryParameter("pageToken")?.toInt() ?: 0
         val page = found.drop(from).take(pageSize)
@@ -197,6 +205,7 @@ class FakeDrive : Dispatcher(), AutoCloseable {
                     return MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build()
                 }
                 pieces.incrementAndGet()
+                onPiece()
                 val from = range.substringBefore('-').toLong()
                 if (from == session.data.size) session.data.write(body)
             }

@@ -77,11 +77,13 @@ class FakeScheduler : SyncScheduler {
 
 class FakeSecrets : SecretStore {
     val values = mutableMapOf<String, String>()
+    var onWrite: () -> Unit = {}
 
     override fun read(name: String) = values[name]
 
     override fun write(name: String, value: String?) {
         if (value == null) values.remove(name) else values[name] = value
+        onWrite()
     }
 }
 

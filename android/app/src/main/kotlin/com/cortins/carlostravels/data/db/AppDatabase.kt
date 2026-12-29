@@ -9,6 +9,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
@@ -39,11 +40,16 @@ data class EntityRow(
 @Entity(tableName = "meta")
 data class MetaRow(@PrimaryKey val key: String, val value: String)
 
+/**
+ * Lists that can pass 2 MB are read in a transaction: SQLite hands them over in pieces, and a
+ * write between two of them would lose rows or stop the reading.
+ */
 @Dao
 interface AppDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertEvent(event: EventRow): Long
 
+    @Transaction
     @Query("SELECT * FROM events WHERE outbox = 1 ORDER BY hlc")
     suspend fun outbox(): List<EventRow>
 
@@ -69,15 +75,19 @@ interface AppDao {
     @Upsert
     suspend fun upsertEntity(row: EntityRow)
 
+    @Transaction
     @Query("SELECT * FROM entities WHERE entity = :entity AND deleted = 0")
     fun observeByType(entity: String): Flow<List<EntityRow>>
 
+    @Transaction
     @Query("SELECT * FROM entities WHERE tripId = :tripId AND deleted = 0")
     fun observeTrip(tripId: String): Flow<List<EntityRow>>
 
+    @Transaction
     @Query("SELECT * FROM entities WHERE tripId = :tripId AND deleted = 0")
     suspend fun tripRows(tripId: String): List<EntityRow>
 
+    @Transaction
     @Query("SELECT * FROM entities WHERE entity = :entity AND deleted = 0")
     suspend fun byType(entity: String): List<EntityRow>
 

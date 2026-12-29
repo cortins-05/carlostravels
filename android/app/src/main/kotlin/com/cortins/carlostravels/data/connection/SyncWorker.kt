@@ -79,16 +79,11 @@ class WorkScheduler(private val context: Context) : SyncScheduler {
         .build()
 
     override fun changed() {
-        // One waiting run covers any number of changes; one already running may have missed
-        // this one, so another is queued behind it.
         val query = work.getWorkInfosForUniqueWork(CHANGES)
         query.addListener(
             {
-                val waiting = runCatching { query.get().any { it.state == WorkInfo.State.ENQUEUED } }
-                    .getOrDefault(false)
-                if (!waiting) {
-                    work.enqueueUniqueWork(CHANGES, ExistingWorkPolicy.APPEND_OR_REPLACE, request(NetworkType.CONNECTED, 5))
-                }
+                val jobs = runCatching { query.get().map { it.state to it.runAttemptCount } }.getOrDefault(emptyList())
+                next(jobs)?.let { work.enqueueUniqueWork(CHANGES, it, request(NetworkType.CONNECTED, 5)) }
             },
             Runnable::run,
         )
@@ -114,6 +109,16 @@ class WorkScheduler(private val context: Context) : SyncScheduler {
         const val CHANGES = "sync-changes"
         const val ORIGINALS = "sync-originals"
         const val PERIODIC = "sync-periodic"
+
+        /** How to ask for one more run, given the state and attempts of those there are; null for no need. */
+        fun next(jobs: List<Pair<WorkInfo.State, Int>>): ExistingWorkPolicy? = when {
+            // After several failures the next attempt can be hours away: start afresh.
+            jobs.any { (state, attempts) -> state == WorkInfo.State.ENQUEUED && attempts > 0 } -> ExistingWorkPolicy.REPLACE
+            // One waiting run covers any number of changes.
+            jobs.any { (state, _) -> state == WorkInfo.State.ENQUEUED || state == WorkInfo.State.BLOCKED } -> null
+            // One already running may have missed this one, so another is queued behind it.
+            else -> ExistingWorkPolicy.APPEND_OR_REPLACE
+        }
     }
 }
 
