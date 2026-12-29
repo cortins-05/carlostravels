@@ -89,6 +89,9 @@ paths:
                   activeDevices: { type: integer }
                   usedBytes: { type: integer }
                   quotaBytes: { type: integer }
+                  historyId:
+                    type: string
+                    description: Changes after a restore. Then upload again everything held locally.
   /v1/invites:
     post:
       summary: Create a single-use invitation (10 minutes)

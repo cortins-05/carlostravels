@@ -29,6 +29,8 @@ func TestBackupAndRestoreEndToEnd(t *testing.T) {
 	var pending uploadState
 	a.startUpload(trip, kindMedia, uuid(), "jpg", data).want(t, 200, "").into(t, &pending)
 	cursor := a.pull("", 10).Cursor
+	var before, after struct{ HistoryID string }
+	a.do("GET", "/v1/family", nil).want(t, 200, "").into(t, &before)
 
 	// Backup with the server running and writing.
 	dest := filepath.Join(t.TempDir(), "copy")
@@ -82,6 +84,10 @@ func TestBackupAndRestoreEndToEnd(t *testing.T) {
 	}
 	b.do("GET", "/v1/changes?after="+cursor, nil).want(t, http.StatusGone, "cursor_reset")
 	b.patch(pending.UploadID, 0, data).want(t, http.StatusNotFound, "")
+	b.do("GET", "/v1/family", nil).want(t, 200, "").into(t, &after)
+	if before.HistoryID == "" || before.HistoryID == after.HistoryID {
+		t.Fatal("history id", before, after)
+	}
 }
 
 func TestDamagedBackupIsDetected(t *testing.T) {

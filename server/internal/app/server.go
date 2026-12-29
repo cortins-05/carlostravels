@@ -230,11 +230,16 @@ func (s *Server) family(w http.ResponseWriter, r *http.Request, who identity) er
 		Devices    int    `json:"activeDevices"`
 		UsedBytes  int64  `json:"usedBytes"`
 		QuotaBytes int64  `json:"quotaBytes"`
+		// HistoryID changes when the server goes back in time (restore).
+		HistoryID string `json:"historyId"`
 	}{FamilyID: who.FamilyID, DeviceID: who.DeviceID, QuotaBytes: s.cfg.QuotaBytes}
 	err := s.store.db.QueryRowContext(r.Context(), `SELECT name, used_bytes,
 		(SELECT count(*) FROM devices WHERE family_id = ?1 AND revoked_at IS NULL) FROM families WHERE id = ?1`, who.FamilyID).
 		Scan(&out.Name, &out.UsedBytes, &out.Devices)
 	if err != nil {
+		return err
+	}
+	if out.HistoryID, err = s.store.Epoch(r.Context()); err != nil {
 		return err
 	}
 	return writeJSON(w, http.StatusOK, out)
