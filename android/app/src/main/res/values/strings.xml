@@ -332,4 +332,6 @@
     <string name="attributions">Atribuciones</string>
     <string name="attribution_map_library">Mapa dibujado con MapLibre Native (licencia BSD de 2 cláusulas).</string>
     <string name="attribution_fonts">Tipografías Bricolage Grotesque, Nunito Sans y Caveat (SIL Open Font License).</string>
+    <string name="previous_day">Día anterior</string>
+    <string name="next_day">Día siguiente</string>
 </resources>

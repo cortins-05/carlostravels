@@ -192,7 +192,7 @@ class AppContainer(private val context: Context) {
 
     // Photos
 
-    private suspend fun recordPhoto(image: ImportedImage, tripId: String, authorId: String, day: String) {
+    private suspend fun recordPhoto(image: ImportedImage, tripId: String, authorId: String, day: String): String {
         val info = image.info
         val id = newId()
         // Announced before the screen can see it.
@@ -219,19 +219,30 @@ class AppContainer(private val context: Context) {
             images.discard(image)
             throw e
         }
+        return info.day ?: day
     }
+
+    /** The day where photos have just been added, for the diary to open on it. */
+    val arrivedDay = MutableStateFlow<Pair<String, String>?>(null)
 
     fun addPhotos(tripId: String, authorId: String, day: String, uris: List<Uri>) {
         if (uris.isEmpty()) return
         scope.launch {
             importQueue.withLock {
                 var failed = 0
+                var first: String? = null
                 try {
                     uris.forEachIndexed { index, uri ->
                         importState.value = index + 1 to uris.size
                         try {
                             val image = images.import(uri, keepOriginal = true)
-                            if (image == null) failed++ else recordPhoto(image, tripId, authorId, day)
+                            if (image == null) {
+                                failed++
+                            } else {
+                                val recorded = recordPhoto(image, tripId, authorId, day)
+                                // The diary opens where the first one landed.
+                                if (first == null) first = recorded.also { arrivedDay.value = tripId to it }
+                            }
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
@@ -297,7 +308,7 @@ class AppContainer(private val context: Context) {
         try {
             val image = images.import("image/jpeg", keepOriginal = true) { shot.inputStream() }
             if (image != null) {
-                recordPhoto(image, tripId, authorId, day)
+                arrivedDay.value = tripId to recordPhoto(image, tripId, authorId, day)
                 stored = true
             }
         } catch (e: CancellationException) {
