@@ -102,6 +102,11 @@ private func nonZero(_ values: [String: Int64]) -> [String: Int64] { values.filt
                 .init(name: "Descuento", amount: "-1.00"),
                 .init(name: "Total", amount: "4.50"),
                 .init(name: "  ", amount: "3.10"),
+                .init(name: "TOTAL:", amount: "4.50"),
+                .init(name: "** IVA 10% **", amount: "2.40"),
+                .init(name: " - Subtotal. ", amount: "4.50"),
+                .init(name: "(IVA)", amount: "2.40"),
+                .init(name: "«Base imponible»:", amount: "4.50"),
             ], recognizedText: text, currency: "EUR")
         #expect(lines?.map(\.name) == ["Cafe", "Tostada", "Descuento"])
         #expect(lines?.map(\.amountMinor) == [240, 0, -100])

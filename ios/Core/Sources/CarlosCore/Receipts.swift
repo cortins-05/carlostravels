@@ -141,7 +141,9 @@ public struct ReceiptProposal: Sendable, Hashable {
         let written = amounts(in: recognizedText, currency: currency)
         let result = lines.prefix(maxReadLines).compactMap { line -> ExpenseItem? in
             let name = String(line.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
+            // "TOTAL:" or "** IVA **" are the same words.
             let folded = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+                .trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
             guard !name.isEmpty, !notLines.contains(where: { folded == $0 || folded.hasPrefix($0 + " ") })
             else { return nil }
             var text = line.amount?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
