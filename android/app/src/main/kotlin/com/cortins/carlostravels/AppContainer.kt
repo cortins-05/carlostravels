@@ -27,6 +27,7 @@ import com.cortins.carlostravels.domain.Dates
 import com.cortins.carlostravels.domain.EntityType
 import com.cortins.carlostravels.domain.Member
 import com.cortins.carlostravels.domain.Photo
+import com.cortins.carlostravels.domain.PhotoDay
 import com.cortins.carlostravels.domain.Receipt
 import com.cortins.carlostravels.domain.Trip
 import com.cortins.carlostravels.domain.TripState
@@ -68,9 +69,16 @@ import kotlinx.coroutines.sync.withLock
 sealed interface UiEvent {
     class Message(@param:StringRes val text: Int, val args: List<Any> = emptyList()) : UiEvent
     class PhotosFailed(val count: Int) : UiEvent
+
     class OpenReceipt(val tripId: String, val receiptId: String) : UiEvent
     class Share(val file: File) : UiEvent
 }
+
+/** A photo just added whose own date, [said], is outside the trip: someone has to say which day it was. */
+data class DayQuestion(val tripId: String, val photoId: String, val said: String)
+
+/** The place photos are being added to; they share its day and, without a position of their own, its spot. */
+data class PhotoPlace(val id: String, val lat: Double, val lng: Double)
 
 /** Manual dependency injection: one instance per process. */
 class AppContainer(private val context: Context) {
@@ -117,6 +125,7 @@ class AppContainer(private val context: Context) {
         scope.launch(Dispatchers.IO) {
             images.cleanUpPartial()
             retryUnsavedPhotos()
+            sweepFormShots()
             removeUnrecordedMedia()
         }
     }
@@ -224,8 +233,27 @@ class AppContainer(private val context: Context) {
 
     // Photos
 
-    private suspend fun recordPhoto(image: ImportedImage, tripId: String, authorId: String, day: String): String {
+    private suspend fun recordPhoto(
+        image: ImportedImage,
+        tripId: String,
+        authorId: String,
+        day: String,
+        place: PhotoPlace? = null,
+        /** Where to leave the question about its date; a shot just taken is never asked about. */
+        questions: MutableList<DayQuestion>? = null,
+    ): PhotoDay.Landing {
         val info = image.info
+        val now = System.currentTimeMillis()
+        val trip = repository.tripStateNow(tripId)?.trip?.value
+        val landing = when {
+            place != null || trip == null -> PhotoDay.Landing(
+                if (place != null) day else info.day ?: day,
+                info.takenAt?.takeIf { place == null || info.day == day } ?: Dates.onDay(day, info.takenAt ?: now),
+                false,
+            )
+            else -> PhotoDay.of(info.day, info.takenAt, trip, day, now)
+        }
+        val located = info.lat != null && info.lng != null
         val id = newId()
         // Announced before the screen can see it.
         fresh.add(id)
@@ -235,13 +263,14 @@ class AppContainer(private val context: Context) {
                 Photo(
                     mediaId = image.mediaId,
                     authorId = authorId,
-                    takenAt = info.takenAt ?: Dates.onDay(day, System.currentTimeMillis()),
-                    day = info.day ?: day,
-                    lat = info.lat,
-                    lng = info.lng,
+                    takenAt = landing.takenAt,
+                    day = landing.day,
+                    lat = if (located) info.lat else place?.lat,
+                    lng = if (located) info.lng else place?.lng,
                     width = image.width,
                     height = image.height,
                     original = image.original,
+                    placeId = place?.id,
                 ),
             )
         } catch (e: CancellationException) {
@@ -251,17 +280,39 @@ class AppContainer(private val context: Context) {
             images.discard(image)
             throw e
         }
-        return info.day ?: day
+        if (landing.outsideTrip && info.day != null) questions?.add(DayQuestion(tripId, id, info.day))
+        return landing
     }
 
     /** The day where photos have just been added, for the diary to open on it. */
     val arrivedDay = MutableStateFlow<Pair<String, String>?>(null)
 
-    fun addPhotos(tripId: String, authorId: String, day: String, uris: List<Uri>) {
+    /** Waiting to be asked. Here and not in a screen, so that rotating does not lose them. */
+    val dayQuestions = MutableStateFlow<List<DayQuestion>>(emptyList())
+
+    fun dismissDayQuestions(tripId: String) = dayQuestions.update { list -> list.filter { it.tripId != tripId } }
+
+    /** Each photo goes to its day in [days], keeping its time of day. */
+    fun answerDayQuestions(tripId: String, days: Map<String, String>) {
+        dayQuestions.update { list -> list.filter { it.photoId !in days } }
+        scope.launch {
+            val state = repository.tripStateNow(tripId) ?: return@launch
+            val changes = state.photos.mapNotNull { record ->
+                val day = days[record.id]?.takeIf { it != record.value.day } ?: return@mapNotNull null
+                val moved = record.value.copy(day = day, takenAt = Dates.onDay(day, record.value.takenAt))
+                Change.put(EntityType.PHOTO, tripId, record.id, moved)
+            }
+            if (changes.isNotEmpty()) repository.write(changes)
+            days.values.firstOrNull()?.let { arrivedDay.value = tripId to it }
+        }
+    }
+
+    fun addPhotos(tripId: String, authorId: String, day: String, uris: List<Uri>, place: PhotoPlace? = null) {
         if (uris.isEmpty()) return
         scope.launch {
             importQueue.withLock {
                 var failed = 0
+                val questions = mutableListOf<DayQuestion>()
                 var first: String? = null
                 try {
                     uris.forEachIndexed { index, uri ->
@@ -271,9 +322,9 @@ class AppContainer(private val context: Context) {
                             if (image == null) {
                                 failed++
                             } else {
-                                val recorded = recordPhoto(image, tripId, authorId, day)
+                                val landing = recordPhoto(image, tripId, authorId, day, place, questions)
                                 // The diary opens where the first one landed.
-                                if (first == null) first = recorded.also { arrivedDay.value = tripId to it }
+                                if (first == null) first = landing.day.also { arrivedDay.value = tripId to it }
                             }
                         } catch (e: CancellationException) {
                             throw e
@@ -286,6 +337,7 @@ class AppContainer(private val context: Context) {
                     importState.value = null
                 }
                 if (failed > 0) events.trySend(UiEvent.PhotosFailed(failed))
+                dayQuestions.update { it + questions }
             }
         }
     }
@@ -311,14 +363,14 @@ class AppContainer(private val context: Context) {
     }
 
     /** A shot from the in-app camera also goes to the phone's gallery. */
-    fun addCameraPhoto(tripId: String, authorId: String, day: String, shot: File) {
+    fun addCameraPhoto(tripId: String, authorId: String, day: String, shot: File, place: PhotoPlace? = null) {
         scope.launch(Dispatchers.IO) {
-            val (stored, inGallery) = storeShot(tripId, authorId, day, shot)
+            val (stored, inGallery) = storeShot(tripId, authorId, day, shot, place)
             when {
                 stored || inGallery -> {
                     if (!stored) events.trySend(UiEvent.PhotosFailed(1))
                     if (!inGallery) message(R.string.gallery_copy_failed)
-                    shot.delete()
+                    forgetShot(shot)
                     retryUnsavedPhotos()
                 }
                 else -> {
@@ -333,14 +385,20 @@ class AppContainer(private val context: Context) {
     }
 
     /** Whether the shot is now in the trip, and whether it is in the gallery. */
-    private suspend fun storeShot(tripId: String, authorId: String, day: String, shot: File): Pair<Boolean, Boolean> {
+    private suspend fun storeShot(
+        tripId: String,
+        authorId: String,
+        day: String,
+        shot: File,
+        place: PhotoPlace? = null,
+    ): Pair<Boolean, Boolean> {
         // Gallery first: if there is no room for our copies, the shot still exists.
-        val inGallery = gallery.save(shot, "CarlosTravels_${System.currentTimeMillis()}.jpg", "image/jpeg")
+        val inGallery = galleryCopy(shot)
         var stored = false
         try {
             val image = images.import("image/jpeg", keepOriginal = true) { shot.inputStream() }
             if (image != null) {
-                arrivedDay.value = tripId to recordPhoto(image, tripId, authorId, day)
+                arrivedDay.value = tripId to recordPhoto(image, tripId, authorId, day, place).day
                 stored = true
             }
         } catch (e: CancellationException) {
@@ -374,17 +432,68 @@ class AppContainer(private val context: Context) {
                 val (stored, inGallery) = if (tripExists) {
                     storeShot(photo.tripId, photo.authorId, photo.day, shot)
                 } else {
-                    false to gallery.save(shot, "CarlosTravels_${System.currentTimeMillis()}.jpg", "image/jpeg")
+                    false to galleryCopy(shot)
                 }
                 if (stored || inGallery) {
                     settings.removeUnsavedPhoto(photo.path)
-                    shot.delete()
+                    forgetShot(shot)
                     message(if (stored) R.string.photo_recovered else R.string.photo_recovered_gallery)
                 }
             }
         } finally {
             retryQueue.unlock()
         }
+    }
+
+    // Shots of a form that is not saved yet: in the gallery from the start, and out of the cache.
+
+    private val galleryLock = Mutex()
+
+    private fun galleryMark(shot: File) = File("${shot.path}.saved")
+
+    /** Once per shot, however many times it is asked for. */
+    private suspend fun galleryCopy(shot: File): Boolean = galleryLock.withLock {
+        val mark = galleryMark(shot)
+        if (mark.exists()) return@withLock true
+        shot.exists() && gallery.save(shot, "CarlosTravels_${System.currentTimeMillis()}.jpg", "image/jpeg")
+            .also { saved -> if (saved) runCatching { mark.createNewFile() } }
+    }
+
+    private fun forgetShot(shot: File) {
+        shot.delete()
+        galleryMark(shot).delete()
+    }
+
+    /** Where the shot now is; renaming takes no space, so this works on a full phone too. */
+    fun keepFormShot(shot: File): File {
+        val folder = File(context.filesDir, FORM_SHOTS).apply { mkdirs() }
+        val kept = File(folder, shot.name).takeIf { shot.renameTo(it) } ?: shot
+        scope.launch(Dispatchers.IO) { galleryCopy(kept) }
+        return kept
+    }
+
+    /** The form did not take them: they stay in the gallery, or are tried again if they cannot. */
+    fun dropFormShots(tripId: String, authorId: String, day: String, paths: List<String>) {
+        if (paths.isEmpty()) return
+        scope.launch(Dispatchers.IO) {
+            paths.map(::File).forEach { shot ->
+                if (galleryCopy(shot)) {
+                    forgetShot(shot)
+                } else if (shot.exists()) {
+                    settings.addUnsavedPhoto(UnsavedPhoto(tripId, authorId, day, shot.path))
+                    message(R.string.photo_kept)
+                }
+            }
+        }
+    }
+
+    /** Forms that never came back, the app having been closed on them. */
+    private suspend fun sweepFormShots() {
+        val waiting = settings.unsavedPhotos().map { it.path }.toSet()
+        val old = System.currentTimeMillis() - FORM_SHOT_LIFE_MS
+        File(context.filesDir, FORM_SHOTS).listFiles().orEmpty()
+            .filter { it.extension == "jpg" && it.path !in waiting && it.lastModified() < old }
+            .forEach { if (galleryCopy(it)) forgetShot(it) }
     }
 
     fun saveOriginal(photo: Photo) {
@@ -624,6 +733,8 @@ class AppContainer(private val context: Context) {
     }
 
     private companion object {
+        const val FORM_SHOTS = "form-shots"
+        const val FORM_SHOT_LIFE_MS = 24 * 3_600_000L
         const val UNSAVED_FOLDER = "unsaved"
         const val DATABASE = "carlos-travels.db"
     }
