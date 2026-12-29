@@ -95,6 +95,7 @@ class ConnectionActions(
     val signIn: () -> Unit = {},
     val otherAccount: () -> Unit = {},
     val useFamily: (Family) -> Unit = {},
+    val progress: () -> Unit = {},
     val checkAddress: (String) -> Unit = {},
     val connect: (String, String) -> Unit = { _, _ -> },
 )
@@ -247,6 +248,7 @@ private fun Status(state: ConnectionState, busy: Busy, actions: ConnectionAction
     if (state.problem == Problem.SIGN_IN_NEEDED) {
         SecondaryButton(stringResource(R.string.drive_signin), actions.signIn, Modifier.fillMaxWidth())
     }
+    SecondaryButton(stringResource(R.string.sync_open), actions.progress, Modifier.fillMaxWidth())
     SecondaryButton(stringResource(R.string.test_connection), actions.test, Modifier.fillMaxWidth())
     Trouble(busy)
     if (busy.tested) Text(stringResource(R.string.test_ok), style = Type.hand(22), color = Theme.colors.tealAccent)

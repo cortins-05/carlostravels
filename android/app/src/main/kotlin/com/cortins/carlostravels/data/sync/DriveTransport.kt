@@ -3,6 +3,7 @@ package com.cortins.carlostravels.data.sync
 import com.cortins.carlostravels.domain.Family
 import java.io.File
 import java.security.MessageDigest
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.add
@@ -202,6 +203,7 @@ class DriveTransport(
             while (state is Progress.Offset) {
                 if (!mayContinue()) throw SyncException(Problem.WAITING_WIFI)
                 val offset = state.value.coerceIn(0, size)
+                currentCoroutineContext()[SentBytes]?.at?.invoke(offset)
                 val length = minOf(chunkBytes.toLong(), size - offset)
                 if (length == 0L) {
                     state = Progress.Expired
