@@ -35,6 +35,10 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Carlos Travels
+        CFBundleURLTypes:
+          - CFBundleURLName: com.cortins.carlostravels
+            CFBundleURLSchemes:
+              - carlostravels
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
@@ -45,7 +49,7 @@ targets:
           - BricolageGrotesque.ttf
           - NunitoSans.ttf
           - Caveat.ttf
-        NSCameraUsageDescription: Carlos Travels usa la cámara para hacer las fotos del viaje y fotografiar tickets.
+        NSCameraUsageDescription: Carlos Travels usa la cámara para hacer las fotos del viaje, fotografiar tickets y leer el código QR de una invitación.
         NSPhotoLibraryUsageDescription: Carlos Travels usa las fotos que eliges para añadirlas al diario del viaje.
         NSPhotoLibraryAddUsageDescription: Carlos Travels guarda en tu fototeca las fotos que haces con la app y los originales que le pidas.
         NSLocationWhenInUseUsageDescription: Carlos Travels usa tu ubicación para situar en el mapa las fotos que haces y los lugares que añades.

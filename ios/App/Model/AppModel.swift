@@ -9,6 +9,12 @@ enum TripTab: String, CaseIterable {
     case diario, mapa, gastos, recuerdo
 }
 
+/// What a link that has just arrived asks the person.
+enum InvitationPrompt: Equatable {
+    case confirm(Family, JoinEffect)
+    case rejected(String)
+}
+
 @MainActor
 @Observable
 final class AppModel {
@@ -17,6 +23,8 @@ final class AppModel {
 
     private(set) var profile: Profile?
     private(set) var trips: [CarlosCore.Record<Trip>] = []
+    private(set) var family: Family?
+    private(set) var invitationPrompt: InvitationPrompt?
     /// State of the open trip.
     private(set) var tripState: TripState?
     private(set) var openTripId: String?
@@ -64,6 +72,7 @@ final class AppModel {
         do {
             profile = try store.profile()
             trips = try store.trips()
+            family = try store.family()
             tripState = try openTripId.flatMap { try store.tripState($0) }
         } catch {
             report("No se han podido leer los datos.")
@@ -105,6 +114,51 @@ final class AppModel {
 
     func setForeground(_ active: Bool) {
         receiptQueue.setActive(active)
+    }
+
+    // MARK: Family
+
+    /// Every way in (scanned, opened or pasted) ends here. Nothing changes without confirming.
+    func receive(link: String) {
+        do {
+            let invited = try Invitation.parse(link)
+            invitationPrompt = .confirm(invited, JoinEffect.of(invited, current: family, hasTrips: !trips.isEmpty))
+        } catch {
+            invitationPrompt = .rejected(Self.message(for: error))
+        }
+    }
+
+    func dismissInvitation() {
+        invitationPrompt = nil
+    }
+
+    func join(_ invited: Family) {
+        if family?.id != invited.id { saveFamily(invited) }
+        invitationPrompt = nil
+    }
+
+    func createFamily(name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard family == nil, Invitation.isValidName(name) else { return }
+        saveFamily(Family(id: newID(), name: name))
+    }
+
+    private func saveFamily(_ value: Family) {
+        do {
+            try store.saveFamily(value)
+        } catch {
+            report("No se ha podido guardar la familia.")
+        }
+        reload()
+    }
+
+    private static func message(for error: any Error) -> String {
+        switch error as? InvitationError {
+        case .version: "Esta invitación es de otra versión de Carlos Travels. Actualiza la app y vuelve a intentarlo."
+        case .name, .familyId, .duplicate, .encoding:
+            "La invitación está mal formada. Pide que te la envíen otra vez."
+        case .notInvitation, nil: "Esto no es una invitación de Carlos Travels."
+        }
     }
 
     // MARK: Photos

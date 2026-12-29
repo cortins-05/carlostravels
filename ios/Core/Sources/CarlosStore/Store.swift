@@ -186,6 +186,22 @@ public final class Store: Sendable {
         }
     }
 
+    public func family() throws -> Family? {
+        try database.read { db in
+            guard let id = try Self.meta(db, "familyId"), let name = try Self.meta(db, "familyName")
+            else { return nil }
+            return Family(id: id, name: name)
+        }
+    }
+
+    /// Replaces the family. Trips are left as they are.
+    public func saveFamily(_ family: Family) throws {
+        try database.write { db in
+            try Self.setMeta(db, "familyId", family.id)
+            try Self.setMeta(db, "familyName", family.name)
+        }
+    }
+
     public func setMyMember(tripId: String, memberId: String) throws {
         try setMeta("me:\(tripId)", memberId)
     }

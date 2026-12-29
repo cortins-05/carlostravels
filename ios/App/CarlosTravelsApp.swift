@@ -11,6 +11,8 @@ struct CarlosTravelsApp: App {
                 if let model {
                     RootView()
                         .environment(model)
+                        // Both on a cold start and while running.
+                        .onOpenURL { model.receive(link: $0.absoluteString) }
                         .onChange(of: scenePhase, initial: true) { _, phase in
                             model.setForeground(phase == .active)
                         }
@@ -38,6 +40,9 @@ struct RootView: View {
             } else {
                 TripListView()
             }
+        }
+        .onChange(of: model.invitationPrompt, initial: true) { _, prompt in
+            InvitationWindow.show(prompt, model: model)
         }
         .alert("Algo ha fallado", isPresented: $model.showsError) {
             Button("Vale", role: .cancel) {}

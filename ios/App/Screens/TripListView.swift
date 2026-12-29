@@ -4,6 +4,7 @@ import SwiftUI
 struct TripListView: View {
     @Environment(AppModel.self) var model
     @State var creating = false
+    @State var showingFamily = false
 
     var body: some View {
         @Bindable var model = model
@@ -27,12 +28,19 @@ struct TripListView: View {
                     }
                     .buttonStyle(ActionButtonStyle())
                     .padding(.top, 8)
+                    Button {
+                        showingFamily = true
+                    } label: {
+                        Label("Mi familia", systemImage: "person.3")
+                    }
+                    .buttonStyle(ActionButtonStyle(fill: .white, text: Theme.teal))
                 }
                 .padding(20)
             }
             .background(Theme.paper)
             .navigationDestination(for: String.self) { _ in TripView() }
             .sheet(isPresented: $creating) { TripFormView(editing: false) }
+            .sheet(isPresented: $showingFamily) { FamilyView() }
         }
         .onChange(of: model.path, initial: true) { _, path in
             model.open(path.last)
