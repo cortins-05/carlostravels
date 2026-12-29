@@ -18,8 +18,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
 import com.cortins.carlostravels.CarlosTravelsApp
 import com.cortins.carlostravels.MainActivity
+import com.cortins.carlostravels.UiEvent
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
@@ -197,6 +199,30 @@ class EdgeCaseAppTest {
         assertEquals(MediaStore.ACTION_IMAGE_CAPTURE, first.intent.action)
         // A second camera on top would leave one of the two shots without anyone to collect it.
         assertNull(shadow.nextStartedActivityForResult)
+    }
+
+    @Test
+    fun `a keepsake that is ready while the app is out of sight is offered on return`() {
+        newTrip()
+        val shadow = shadowOf(compose.activity)
+        while (shadow.nextStartedActivity != null) Unit
+        val pdf = File(compose.activity.cacheDir, "export/Lisboa.pdf").apply {
+            parentFile!!.mkdirs()
+            writeText("%PDF-1.4")
+        }
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        container.events.trySend(UiEvent.Share(pdf))
+        compose.waitForIdle()
+        // The system would have refused it, and the person would never have seen it.
+        assertNull(shadow.nextStartedActivity)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+        val chooser = shadow.nextStartedActivity
+        assertEquals(Intent.ACTION_CHOOSER, chooser.action)
+        @Suppress("DEPRECATION")
+        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
+        assertEquals("application/pdf", send.type)
+        assertNull(shadow.nextStartedActivity)
     }
 
     @Test
