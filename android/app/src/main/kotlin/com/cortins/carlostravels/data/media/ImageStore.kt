@@ -3,6 +3,8 @@ package com.cortins.carlostravels.data.media
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
 import androidx.core.graphics.scale
 import android.net.Uri
@@ -183,8 +185,9 @@ class ImageStore(
         matrix.postScale(width.toFloat() / decoded.width, height.toFloat() / decoded.height)
         if (exif.isFlipped) matrix.postScale(-1f, 1f)
         matrix.postRotate(exif.rotationDegrees.toFloat())
-        val full = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
-        if (full !== decoded) decoded.recycle()
+        val turned = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
+        if (turned !== decoded) decoded.recycle()
+        val full = onWhite(turned)
         try {
             write(full, reduced, JPEG_QUALITY)
             val (thumbWidth, thumbHeight) = ImageMath.fit(full.width, full.height, THUMB_SIDE)
@@ -195,6 +198,18 @@ class ImageStore(
         } finally {
             full.recycle()
         }
+    }
+
+    /** JPEG has no transparency and would paint it black: a PNG or GIF goes on white paper. */
+    private fun onWhite(bitmap: Bitmap): Bitmap {
+        if (!bitmap.hasAlpha()) return bitmap
+        val flat = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+        Canvas(flat).apply {
+            drawColor(Color.WHITE)
+            drawBitmap(bitmap, 0f, 0f, null)
+        }
+        bitmap.recycle()
+        return flat
     }
 
     private fun write(bitmap: Bitmap, target: File, quality: Int) {

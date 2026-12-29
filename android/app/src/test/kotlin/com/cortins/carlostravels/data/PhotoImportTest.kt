@@ -92,6 +92,61 @@ class PhotoImportTest {
         }
     }
 
+    private fun encoded(format: Bitmap.CompressFormat, paint: (Bitmap) -> Unit): ByteArray {
+        val bitmap = Bitmap.createBitmap(120, 80, Bitmap.Config.ARGB_8888).also(paint)
+        return java.io.ByteArrayOutputStream().also { bitmap.compress(format, 100, it) }.toByteArray()
+    }
+
+    @Test
+    fun `a transparent picture goes on white, not black, and keeps its original`() {
+        // A sticker or a screenshot with transparency: JPEG would paint the empty part black.
+        val png = encoded(Bitmap.CompressFormat.PNG) { bitmap ->
+            Canvas(bitmap).drawRect(0f, 0f, 60f, 80f, Paint().apply { color = Color.RED })
+        }
+        val image = store.import("image/png", keepOriginal = true) { ByteArrayInputStream(png) }!!
+        assertEquals("png", image.original!!.ext)
+        assertArrayEquals(png, store.originalFile(image.mediaId, "png").readBytes())
+        for (file in listOf(store.file(image.mediaId), store.thumbnail(image.mediaId))) {
+            val reduced = BitmapFactory.decodeFile(file.path)
+            val painted = reduced.getPixel(reduced.width / 4, reduced.height / 2)
+            val empty = reduced.getPixel(3 * reduced.width / 4, reduced.height / 2)
+            assertTrue("painted", Color.red(painted) > 200 && Color.green(painted) < 60)
+            assertTrue("empty is white", Color.red(empty) > 240 && Color.green(empty) > 240 && Color.blue(empty) > 240)
+        }
+    }
+
+    @Test
+    fun `odd shapes and formats are added without distortion`() {
+        // A panorama, a strip one pixel wide, WebP: each keeps its proportions and its bytes.
+        val shapes = listOf(6000 to 40, 1 to 3000, 2561 to 2561, 1 to 1)
+        for ((width, height) in shapes) {
+            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565)
+            val bytes = java.io.ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 60, it) }.toByteArray()
+            bitmap.recycle()
+            val image = import(bytes)!!
+            val longest = maxOf(width, height).coerceAtMost(ImageStore.MAX_SIDE)
+            assertEquals("$width x $height", longest, maxOf(image.width, image.height))
+            assertTrue("$width x $height", minOf(image.width, image.height) >= 1)
+            assertArrayEquals(bytes, store.originalFile(image.mediaId, "jpg").readBytes())
+            val reduced = BitmapFactory.decodeFile(store.file(image.mediaId).path)
+            assertEquals(image.width to image.height, reduced.width to reduced.height)
+        }
+        val webp = encoded(Bitmap.CompressFormat.WEBP_LOSSLESS) { it.eraseColor(Color.GREEN) }
+        val image = store.import(null, keepOriginal = true) { ByteArrayInputStream(webp) }!!
+        assertEquals("webp", image.original!!.ext)
+        assertEquals("image/webp", image.original!!.mime)
+
+        // The smallest GIF there is: one transparent pixel.
+        val gif = "GIF89a".toByteArray() + intArrayOf(
+            1, 0, 1, 0, 0x80, 0, 0, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0x21, 0xF9, 4, 1, 0, 0, 0, 0,
+            0x2C, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 0x44, 1, 0, 0x3B,
+        ).map { it.toByte() }
+        val still = store.import("image/gif", keepOriginal = true) { ByteArrayInputStream(gif) }!!
+        assertEquals("gif", still.original!!.ext)
+        assertArrayEquals(gif, store.originalFile(still.mediaId, "gif").readBytes())
+        assertEquals(1 to 1, still.width to still.height)
+    }
+
     @Test
     fun `dates that cannot be right are ignored`() {
         for (date in listOf("0000:00:00 00:00:00", "    :  :     :  :  ", "2026:13:40 99:99:99", "ayer", "")) {
