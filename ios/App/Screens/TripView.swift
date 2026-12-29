@@ -58,6 +58,12 @@ struct TripView: View {
                 PhotoDayQuestion(state: state)
             }
         }
+        // Photos land on the day they were taken, which need not be the page that was open.
+        .onChange(of: model.arrivedDay, initial: true) { _, arrived in
+            guard let arrived, arrived.tripId == model.openTripId else { return }
+            day = arrived.day
+            model.arrivedDay = nil
+        }
         #if DEBUG
         .onAppear {
             // The screenshots show the page of the design, the second day.

@@ -40,10 +40,17 @@ struct FormShot: Identifiable {
     let ext: String
 }
 
+struct ArrivedDay: Equatable {
+    var tripId: String
+    var day: String
+}
+
 @MainActor
 @Observable
 final class AppModel {
     private(set) var dayQuestions: [DayQuestion] = []
+    /// The day where photos have just arrived, for the diary to open on it.
+    var arrivedDay: ArrivedDay?
     let store: Store
     let files: MediaFiles
 
@@ -316,6 +323,7 @@ final class AppModel {
             await previous?.value
             var failed = 0
             var questions: [DayQuestion] = []
+            var first: String?
             for (index, item) in items.enumerated() {
                 importProgress = "Añadiendo foto \(index + 1) de \(items.count)"
                 do {
@@ -329,6 +337,11 @@ final class AppModel {
                         imported, tripId: tripId, authorId: author, day: day, place: place,
                         keepOriginalOnFailure: false)
                     if let recorded {
+                        // The diary opens where the first one landed.
+                        if first == nil {
+                            first = recorded.day
+                            arrivedDay = ArrivedDay(tripId: tripId, day: recorded.day)
+                        }
                         if let said = recorded.said { questions.append(.init(id: recorded.id, tripId: tripId, said: said)) }
                     } else {
                         failed += 1
@@ -389,6 +402,7 @@ final class AppModel {
         }
         if changes.isEmpty { return }
         save { try changes.map { try .put(EntityType.photo, tripId: tripId, id: $0.0, $0.1) } }
+        if let day = days.values.first { arrivedDay = ArrivedDay(tripId: tripId, day: day) }
     }
 
     /// A shot of the in-app camera: the photo library gets the same bytes. The photo is saved
@@ -449,7 +463,7 @@ final class AppModel {
     private func record(
         _ imported: ImportedPhoto, tripId: String, authorId: String, day: String, place: PhotoPlace?,
         keepOriginalOnFailure: Bool
-    ) -> (id: String, said: String?)? {
+    ) -> (id: String, day: String, said: String?)? {
         let now = Store.systemNow()
         let landing: PhotoDay.Landing
         var said: String?
@@ -478,7 +492,7 @@ final class AppModel {
                 mediaId: imported.mediaId,
                 originalExtension: keepOriginalOnFailure ? nil : imported.original.ext)
         }
-        return saved ? (id, said) : nil
+        return saved ? (id, landing.day, said) : nil
     }
 
     // MARK: Tickets
