@@ -33,6 +33,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,6 +90,7 @@ import com.cortins.carlostravels.ui.motion.LocalReducedMotion
 import com.cortins.carlostravels.ui.motion.Motion
 import com.cortins.carlostravels.ui.motion.entering
 import com.cortins.carlostravels.ui.motion.rememberPlay
+import com.cortins.carlostravels.ui.theme.LocalDarkTheme
 import com.cortins.carlostravels.ui.theme.Theme
 import com.cortins.carlostravels.ui.theme.Type
 import com.cortins.carlostravels.ui.trips.MemberDraft
@@ -161,6 +163,18 @@ fun TripRoute(
     val today = LocalDate.now().toString()
     val day = chosenDay?.takeIf { it in state.days }
         ?: today.takeIf { it in state.days } ?: state.days.firstOrNull() ?: today
+
+    // Photos land on the day they were taken, which need not be the page that was open.
+    val arrived by container.arrivedDay.collectAsStateWithLifecycle()
+    LaunchedEffect(arrived) {
+        arrived?.takeIf { it.first == state.trip.id }?.let {
+            chosenDay = it.second
+            container.arrivedDay.value = null
+        }
+    }
+
+    // Keeps where each page of the diary was while a form or another tab is in front.
+    val pages = rememberSaveableStateHolder()
 
     LaunchedEffect(Unit) { container.refreshReader() }
     // A download started before this process: follow it to show its progress.
@@ -237,7 +251,7 @@ fun TripRoute(
         Box(Modifier.fillMaxSize()) {
             TripScaffold(tab, { tab = it }) {
                 when (tab) {
-                    Tab.DIARY -> DiaryScreen(
+                    Tab.DIARY -> pages.SaveableStateProvider(Tab.DIARY.name) { DiaryScreen(
                         state, day,
                         DiaryActions(
                             selectDay = { chosenDay = it },
@@ -249,8 +263,8 @@ fun TripRoute(
                             allTrips = onLeave,
                             editTrip = { editor = Editor.TRIP },
                         ),
-                    )
-                    Tab.MAP -> MapScreen(state, reveal = !routeSeen, onRevealed = { routeSeen = true })
+                    ) }
+                    Tab.MAP -> MapScreen(state, dark = LocalDarkTheme.current, reveal = !routeSeen, onRevealed = { routeSeen = true })
                     Tab.EXPENSES -> ExpensesScreen(
                         state, reader,
                         ExpensesActions(
@@ -290,7 +304,7 @@ fun TripRoute(
         key(open) {
             EditorContent(
                 container, state, open.substringBefore(':'), open.substringAfter(':', "").ifEmpty { null },
-                day, open = { editor = it }, close = { editor = null },
+                day, open = { editor = it }, close = { editor = null }, goTo = { chosenDay = it },
             )
         }
     }
@@ -343,6 +357,8 @@ private fun EditorContent(
     day: String,
     open: (String) -> Unit,
     close: () -> Unit,
+    /** Something was added or moved there: it is the page to come back to. */
+    goTo: (String) -> Unit,
 ) {
     val tripId = state.trip.id
     val me = state.myMemberId
@@ -355,7 +371,7 @@ private fun EditorContent(
     fun new(id: String?) = if (id == null) listOf(newEntityId) else emptyList()
 
     /** The form stays open, with what was typed, unless the data is really stored. */
-    fun save(added: List<String> = emptyList(), write: suspend () -> Unit) {
+    fun save(added: List<String> = emptyList(), lands: String? = null, write: suspend () -> Unit) {
         if (saving) return
         saving = true
         // Announced before the write, so that the page already knows when it shows it.
@@ -364,7 +380,12 @@ private fun EditorContent(
             val stored = container.trySave(write)
             saving = false
             // Nothing happened, so there is nothing left to show for it.
-            if (stored) close() else added.forEach { container.fresh.take(it) }
+            if (stored) {
+                lands?.let(goTo)
+                close()
+            } else {
+                added.forEach { container.fresh.take(it) }
+            }
         }
     }
     val near = remember { Stops.of(state).lastOrNull()?.let { GeoPoint(it.lat, it.lng) } }
@@ -404,7 +425,7 @@ private fun EditorContent(
             val initial = record?.value ?: remember { Note(me, "", com.cortins.carlostravels.domain.Dates.onDay(day, now), day) }
             NoteEditor(
                 initial, record != null,
-                onSave = { save(new(id)) { container.repository.put(EntityType.NOTE, tripId, id ?: newEntityId, it) } },
+                onSave = { save(new(id), it.day.takeIf { day -> day != record?.value?.day }) { container.repository.put(EntityType.NOTE, tripId, id ?: newEntityId, it) } },
                 onDelete = record?.let { { delete(EntityType.NOTE, it.id) } },
                 onClose = close,
             )
@@ -418,7 +439,7 @@ private fun EditorContent(
             }
             PlaceEditor(
                 initial, record != null, near,
-                onSave = { save(new(id)) { container.repository.put(EntityType.PLACE, tripId, id ?: newEntityId, it) } },
+                onSave = { save(new(id), it.day.takeIf { day -> day != record?.value?.day }) { container.repository.put(EntityType.PLACE, tripId, id ?: newEntityId, it) } },
                 onDelete = record?.let { { delete(EntityType.PLACE, it.id) } },
                 onClose = close,
             )
@@ -459,7 +480,7 @@ private fun EditorContent(
                     onFetchOriginal = if (container.connectionStore.kind == Kind.LOCAL) null else {
                         { container.fetchOriginal(photo) }
                     },
-                    onSave = { save { container.repository.put(EntityType.PHOTO, tripId, record.id, it) } },
+                    onSave = { save(lands = it.day.takeIf { day -> day != photo.day }) { container.repository.put(EntityType.PHOTO, tripId, record.id, it) } },
                     onDelete = { delete(EntityType.PHOTO, record.id) },
                     onClose = close,
                 )
@@ -476,7 +497,7 @@ private fun EditorContent(
                 state, initial,
                 title = stringResource(if (record == null) R.string.new_expense else R.string.edit_expense),
                 prefill = Prefill.NONE, hint = null, lookingForHint = false, alreadyConfirmed = false,
-                onSave = { save(new(id)) { container.repository.put(EntityType.EXPENSE, tripId, id ?: newEntityId, it) } },
+                onSave = { save(new(id), it.day.takeIf { day -> day != record?.value?.day }) { container.repository.put(EntityType.EXPENSE, tripId, id ?: newEntityId, it) } },
                 onDelete = record?.let { { delete(EntityType.EXPENSE, it.id) } },
                 onDiscardReceipt = null,
                 onClose = close,
@@ -526,7 +547,7 @@ private fun EditorContent(
                 alreadyConfirmed = state.expenses.any { it.value.receiptMediaId == receipt.value.mediaId },
                 onSave = {
                     // Confirming a ticket ends with its stamp.
-                    save(listOf(newEntityId, FreshItems.DONE)) {
+                    save(listOf(newEntityId, FreshItems.DONE), it.day) {
                         container.repository.put(EntityType.EXPENSE, tripId, newEntityId, it)
                     }
                 },

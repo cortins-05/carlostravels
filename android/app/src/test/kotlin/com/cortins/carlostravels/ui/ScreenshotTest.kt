@@ -42,7 +42,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "w390dp-h844dp-xhdpi")
+@Config(sdk = [36], qualifiers = "es-rES-w390dp-h844dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ScreenshotTest {
     @get:Rule
@@ -95,7 +95,7 @@ class ScreenshotTest {
         shoot("gastos-letra-1_5", Tab.EXPENSES, 1.5f) { ExpensesScreen(state, ReaderUi(), ExpensesActions()) }
 
     @Test
-    @Config(qualifiers = "w390dp-h1500dp-xhdpi")
+    @Config(qualifiers = "es-rES-w390dp-h1500dp-xhdpi")
     fun pendingTickets() =
         shoot("gastos-pendientes", Tab.EXPENSES) { ExpensesScreen(state, ReaderUi(), ExpensesActions()) }
 

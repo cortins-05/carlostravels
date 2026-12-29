@@ -48,7 +48,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "w390dp-h844dp-xhdpi")
+@Config(sdk = [36], qualifiers = "es-rES-w390dp-h844dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class LinesTest {
     @get:Rule
@@ -226,7 +226,7 @@ class LinesTest {
     }
 
     @Test
-    @Config(qualifiers = "w390dp-h1500dp-xhdpi")
+    @Config(qualifiers = "es-rES-w390dp-h1500dp-xhdpi")
     fun `screenshot ticket open`() {
         compose.setContent(editor(blank.copy(items = ticket)))
         tap("Ver desglose")
@@ -234,7 +234,7 @@ class LinesTest {
     }
 
     @Test
-    @Config(qualifiers = "w390dp-h1900dp-xhdpi")
+    @Config(qualifiers = "es-rES-w390dp-h1900dp-xhdpi")
     fun `screenshot line open`() {
         compose.setContent(editor(blank.copy(items = ticket.take(2))))
         tap("Ver desglose")
@@ -244,7 +244,7 @@ class LinesTest {
     }
 
     @Test
-    @Config(qualifiers = "w390dp-h2400dp-xhdpi")
+    @Config(qualifiers = "es-rES-w390dp-h2400dp-xhdpi")
     fun `screenshot large letters`() {
         compose.setContent(editor(blank.copy(items = ticket), fontScale = 2f))
         tap("Ver desglose")
@@ -275,7 +275,7 @@ class LinesTest {
     }
 
     @Test
-    @Config(qualifiers = "w390dp-h1700dp-xhdpi")
+    @Config(qualifiers = "es-rES-w390dp-h1700dp-xhdpi")
     fun `screenshot totals by category and person`() {
         expenses(1f)
         compose.onNodeWithText("Por categoría").assertExists()
@@ -286,7 +286,7 @@ class LinesTest {
     }
 
     @Test
-    @Config(qualifiers = "w390dp-h2800dp-xhdpi")
+    @Config(qualifiers = "es-rES-w390dp-h2800dp-xhdpi")
     fun `screenshot totals with large letters`() {
         expenses(2f)
         shoot("gastos-totales-letra-2")

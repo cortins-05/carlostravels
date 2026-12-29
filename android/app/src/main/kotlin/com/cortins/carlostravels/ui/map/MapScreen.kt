@@ -58,7 +58,9 @@ import com.cortins.carlostravels.ui.components.IconAction
 import com.cortins.carlostravels.ui.components.PrimaryButton
 import com.cortins.carlostravels.ui.components.ScreenTitle
 import com.cortins.carlostravels.ui.openInMaps
-import com.cortins.carlostravels.ui.theme.Palette
+import com.cortins.carlostravels.ui.theme.DarkColors
+import com.cortins.carlostravels.ui.theme.LightColors
+import com.cortins.carlostravels.ui.theme.Theme
 import com.cortins.carlostravels.ui.theme.Type
 import java.util.Locale
 
@@ -90,7 +92,7 @@ fun MapScreen(
         )
         // The map sits on a slightly crooked sheet of paper; the map itself stays straight.
         Box(Modifier.fillMaxWidth().weight(1.4f).padding(horizontal = 18.dp, vertical = 4.dp)) {
-            val frame = if (dark) Color(0xFFE6E9E4) else Palette.White
+            val frame = (if (dark) DarkColors else LightColors).photoFrame
             Box(Modifier.fillMaxSize().rotate(-0.8f).shadow(8.dp, RectangleShape).background(frame))
             Column(Modifier.fillMaxSize().padding(8.dp)) {
                 LocalMapRenderer.current.Render(
@@ -163,15 +165,15 @@ private fun DayStops(
     val photos = state.photos.count { it.value.day == day }
     Row(
         Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 58.dp).clip(RoundedCornerShape(10.dp))
-            .background(if (selected) Palette.Sky else Palette.White)
+            .background(if (selected) Theme.colors.sky else Theme.colors.card)
             .clickable(role = Role.Button, onClick = onSelect),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.width(76.dp).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(R.string.day_number, number), style = Type.heading(15), color = Palette.Berry)
+            Text(stringResource(R.string.day_number, number), style = Type.heading(15), color = Theme.colors.berryAccent)
             Text(Dates.short(day), style = Type.heading(15))
         }
-        Box(Modifier.width(2.dp).fillMaxHeight().padding(vertical = 8.dp).background(Palette.Dotted))
+        Box(Modifier.width(2.dp).fillMaxHeight().padding(vertical = 8.dp).background(Theme.colors.dotted))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp)) {
             val names = stops.mapNotNull { it.name }.distinct()
             Text(
@@ -184,7 +186,7 @@ private fun DayStops(
                     pluralStringResource(R.plurals.stops, stops.size, stops.size),
                     pluralStringResource(R.plurals.photos, photos, photos),
                 ),
-                style = Type.small, color = Palette.Muted,
+                style = Type.small, color = Theme.colors.muted,
             )
         }
         IconAction(AppIcons.Pin, stringResource(R.string.open_in_maps), onOpen)
@@ -204,7 +206,7 @@ fun LocationPicker(
     val point = GeoPoint.parse(text)
     BackHandler(onBack = onClose)
     Column(
-        Modifier.fillMaxSize().background(Palette.Paper)
+        Modifier.fillMaxSize().background(Theme.colors.paper)
             .windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp)) {
@@ -216,7 +218,7 @@ fun LocationPicker(
             Modifier.fillMaxWidth().weight(1f),
         )
         Text(
-            stringResource(R.string.map_attribution), style = Type.small, color = Palette.Muted,
+            stringResource(R.string.map_attribution), style = Type.small, color = Theme.colors.muted,
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
         )
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {

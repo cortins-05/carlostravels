@@ -31,6 +31,7 @@ import com.cortins.carlostravels.ui.map.GeoPoint
 import com.cortins.carlostravels.ui.map.LocationPicker
 import com.cortins.carlostravels.ui.map.coordinates
 import com.cortins.carlostravels.ui.openInMaps
+import com.cortins.carlostravels.ui.theme.LocalDarkTheme
 import com.cortins.carlostravels.ui.theme.Theme
 import com.cortins.carlostravels.ui.theme.Type
 
@@ -83,7 +84,7 @@ fun PlaceEditor(
     val context = LocalContext.current
 
     if (picking) {
-        LocationPicker(point, near, { position = coordinates(it); picking = false }, { picking = false })
+        LocationPicker(point, near, { position = coordinates(it); picking = false }, { picking = false }, dark = LocalDarkTheme.current)
         return
     }
     val close = discardGuard(
@@ -154,7 +155,7 @@ fun PhotoEditor(
     val context = LocalContext.current
 
     if (picking) {
-        LocationPicker(point, near, { position = coordinates(it); picking = false }, { picking = false })
+        LocationPicker(point, near, { position = coordinates(it); picking = false }, { picking = false }, dark = LocalDarkTheme.current)
         return
     }
     val close = discardGuard(
