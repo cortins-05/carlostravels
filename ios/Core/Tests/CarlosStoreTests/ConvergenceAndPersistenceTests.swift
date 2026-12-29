@@ -163,7 +163,8 @@ private func hlc(_ store: Store, _ id: String) throws -> String? {
             for _ in 0..<2 {
                 for store in stores { _ = try await engine(store, mailbox, directory).sync() }
             }
-            let late = try Store()
+            // On the same calendar as the others: stamps more than a day ahead are not accepted.
+            let late = try Store(now: { times[0].now })
             _ = try await engine(late, mailbox, directory).sync()
             let expected = try snapshot(stores[0])
             for store in [stores[1], stores[2], late] {
