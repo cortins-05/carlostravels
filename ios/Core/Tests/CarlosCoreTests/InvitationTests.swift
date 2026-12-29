@@ -46,12 +46,58 @@ import Testing
         }
     }
 
-    @Test func joinEffect() {
-        let home = Family(id: "a", name: "Casa")
-        let other = Family(id: "b", name: "Otra")
-        #expect(JoinEffect.of(Family(id: "a", name: "Renamed"), current: home, hasTrips: true) == .alreadyMember)
-        #expect(JoinEffect.of(home, current: nil, hasTrips: false) == .join(current: nil, sharesTrips: false))
-        #expect(JoinEffect.of(home, current: nil, hasTrips: true) == .join(current: nil, sharesTrips: true))
-        #expect(JoinEffect.of(home, current: other, hasTrips: false) == .join(current: other, sharesTrips: true))
+    private struct Groups: Decodable {
+        struct Link: Decodable {
+            let name: String
+            let link: String?
+            let https: String?
+            let app: String?
+            let error: String?
+            let familyId: String?
+            let familyName: String?
+            let kind: String?
+            let drive: Bool?
+            let iosClientId: String?
+            let server: String?
+            let code: String?
+        }
+        struct Build: Decodable {
+            let familyId: String
+            let familyName: String
+            let kind: String
+            let drive: Bool
+            let iosClientId: String?
+            let server: String?
+            let code: String?
+            let https: String
+            let app: String
+        }
+        let valid: [Link]
+        let invalid: [Link]
+        let build: [Build]
+    }
+
+    @Test func kindOfGroup() throws {
+        let file = try Vectors.load("invitaciones-grupos.json", as: Groups.self)
+        #expect(!file.valid.isEmpty && !file.build.isEmpty)
+        for item in file.valid {
+            let invite = try Invitation.read(try #require(item.link))
+            #expect(invite.family.id == item.familyId && invite.family.name == item.familyName, "\(item.name)")
+            #expect(invite.kind.rawValue == item.kind && invite.drive == item.drive, "\(item.name)")
+            #expect(invite.iosClientId == item.iosClientId, "\(item.name)")
+            #expect(invite.server?.url == item.server && invite.server?.code == item.code, "\(item.name)")
+        }
+        for item in file.invalid {
+            #expect(throws: InvitationError.duplicate) { try Invitation.read(try #require(item.link)) }
+        }
+        for item in file.build {
+            let family = Family(id: item.familyId, name: item.familyName)
+            let kind = try #require(GroupKind(rawValue: item.kind))
+            let server = item.server.flatMap { url in item.code.map { ServerInvitation(url: url, code: $0) } }
+            #expect(Invitation.webLink(
+                family, kind: kind, server: server, drive: item.drive, iosClientId: item.iosClientId) == item.https)
+            #expect(Invitation.appLink(
+                family, kind: kind, server: server, drive: item.drive, iosClientId: item.iosClientId) == item.app)
+        }
     }
 }

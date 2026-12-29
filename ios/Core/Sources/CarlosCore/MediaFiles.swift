@@ -42,6 +42,19 @@ public struct MediaFiles: Sendable {
         originalsDirectory.appendingPathComponent("\(Self.safeName(mediaId)).\(Self.safeExtension(ext))")
     }
 
+    /// Removes every file of a picture. Only for pictures that no trip uses any more.
+    public func delete(_ mediaId: String) {
+        let name = Self.safeName(mediaId)
+        if name.isEmpty { return }
+        let files = FileManager.default
+        try? files.removeItem(at: reduced(mediaId))
+        try? files.removeItem(at: thumbnail(mediaId))
+        for found in (try? files.contentsOfDirectory(atPath: originalsDirectory.path)) ?? []
+        where found.hasPrefix(name + ".") {
+            try? files.removeItem(at: originalsDirectory.appendingPathComponent(found))
+        }
+    }
+
     /// The identifier can come from another device: it must not be able to name another folder.
     static func safeName(_ mediaId: String) -> String {
         mediaId.filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }

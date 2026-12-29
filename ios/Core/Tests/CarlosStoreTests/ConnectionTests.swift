@@ -98,7 +98,7 @@ struct OAuthAndDrive: HTTPClient {
         await b.connection.sync()
         #expect(try b.notes("t") == ["sin red"])
 
-        a.secrets.values["googleRefreshToken"] = "revoked"
+        a.secrets.values["googleRefreshToken.\(family.id)"] = "revoked"
         await a.connection.tokens.invalidate("token-1")
         await a.connection.disconnect()
         #expect(await a.connection.state().kind == .local)
@@ -164,7 +164,6 @@ struct RealServerTests {
         // Twelve megabytes: two pieces.
         let mediaId = try a.photo(trip, bytes: 12_000_000)
         let family = Family(id: "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d", name: "Casa")
-        try a.store.saveFamily(family)
         #expect(try await a.connection.connectServer(address, code: typed) == family)
         await a.connection.sync()
         let state = await a.connection.state()
@@ -197,5 +196,33 @@ struct RealServerTests {
             _ = try await Phone(folder, http: http, server: base).connection
                 .connectServer(address, code: typed, invited: family)
         }
+
+        // A second group on the same server, with its own initial code, on two of those phones.
+        let second = Pipe()
+        try command("bootstrap", output: second).waitUntilExit()
+        let answer = String(decoding: second.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        let start = try #require(answer.range(of: "([A-Z2-7]{4}-){7}[A-Z2-7]{4}", options: .regularExpression))
+        let friends = TravelGroup(
+            id: "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f", name: "Cuadrilla", kind: .friends)
+        try a.store.addGroup(friends)
+        let other = a.sharing.connection(friends.id)
+        #expect(try await other.connectServer(address, code: String(answer[start.lowerBound...].prefix(39)))
+            == friends.family)
+        let outing = newID()
+        try a.trip(outing, group: friends.id)
+        try a.note(outing, "n2", "solo amigos")
+        let invite = try Invitation.read(try await other.serverInvitation())
+        #expect(invite.kind == .friends && invite.family == friends.family)
+        let guest = try Phone(folder, http: http, server: base, groups: [])
+        #expect(try await guest.sharing.join(invite) == friends)
+        _ = try await guest.sharing.connection(friends.id).connectServer(
+            address, code: try #require(invite.server).code, invited: invite.family)
+        await a.sharing.sync()
+        await guest.sharing.sync()
+        await others[0].sharing.sync()
+        #expect(try guest.store.trips().map(\.id) == [outing])
+        #expect(try guest.notes(outing) == ["solo amigos"])
+        #expect(try others[0].store.trips().map(\.id) == [trip])
+        #expect(try a.store.trips().count == 2)
     }
 }

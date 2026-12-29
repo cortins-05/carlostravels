@@ -79,6 +79,8 @@ public struct OAuthRequest: Sendable {
             URLQueryItem(name: "code_challenge", value: Self.challenge(verifier)),
             URLQueryItem(name: "code_challenge_method", value: "S256"),
             URLQueryItem(name: "state", value: state),
+            // Each group has its own account: the person must be able to choose it every time.
+            URLQueryItem(name: "prompt", value: "select_account"),
         ]
         return components.url!
     }
@@ -98,7 +100,9 @@ public struct OAuthRequest: Sendable {
 
 /// The refresh token stays in the secret store; access tokens only in memory.
 public actor GoogleTokens: TokenProvider {
-    static let refreshName = "googleRefreshToken"
+    public static let refreshName = "googleRefreshToken"
+    /// Where this account's refresh token is kept: each group has its own.
+    private var name: String
     private let secrets: any SecretStore
     private let http: any HTTPClient
     private let endpoint: URL
@@ -107,11 +111,13 @@ public actor GoogleTokens: TokenProvider {
     private var access: (value: String, expires: Date, clientId: String)?
 
     public init(
-        secrets: any SecretStore, http: any HTTPClient, clientId: @escaping @Sendable () -> String?,
+        secrets: any SecretStore, name: String = GoogleTokens.refreshName, http: any HTTPClient,
+        clientId: @escaping @Sendable () -> String?,
         endpoint: URL = URL(string: "https://oauth2.googleapis.com/token")!,
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.secrets = secrets
+        self.name = name
         self.http = http
         self.clientId = clientId
         self.endpoint = endpoint
@@ -165,7 +171,7 @@ public actor GoogleTokens: TokenProvider {
         guard let token = answer.access_token, let refresh = answer.refresh_token else {
             throw SyncError(.signInNeeded)
         }
-        guard secrets.write(Self.refreshName, refresh) else { throw SyncError(.phoneFull) }
+        guard secrets.write(name, refresh) else { throw SyncError(.phoneFull) }
         keep(token, answer.expires_in, request.clientId)
     }
 
@@ -174,7 +180,7 @@ public actor GoogleTokens: TokenProvider {
     }
 
     public func token() async throws -> String {
-        guard let clientId = clientId(), let refresh = secrets.read(Self.refreshName) else {
+        guard let clientId = clientId(), let refresh = secrets.read(name) else {
             throw SyncError(.signInNeeded)
         }
         if let access, access.clientId == clientId, access.expires > now() { return access.value }
@@ -190,9 +196,17 @@ public actor GoogleTokens: TokenProvider {
         if access?.value == token { access = nil }
     }
 
+    /// The group took another identity: its token follows.
+    public func move(to new: String) {
+        if new == name { return }
+        secrets.write(new, secrets.read(name))
+        secrets.write(name, nil)
+        name = new
+    }
+
     /// Forgets the account on this phone.
     public func forget() {
         access = nil
-        secrets.write(Self.refreshName, nil)
+        secrets.write(name, nil)
     }
 }

@@ -1,6 +1,11 @@
 import Foundation
 
-/// The group of phones that share trips.
+/// What a group is. It only changes words and icons; the raw values are those of the link.
+public enum GroupKind: String, Sendable, Hashable, CaseIterable {
+    case family, friends
+}
+
+/// The identity of a group of phones that share trips, as the shared format names it.
 public struct Family: Sendable, Hashable {
     public var id: String
     public var name: String
@@ -37,13 +42,18 @@ public struct ServerInvitation: Sendable, Hashable {
 /// Everything a link says.
 public struct Invite: Sendable, Hashable {
     public var family: Family
+    public var kind: GroupKind
     public var server: ServerInvitation?
     public var drive: Bool
     /// The iOS OAuth client of the family's Google project, so that nobody types it twice.
     public var iosClientId: String?
 
-    public init(family: Family, server: ServerInvitation? = nil, drive: Bool = false, iosClientId: String? = nil) {
+    public init(
+        family: Family, kind: GroupKind = .family, server: ServerInvitation? = nil, drive: Bool = false,
+        iosClientId: String? = nil
+    ) {
         self.family = family
+        self.kind = kind
         self.server = server
         self.drive = drive
         self.iosClientId = iosClientId
@@ -90,6 +100,8 @@ public enum Invitation {
         guard let id = values[Array("f".utf8)], isUUID(id) else { throw .familyId }
         guard let name = values[Array("n".utf8)], isValidName(name) else { throw .name }
         var invite = Invite(family: Family(id: id.lowercased(), name: name))
+        // Any other value is a family, so that a later app can add kinds.
+        if isExactly(values[Array("k".utf8)], GroupKind.friends.rawValue) { invite.kind = .friends }
         if second {
             guard let server = values[Array("s".utf8)], ServerAddress.isCanonical(server) else { throw .server }
             guard let code = values[Array("c".utf8)], isPairingCode(code) else { throw .code }
@@ -122,15 +134,19 @@ public enum Invitation {
     }
 
     public static func webLink(
-        _ family: Family, server: ServerInvitation? = nil, drive: Bool = false, iosClientId: String? = nil
+        _ family: Family, kind: GroupKind = .family, server: ServerInvitation? = nil, drive: Bool = false,
+        iosClientId: String? = nil
     ) -> String {
-        webPrefix + query(Invite(family: family, server: server, drive: drive, iosClientId: iosClientId))
+        webPrefix + query(Invite(
+            family: family, kind: kind, server: server, drive: drive, iosClientId: iosClientId))
     }
 
     public static func appLink(
-        _ family: Family, server: ServerInvitation? = nil, drive: Bool = false, iosClientId: String? = nil
+        _ family: Family, kind: GroupKind = .family, server: ServerInvitation? = nil, drive: Bool = false,
+        iosClientId: String? = nil
     ) -> String {
-        appPrefix + query(Invite(family: family, server: server, drive: drive, iosClientId: iosClientId))
+        appPrefix + query(Invite(
+            family: family, kind: kind, server: server, drive: drive, iosClientId: iosClientId))
     }
 
     private static func query(_ invite: Invite) -> String {
@@ -141,6 +157,7 @@ public enum Invitation {
             text += "&t=drive"
             if let id = invite.iosClientId { text += "&i=\(encode(id))" }
         }
+        if invite.kind == .friends { text += "&k=friends" }
         return text
     }
 
@@ -190,16 +207,5 @@ public enum Invitation {
         return bytes.enumerated().allSatisfy { index, byte in
             [8, 13, 18, 23].contains(index) ? byte == UInt8(ascii: "-") : hexValue(byte) != nil
         }
-    }
-}
-
-/// What accepting an invitation would do, so that the confirmation screen can say it.
-public enum JoinEffect: Sendable, Hashable {
-    case alreadyMember
-    /// `current` is the family being left, `sharesTrips` whether this phone already has trips.
-    case join(current: Family?, sharesTrips: Bool)
-
-    public static func of(_ invited: Family, current: Family?, hasTrips: Bool) -> JoinEffect {
-        current?.id == invited.id ? .alreadyMember : .join(current: current, sharesTrips: hasTrips || current != nil)
     }
 }

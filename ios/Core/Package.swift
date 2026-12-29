@@ -23,7 +23,9 @@ let package = Package(
             name: "CarlosStore",
             dependencies: ["CarlosCore", .product(name: "GRDB", package: "GRDB.swift")]),
         .testTarget(name: "CarlosCoreTests", dependencies: ["CarlosCore"]),
-        .testTarget(name: "CarlosStoreTests", dependencies: ["CarlosStore", "CarlosCore"]),
+        .testTarget(
+            name: "CarlosStoreTests",
+            dependencies: ["CarlosStore", "CarlosCore", .product(name: "GRDB", package: "GRDB.swift")]),
     ],
     swiftLanguageModes: [.v6]
 )

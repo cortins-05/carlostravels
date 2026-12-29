@@ -26,26 +26,33 @@ final class FakeSecrets: SecretStore, @unchecked Sendable {
 
 /// One phone with its own database and files.
 struct Phone {
+    /// The group the tests with a single one use.
+    static let home = TravelGroup(id: "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d", name: "Casa")
+
     let store: Store
     let files: MediaFiles
     let network = FakeNetwork()
     let scheduler = FakeScheduler()
     let secrets = FakeSecrets()
-    let connection: Connection
+    let sharing: Sharing
+    var connection: Connection { sharing.connection(Phone.home.id) }
 
-    init(_ folder: URL, http: any HTTPClient, server: URL? = nil) throws {
+    init(_ folder: URL, http: any HTTPClient, server: URL? = nil, groups: [TravelGroup] = [Phone.home]) throws {
         let root = folder.appendingPathComponent(newID(), isDirectory: true)
         files = MediaFiles(root: root)
         try files.prepare()
         store = try Store()
-        connection = Connection(
+        for group in groups { try store.addGroup(group) }
+        sharing = Sharing(
             store: store, files: files, secrets: secrets, http: http, network: network, scheduler: scheduler,
             serverURL: { address in server ?? URL(string: address)! })
     }
 
-    func trip(_ id: String) throws {
-        try store.put(EntityType.trip, tripId: id, id: id, Trip(
-            name: "Viaje", startDate: "2026-10-09", endDate: "2026-10-12", baseCurrency: "EUR"))
+    /// A trip of a group; nil leaves it without one.
+    func trip(_ id: String, group: String? = Phone.home.id) throws {
+        let trip = Trip(name: "Viaje", startDate: "2026-10-09", endDate: "2026-10-12", baseCurrency: "EUR")
+        try store.write(
+            [.put(EntityType.trip, tripId: id, id: id, trip)], newTrip: group.map { (id, $0) })
     }
 
     func note(_ trip: String, _ id: String, _ text: String) throws {

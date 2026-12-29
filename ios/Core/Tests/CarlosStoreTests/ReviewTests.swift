@@ -51,10 +51,12 @@ import Testing
         await phone.connection.sync()
         #expect(await phone.connection.state().pending == 0)
         phone.scheduler.asked = []
-        try phone.store.saveFamily(Family(id: "33333333-3333-4333-8333-333333333333", name: "Otra"))
-        await phone.connection.familyChanged()
-        #expect(await phone.connection.state().pending > 0)
-        #expect(phone.scheduler.asked.contains("changed"))
+        let other = Family(id: "33333333-3333-4333-8333-333333333333", name: "Otra")
+        try await phone.connection.connectDrive(other)
+        // The group goes on under the new identity, with its trip and everything to send again.
+        #expect(try phone.store.groups().map(\.id) == [other.id])
+        #expect(try phone.store.trips(group: other.id).map(\.id) == ["t"])
+        #expect(await phone.sharing.connection(other.id).state().pending > 0)
     }
 
     @Test func nothingIsSaidToBeSentBeforeCounting() async throws {

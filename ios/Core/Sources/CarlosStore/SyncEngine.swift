@@ -37,12 +37,16 @@ public struct SyncEngine: Sendable {
     private let originalURL: @Sendable (String, String) -> URL
     private let destination: String
     private let tracker: SyncTracker
+    private let group: String?
 
+    /// `group` limits the run to the trips of one group, both ways, and keeps its own place in
+    /// the mailbox. Nil takes the whole phone as one, which only the tests of the mailboxes do.
     public init(
         store: Store, transport: any SyncTransport, mediaURL: @escaping @Sendable (String) -> URL,
         originalURL: (@Sendable (String, String) -> URL)? = nil, destination: String = "",
-        tracker: SyncTracker = SyncTracker()
+        tracker: SyncTracker = SyncTracker(), group: String? = nil
     ) {
+        self.group = group
         self.store = store
         self.transport = transport
         self.mediaURL = mediaURL
@@ -51,22 +55,28 @@ public struct SyncEngine: Sendable {
         self.tracker = tracker
     }
 
+    private func key(_ name: String) -> String { group.map { Store.groupKey($0, name) } ?? name }
+
+    private func trips() throws -> [CarlosCore.Record<Trip>] {
+        try group.map { try store.trips(group: $0) } ?? store.trips()
+    }
+
     /// Takes note of a new destination. Needs no network.
     public func prepare() throws {
         if destination.isEmpty { return }
-        if try store.meta(Self.destinationKey) == destination { return }
+        if try store.meta(key(Self.destinationKey)) == destination { return }
         try forgetUploads()
-        try store.setMeta(Self.historyKey, "")
-        try store.setMeta(Self.destinationKey, destination)
+        try store.setMeta(key(Self.historyKey), "")
+        try store.setMeta(key(Self.destinationKey), destination)
     }
 
     /// Originals go last, and only when `originals` allows it (by default, on wifi).
     public func sync(originals: Bool = false) async throws -> SyncReport {
         try prepare()
-        let known = try store.meta(Self.historyKey).flatMap { $0.isEmpty ? nil : $0 }
+        let known = try store.meta(key(Self.historyKey)).flatMap { $0.isEmpty ? nil : $0 }
         if let history = try await transport.history(known: known), history != known {
             if known != nil { try forgetUploads() }
-            try store.setMeta(Self.historyKey, history)
+            try store.setMeta(key(Self.historyKey), history)
         }
         do {
             return try await run(originals)
@@ -77,12 +87,12 @@ public struct SyncEngine: Sendable {
     }
 
     private func forgetUploads() throws {
-        try store.requeueAll()
+        try store.requeueAll(group: group)
         // Markers carry the epoch, so the old ones simply stop counting.
-        try store.setMetas([Self.epochKey: String(try epoch() + 1), Self.cursorKey: ""])
+        try store.setMetas([key(Self.epochKey): String(try store.nextEpoch()), key(Self.cursorKey): ""])
     }
 
-    private func epoch() throws -> Int { try store.meta(Self.epochKey).flatMap { Int($0) } ?? 0 }
+    private func epoch() throws -> Int { try store.meta(key(Self.epochKey)).flatMap { Int($0) } ?? 0 }
 
     private func prefix() throws -> String {
         let value = try epoch()
@@ -104,7 +114,7 @@ public struct SyncEngine: Sendable {
             switch EventCodec.decode(try await read()) {
             case .ok(let batch):
                 // Events from the future keep the batch unmarked: it is read again later.
-                if try store.applyRemote(batch.events) != 0 {
+                if try store.applyRemote(batch.events, group: group) != 0 {
                     early = true
                     return false
                 }
@@ -120,7 +130,7 @@ public struct SyncEngine: Sendable {
             }
         }
 
-        var page = try await transport.pull(cursor: try store.meta(Self.cursorKey) ?? "")
+        var page = try await transport.pull(cursor: try store.meta(key(Self.cursorKey)) ?? "")
         if page == nil {
             for tripId in try await transport.trips() {
                 for ref in try await transport.batches(tripId: tripId).sorted(by: { $0.name < $1.name }) {
@@ -134,7 +144,7 @@ public struct SyncEngine: Sendable {
                     if try await !take(batch.ref, { batch.content }) { complete = false }
                 }
                 // Never moved past a batch that still has to be read.
-                if complete { try store.setMeta(Self.cursorKey, current.cursor) }
+                if complete { try store.setMeta(key(Self.cursorKey), current.cursor) }
                 page = current.more ? try await transport.pull(cursor: current.cursor) : nil
             }
         }
@@ -153,7 +163,7 @@ public struct SyncEngine: Sendable {
         var sent = 0
         var problem: Problem?
         let limit = try await transport.maxBatchBytes()
-        let outbox = try store.outbox()
+        let outbox = try store.outbox(group: group)
         var tripIds: [String] = []
         var byTrip: [String: [Event]] = [:]
         for event in outbox {
@@ -246,7 +256,7 @@ public struct SyncEngine: Sendable {
 
     /// Pictures the mailbox does not have yet although no event is waiting for them.
     private func uploadMedia(_ prefix: String) async throws {
-        for trip in try store.trips() {
+        for trip in try trips() {
             guard let state = try store.tripState(trip.id) else { continue }
             for mediaId in pictures(state) { try await sendMedia(prefix, trip.id, mediaId) }
         }
@@ -254,7 +264,7 @@ public struct SyncEngine: Sendable {
 
     private func downloadMissingMedia(_ prefix: String) async throws {
         let files = FileManager.default
-        for trip in try store.trips() {
+        for trip in try trips() {
             guard let state = try store.tripState(trip.id) else { continue }
             for mediaId in pictures(state) {
                 let url = mediaURL(mediaId)
@@ -276,7 +286,7 @@ public struct SyncEngine: Sendable {
 
     private func uploadOriginals(_ prefix: String) async throws -> Problem? {
         var problem: Problem?
-        for trip in try store.trips() {
+        for trip in try trips() {
             guard let state = try store.tripState(trip.id) else { continue }
             for photo in state.photos {
                 guard let original = photo.value.original else { continue }
@@ -337,9 +347,9 @@ public struct SyncEngine: Sendable {
     public func pending() throws -> Int {
         let prefix = try prefix()
         // An entity is its trip, type and id: the built in categories repeat ids in every trip.
-        let things = Set(try store.outbox().map { [$0.tripId, $0.entity, $0.entityId] })
+        let things = Set(try store.outbox(group: group).map { [$0.tripId, $0.entity, $0.entityId] })
         var count = things.count
-        for trip in try store.trips() {
+        for trip in try trips() {
             guard let state = try store.tripState(trip.id) else { continue }
             for photo in state.photos {
                 guard let original = photo.value.original else { continue }
@@ -357,8 +367,8 @@ public struct SyncEngine: Sendable {
     /// Everything known to be still to travel, both ways. Needs no network; call `prepare` first.
     public func remaining() throws -> [SyncItem] {
         let prefix = try prefix()
-        var items = Set(try store.outbox().map { SyncItem(up: true, load: .changes, key: changeKey($0)) })
-        for trip in try store.trips() {
+        var items = Set(try store.outbox(group: group).map { SyncItem(up: true, load: .changes, key: changeKey($0)) })
+        for trip in try trips() {
             guard let state = try store.tripState(trip.id) else { continue }
             for mediaId in pictures(state) {
                 let file = mediaURL(mediaId)

@@ -44,19 +44,24 @@ public protocol SyncScheduler: Sendable {
     func stop()
 }
 
-/// Where this phone's trips are shared, and the running of it. Everything local works without
-/// this class: a failure here is recorded and shown, never thrown at the screens that edit trips.
+/// Where the trips of one group are shared, and the running of it. Everything local works
+/// without this class: a failure here is recorded and shown, never thrown at the screens that
+/// edit trips. Every group has its own, with its own keys, account and place in the mailbox.
 public actor Connection {
     static let tokenName = "serverToken"
+    /// One iOS client of Google for the whole app, whatever the group.
+    static let clientIdKey = "conn.iosClientId"
 
-    /// Meta keys. None of them is secret.
+    /// Meta keys, kept for each group. None of them is secret.
     private enum Key {
-        static let kind = "conn.kind", server = "conn.server", family = "conn.familyId"
-        static let account = "conn.account", clientId = "conn.iosClientId", wifiOnly = "conn.wifiOnly"
+        static let kind = "conn.kind", server = "conn.server"
+        static let account = "conn.account", wifiOnly = "conn.wifiOnly"
         static let lastSync = "conn.lastSync", problem = "conn.problem", update = "conn.needsUpdate"
         static let used = "conn.used", quota = "conn.quota"
     }
 
+    /// Changes only when connecting finds the group under another identity.
+    private var group: String
     private let store: Store
     private let files: MediaFiles
     private let secrets: any SecretStore
@@ -73,18 +78,24 @@ public actor Connection {
     /// The run in course; its progress also reaches the screens when the system started it.
     private var tracker: SyncTracker?
     private var progressObserver: @Sendable (SyncProgress) -> Void = { _ in }
-    private var observer: (@Sendable (ConnectionState) -> Void)?
+    private let changed: @Sendable () -> Void
+    private let moved: @Sendable (String, String) -> Void
     private var busy = false
     private var waiters: [CheckedContinuation<Void, Never>] = []
 
     public init(
-        store: Store, files: MediaFiles, secrets: any SecretStore, http: any HTTPClient,
+        group: String, store: Store, files: MediaFiles, secrets: any SecretStore, http: any HTTPClient,
         network: any NetworkStatus, scheduler: any SyncScheduler, deviceName: String = "iPhone",
         tokenEndpoint: URL = URL(string: "https://oauth2.googleapis.com/token")!,
         driveBase: URL = URL(string: "https://www.googleapis.com/")!,
         serverURL: @escaping @Sendable (String) -> URL = { URL(string: $0)! },
-        now: @escaping @Sendable () -> Int64 = { Store.systemNow() }
+        now: @escaping @Sendable () -> Int64 = { Store.systemNow() },
+        changed: @escaping @Sendable () -> Void = {},
+        moved: @escaping @Sendable (String, String) -> Void = { _, _ in }
     ) {
+        self.group = group
+        self.changed = changed
+        self.moved = moved
         self.store = store
         self.files = files
         self.secrets = secrets
@@ -96,31 +107,43 @@ public actor Connection {
         self.serverURL = serverURL
         self.now = now
         tokens = GoogleTokens(
-            secrets: secrets, http: http,
-            clientId: { [store] in (try? store.meta("conn.iosClientId")).flatMap { $0 } }, endpoint: tokenEndpoint)
+            secrets: secrets, name: Self.secretName(GoogleTokens.refreshName, group), http: http,
+            clientId: { [store] in (try? store.meta(Self.clientIdKey)).flatMap { $0 } }, endpoint: tokenEndpoint)
     }
+
+    static func secretName(_ name: String, _ group: String) -> String { "\(name).\(group)" }
+    private var tokenName: String { Self.secretName(Self.tokenName, group) }
 
     // MARK: State
 
-    private func text(_ key: String) -> String? {
+    private func text(_ key: String) -> String? { Self.text(store, Store.groupKey(group, key)) }
+
+    private static func text(_ store: Store, _ key: String) -> String? {
         (try? store.meta(key)).flatMap { $0 }.flatMap { $0.isEmpty ? nil : $0 }
     }
 
     private func set(_ values: [String: String?]) {
-        try? store.setMetas(values.mapValues { $0 ?? "" })
+        try? store.setMetas(Dictionary(uniqueKeysWithValues: values.map {
+            (Store.groupKey(group, $0.key), $0.value ?? "")
+        }))
     }
 
-    private var kind: ConnectionKind { text(Key.kind).flatMap(ConnectionKind.init) ?? .local }
+    static func kind(_ store: Store, _ group: String) -> ConnectionKind {
+        text(store, Store.groupKey(group, Key.kind)).flatMap(ConnectionKind.init) ?? .local
+    }
+
+    private var kind: ConnectionKind { Self.kind(store, group) }
     private var server: String? { text(Key.server) }
-    private var familyId: String? { text(Key.family) }
     private var wifiOnly: Bool { text(Key.wifiOnly) != "0" }
+    private var clientId: String? { Self.text(store, Self.clientIdKey) }
+    private var family: Family? { (try? store.group(group))?.family }
 
     public func state() -> ConnectionState {
         var state = ConnectionState()
         state.kind = kind
         state.server = server
         state.account = text(Key.account)
-        state.iosClientId = text(Key.clientId)
+        state.iosClientId = clientId
         state.syncing = syncing
         state.online = network.online
         state.lastSync = text(Key.lastSync).flatMap { Int64($0) }
@@ -134,26 +157,25 @@ public actor Connection {
         return state
     }
 
-    public func observe(_ observer: @escaping @Sendable (ConnectionState) -> Void) {
-        self.observer = observer
-        publish()
+    /// The run in course, or what is left for the next one.
+    public func progress() -> SyncProgress {
+        if let tracker { return tracker.snapshot() }
+        return SyncTracker.waiting(kind == .local ? [] : (try? engine(InMemoryTransport()).remaining()) ?? [])
     }
 
-    /// The run in course, or what is left for the next one.
     public func observeProgress(_ observer: @escaping @Sendable (SyncProgress) -> Void) {
         progressObserver = observer
         publish()
     }
 
     private func publish() {
-        let items = kind == .local ? [] : (try? engine(InMemoryTransport()).remaining()) ?? []
         // What was added during a run joins its totals.
         if let tracker {
-            tracker.include(items)
+            tracker.include(kind == .local ? [] : (try? engine(InMemoryTransport()).remaining()) ?? [])
         } else {
-            progressObserver(SyncTracker.waiting(items))
+            progressObserver(progress())
         }
-        observer?(state())
+        changed()
     }
 
     /// The network or something else outside changed.
@@ -162,7 +184,7 @@ public actor Connection {
     /// Something was saved on this phone.
     public func localChanged() {
         guard kind != .local else { return }
-        if (try? store.outbox().isEmpty) == false { scheduler.changed() }
+        if (try? store.outbox(group: group).isEmpty) == false { scheduler.changed() }
         publish()
     }
 
@@ -173,7 +195,7 @@ public actor Connection {
     }
 
     public func setClientId(_ value: String) {
-        set([Key.clientId: value])
+        try? store.setMeta(Self.clientIdKey, value)
         publish()
     }
 
@@ -196,8 +218,8 @@ public actor Connection {
     private var destination: String {
         switch kind {
         case .local: ""
-        case .drive: "drive:\(familyId ?? "")"
-        case .server: "server:\(server ?? ""):\(familyId ?? "")"
+        case .drive: "drive:\(group)"
+        case .server: "server:\(server ?? ""):\(group)"
         }
     }
 
@@ -205,7 +227,8 @@ public actor Connection {
         let files = files
         return SyncEngine(
             store: store, transport: transport, mediaURL: { files.reduced($0) },
-            originalURL: { files.original($0, ext: $1) }, destination: destination, tracker: counter)
+            originalURL: { files.original($0, ext: $1) }, destination: destination, tracker: counter,
+            group: group)
     }
 
     private var originalsAllowed: Bool { !wifiOnly || network.unmetered }
@@ -228,12 +251,12 @@ public actor Connection {
         case .local:
             return nil
         case .drive:
-            guard let family = try store.family() else { return nil }
+            guard let family else { return nil }
             return DriveTransport(
                 api: driveAPI, family: family, sessions: MetaSessions(store: store),
                 mayContinueOriginal: originalsCheck)
         case .server:
-            guard let server, let token = secrets.read(Self.tokenName) else { throw SyncError(.unauthorized) }
+            guard let server, let token = secrets.read(tokenName) else { throw SyncError(.unauthorized) }
             return ServerTransport(api: serverAPI(server, token: token), mayContinueOriginal: originalsCheck)
         }
     }
@@ -248,7 +271,12 @@ public actor Connection {
         publish()
         do {
             if let transport = try transport() {
-                let counter = SyncTracker(publish: progressObserver)
+                let observer = progressObserver
+                let changed = changed
+                let counter = SyncTracker(publish: {
+                    observer($0)
+                    changed()
+                })
                 tracker = counter
                 let report = try await engine(transport, counter).sync(originals: originalsAllowed)
                 set([
@@ -281,32 +309,9 @@ public actor Connection {
 
     // MARK: Connecting
 
-    /// The family changed on this phone.
-    public func familyChanged() async {
-        guard kind != .local else { return }
-        await lock()
-        defer { unlock() }
-        // Read again: connecting, which also holds the lock, may have changed it meanwhile.
-        guard let family = try? store.family(), kind != .local else { return }
-        let moved = familyId != family.id
-        if moved {
-            switch kind {
-            // The new family's things go to its own space in the same Drive.
-            case .drive: use(.drive, family: family.id)
-            // The server's key belongs to the family that was left.
-            case .server: await forget()
-            case .local: break
-            }
-        }
-        // Queued at once, and also here: a change of place may have been cut before this.
-        try? engine(InMemoryTransport()).prepare()
-        publish()
-        if moved && kind != .local { scheduler.changed() }
-    }
-
-    private func use(_ kind: ConnectionKind, family: String?, server: String? = nil) {
+    private func use(_ kind: ConnectionKind, server: String? = nil) {
         set([
-            Key.kind: kind.rawValue, Key.family: family, Key.server: server, Key.lastSync: nil, Key.problem: nil,
+            Key.kind: kind.rawValue, Key.server: server, Key.lastSync: nil, Key.problem: nil,
             Key.used: nil, Key.quota: nil, Key.update: nil,
         ])
     }
@@ -316,7 +321,19 @@ public actor Connection {
         try await serverAPI(address, token: nil).info()
     }
 
-    /// Exchanges a single use code for this phone's own key. The family becomes the server's one.
+    /// The identity the group takes from where it has just been connected.
+    private func become(_ family: Family) async throws {
+        let old = group
+        if family.id != old, try store.group(family.id) != nil { throw SyncError(.familyExists) }
+        try store.replaceGroup(old, with: family)
+        if family.id == old { return }
+        group = family.id
+        secrets.write(Self.secretName(Self.tokenName, old), nil)
+        await tokens.move(to: Self.secretName(GoogleTokens.refreshName, group))
+        moved(old, group)
+    }
+
+    /// Exchanges a single use code for this phone's own key. The group becomes the server's one.
     /// `invited` is the family named by an invitation, when there was one.
     @discardableResult
     public func connectServer(_ address: String, code typed: String, invited: Family? = nil) async throws -> Family {
@@ -326,7 +343,7 @@ public actor Connection {
         let code = typed.uppercased().filter { ($0 >= "A" && $0 <= "Z") || ($0 >= "2" && $0 <= "7") }
         let api = serverAPI(address, token: nil)
         try await api.info()
-        let current = try store.family()
+        let current = family
         if kind == .server, server == address, let current, invited.map({ $0.id == current.id }) ?? true,
            try await stillPaired(address) {
             return current
@@ -341,16 +358,16 @@ public actor Connection {
             paired = try await api.pair(code: code, deviceId: store.deviceId, deviceName: deviceName, family: current)
         }
         await leave(next: address)
-        let family = Family(id: paired.familyId, name: paired.familyName)
-        guard secrets.write(Self.tokenName, paired.token) else { throw SyncError(.phoneFull) }
-        use(.server, family: family.id, server: address)
-        try store.saveFamily(family)
+        let joined = Family(id: paired.familyId, name: paired.familyName)
+        try await become(joined)
+        guard secrets.write(tokenName, paired.token) else { throw SyncError(.phoneFull) }
+        use(.server, server: address)
         try connected()
-        return family
+        return joined
     }
 
     private func stillPaired(_ address: String) async throws -> Bool {
-        guard let token = secrets.read(Self.tokenName) else { return false }
+        guard let token = secrets.read(tokenName) else { return false }
         do {
             _ = try await serverAPI(address, token: token).family()
             return true
@@ -359,8 +376,12 @@ public actor Connection {
         }
     }
 
-    /// The families already kept in the Google account that has just agreed.
-    public func driveFamilies() async throws -> [Family] { try await DriveTransport.families(driveAPI) }
+    /// The families already kept in the Google account that has just agreed, without those that
+    /// are other groups of this phone.
+    public func driveFamilies() async throws -> [Family] {
+        let others = Set(try store.groups().map(\.id)).subtracting([group])
+        return try await DriveTransport.families(driveAPI).filter { !others.contains($0.id) }
+    }
 
     public func connectDrive(_ family: Family) async throws {
         await lock()
@@ -369,10 +390,10 @@ public actor Connection {
         // Proves that the API is enabled and files can be listed before anything changes.
         _ = try await DriveTransport.families(driveAPI)
         await leave(next: nil)
-        secrets.write(Self.tokenName, nil)
-        use(.drive, family: family.id)
+        try await become(family)
+        secrets.write(tokenName, nil)
+        use(.drive)
         set([Key.account: account])
-        try store.saveFamily(family)
         try connected()
     }
 
@@ -392,17 +413,52 @@ public actor Connection {
     }
 
     private func forget() async {
-        secrets.write(Self.tokenName, nil)
+        secrets.write(tokenName, nil)
         await tokens.forget()
         set([Key.account: nil])
-        use(.local, family: nil)
-        scheduler.stop()
+        use(.local)
+        // Other groups may still be shared.
+        let others = (try? store.groups()) ?? []
+        if !others.contains(where: { Self.kind(store, $0.id) != .local }) { scheduler.stop() }
+    }
+
+    /// What leaving the group and removing its trips would lose: nil when everything of them is
+    /// confirmed by the mailbox, otherwise how many things are not.
+    public func unsent() -> Int? {
+        do {
+            let trips = try store.trips(group: group).count
+            if kind == .local {
+                let waiting = try store.outbox(group: group)
+                return trips == 0 && waiting.isEmpty ? nil : max(trips, 1)
+            }
+            let engine = engine(InMemoryTransport())
+            try engine.prepare()
+            let count = try engine.pending()
+            return count == 0 ? nil : count
+        } catch {
+            return 1
+        }
+    }
+
+    /// Takes the group off this phone. Nothing is deleted from Drive, the server or other phones.
+    /// Returns false, changing nothing, when its trips were to be removed and not all of them is
+    /// confirmed yet.
+    public func leaveGroup(removeTrips: Bool) async -> Bool {
+        await lock()
+        defer { unlock() }
+        if removeTrips && unsent() != nil { return false }
+        await leave(next: nil)
+        await forget()
+        guard let pictures = try? store.removeGroup(group, removeTrips: removeTrips) else { return false }
+        for mediaId in pictures { files.delete(mediaId) }
+        changed()
+        return true
     }
 
     /// Gives up this phone's key of the server being left, so that it can be paired again later.
     /// Best effort: without network the key just stays unused on that server.
     private func leave(next: String?) async {
-        guard let old = server, kind == .server, old != next, let token = secrets.read(Self.tokenName) else { return }
+        guard let old = server, kind == .server, old != next, let token = secrets.read(tokenName) else { return }
         try? await serverAPI(old, token: token).revoke(store.deviceId)
     }
 
@@ -427,7 +483,7 @@ public actor Connection {
     }
 
     private func paired() throws -> ServerAPI {
-        guard let server, let token = secrets.read(Self.tokenName) else { throw SyncError(.unauthorized) }
+        guard let server, let token = secrets.read(tokenName) else { throw SyncError(.unauthorized) }
         return serverAPI(server, token: token)
     }
 
@@ -436,16 +492,17 @@ public actor Connection {
 
     /// A single use link to the family server.
     public func serverInvitation() async throws -> String {
-        guard let family = try store.family(), let server else { throw SyncError(.unauthorized) }
+        guard let found = try store.group(group), let server else { throw SyncError(.unauthorized) }
         let invite = try await paired().invite()
         // Built here: the server's own link is not trusted to say where to go.
-        return Invitation.webLink(family, server: ServerInvitation(url: server, code: invite.code))
+        return Invitation.webLink(
+            found.family, kind: found.kind, server: ServerInvitation(url: server, code: invite.code))
     }
 
     // MARK: Originals
 
     private func missingList() throws -> [(tripId: String, photo: Photo)] {
-        try store.trips().flatMap { trip in
+        try store.trips(group: group).flatMap { trip in
             (try store.tripState(trip.id)?.photos ?? []).compactMap { record in
                 guard let original = record.value.original,
                       !FileManager.default.fileExists(

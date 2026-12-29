@@ -149,22 +149,4 @@ private let trip = Trip(name: "Lisboa", startDate: "2026-10-09", endDate: "2026-
     }
 }
 
-@Suite struct FamilyStoreTests {
-    @Test func familySurvivesReopeningAndTripsStay() throws {
-        let path = FileManager.default.temporaryDirectory.appendingPathComponent("\(newID()).sqlite").path
-        defer { try? FileManager.default.removeItem(atPath: path) }
-        let tripId = newID()
-        do {
-            let store = try Store(path: path)
-            #expect(try store.family() == nil)
-            try store.put(
-                EntityType.trip, tripId: tripId, id: tripId,
-                Trip(name: "Viaje", startDate: "2026-01-01", endDate: "2026-01-02", baseCurrency: "EUR"))
-            try store.saveFamily(Family(id: "a", name: "Casa"))
-            try store.saveFamily(Family(id: "b", name: "Otra"))
-        }
-        let reopened = try Store(path: path)
-        #expect(try reopened.family() == Family(id: "b", name: "Otra"))
-        #expect(try reopened.trips().map(\.id) == [tripId])
-    }
-}
+
