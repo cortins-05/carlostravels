@@ -1,0 +1,95 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
+}
+
+android {
+    namespace = "com.cortins.carlostravels"
+    // 37.1: required by Compose 1.13 and the photo picker's location option.
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
+
+    defaultConfig {
+        applicationId = "com.cortins.carlostravels"
+        minSdk = 29
+        targetSdk = 37
+        versionCode = 1
+        versionName = "0.1.0"
+        // Real phones only; keeps the native map and OCR libraries from multiplying the APK size.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures { compose = true }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
+
+    lint {
+        abortOnError = true
+    }
+}
+
+ksp {
+    arg("room.generateKotlin", "true")
+}
+
+tasks.withType<Test>().configureEach {
+    // Screenshot tests always write their PNGs; -PshotsDir=... chooses where.
+    systemProperty("roborazzi.test.record", "true")
+    // Test vectors shared with the iOS app, read in place from the repository.
+    val vectors = rootProject.file("../docs/vectores")
+    systemProperty("vectorsDir", vectors.absolutePath)
+    inputs.dir(vectors).withPropertyName("sharedVectors").withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty(
+        "shotsDir",
+        providers.gradleProperty("shotsDir")
+            .getOrElse(layout.buildDirectory.dir("outputs/screenshots").get().asFile.absolutePath),
+    )
+    maxHeapSize = "2g"
+}
+
+dependencies {
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.compose.material3)
+    implementation(libs.activity.compose)
+    implementation(libs.photopicker)
+    implementation(libs.core.ktx)
+    implementation(libs.lifecycle.viewmodel.compose)
+    implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.lifecycle.process)
+    implementation(libs.navigation.compose)
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
+    implementation(libs.serialization.json)
+    implementation(libs.coroutines.android)
+    implementation(libs.exifinterface)
+    implementation(libs.zxing.core)
+    implementation(libs.play.code.scanner)
+    implementation(libs.maplibre)
+    implementation(libs.mlkit.genai.prompt)
+    implementation(libs.mlkit.text.recognition)
+
+    debugImplementation(libs.compose.ui.tooling)
+    debugImplementation(libs.compose.ui.test.manifest)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.compose.ui.test)
+    testImplementation(libs.test.core)
+    testImplementation(libs.test.ext.junit)
+    testImplementation(libs.coroutines.test)
+}

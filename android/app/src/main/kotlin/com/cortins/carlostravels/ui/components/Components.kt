@@ -1,0 +1,366 @@
+package com.cortins.carlostravels.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.cortins.carlostravels.R
+import com.cortins.carlostravels.domain.Dates
+import com.cortins.carlostravels.ui.theme.Palette
+import com.cortins.carlostravels.ui.theme.Type
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+
+@Composable
+fun ScreenTitle(
+    title: String,
+    subtitle: String?,
+    modifier: Modifier = Modifier,
+    size: Int = 32,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    Row(modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 14.dp, bottom = 10.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = Type.heading(size), color = Palette.Ink, modifier = Modifier.semantics { heading() })
+            if (subtitle != null) Text(subtitle, style = Type.small.copy(fontSize = Type.bold.fontSize * 0.9f), color = Palette.Muted)
+        }
+        actions()
+    }
+}
+
+@Composable
+fun IconAction(icon: ImageVector, description: String, onClick: () -> Unit, tint: Color = Palette.Teal) {
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) { Icon(icon, description, tint = tint) }
+}
+
+@Composable
+fun PrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    color: Color = Palette.Berry,
+    contentColor: Color = Palette.White,
+    enabled: Boolean = true,
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.heightIn(min = 50.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = contentColor),
+    ) {
+        if (icon != null) {
+            Icon(icon, null)
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(text, style = Type.bold, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 48.dp),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.Teal),
+        border = BorderStroke(2.dp, Palette.Teal),
+    ) {
+        if (icon != null) {
+            Icon(icon, null, Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(text, style = Type.bold, textAlign = TextAlign.Center)
+    }
+}
+
+/** A white photo print with a handwritten caption, slightly tilted and sometimes taped. */
+@Composable
+fun Polaroid(
+    mediaId: String,
+    caption: String,
+    description: String,
+    modifier: Modifier = Modifier,
+    rotation: Float = 0f,
+    taped: Boolean = false,
+    imageHeight: Dp = 120.dp,
+    captionSize: Int = 19,
+    onClick: (() -> Unit)? = null,
+) {
+    Box(modifier.rotate(rotation)) {
+        Column(
+            Modifier.shadow(6.dp, RectangleShape)
+                .background(Palette.White)
+                .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+                .padding(start = 7.dp, end = 7.dp, top = 7.dp, bottom = 2.dp),
+        ) {
+            MediaImage(mediaId, description, Modifier.fillMaxWidth().height(imageHeight))
+            Text(
+                caption,
+                style = Type.hand(captionSize),
+                color = Palette.Ink,
+                maxLines = 2,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (taped) {
+            Box(
+                Modifier.align(Alignment.TopCenter).offset(y = (-9).dp).rotate(-4f)
+                    .size(64.dp, 19.dp).background(Palette.Sun.copy(alpha = 0.9f)),
+            )
+        }
+    }
+}
+
+@Composable
+fun EmptyState(title: String, text: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(title, style = Type.heading(22), color = Palette.Ink, textAlign = TextAlign.Center)
+        Text(text, style = Type.body, color = Palette.Muted, textAlign = TextAlign.Center)
+    }
+}
+
+/** A full screen form that scrolls above the keyboard. */
+@Composable
+fun EditorScreen(
+    title: String,
+    onClose: () -> Unit,
+    onDelete: (() -> Unit)? = null,
+    deleteText: String = stringResource(R.string.delete_confirm_text),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxSize().background(Palette.Paper)
+            .windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconAction(AppIcons.Close, stringResource(R.string.close), onClose)
+            Text(
+                title,
+                style = Type.heading(24),
+                modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics { heading() },
+            )
+            if (onDelete != null) {
+                IconAction(AppIcons.Trash, stringResource(R.string.delete), { confirming = true }, Palette.Berry)
+            }
+        }
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            content = content,
+        )
+    }
+    if (confirming && onDelete != null) {
+        ConfirmDialog(
+            title = stringResource(R.string.delete_confirm_title),
+            text = deleteText,
+            confirm = stringResource(R.string.delete),
+            onConfirm = { confirming = false; onDelete() },
+            onDismiss = { confirming = false },
+        )
+    }
+}
+
+@Composable
+fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(text) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(confirm) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+fun Field(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    error: String? = null,
+    supporting: String? = null,
+    keyboard: KeyboardType = KeyboardType.Text,
+    singleLine: Boolean = true,
+    capitalization: KeyboardCapitalization = KeyboardCapitalization.Sentences,
+) {
+    val help = error ?: supporting
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        modifier = modifier.fillMaxWidth(),
+        isError = error != null,
+        supportingText = help?.let { { Text(it) } },
+        singleLine = singleLine,
+        minLines = if (singleLine) 1 else 4,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard, capitalization = capitalization),
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun <T> Chips(
+    label: String,
+    options: List<T>,
+    selected: (T) -> Boolean,
+    text: @Composable (T) -> String,
+    onClick: (T) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(label, style = Type.small, color = Palette.Muted)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            options.forEach { option ->
+                FilterChip(
+                    selected = selected(option),
+                    onClick = { onClick(option) },
+                    label = { Text(text(option), style = Type.small) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Palette.Teal,
+                        selectedLabelColor = Palette.White,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ColorPicker(selected: String, onSelect: (String) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Palette.members.forEachIndexed { index, hex ->
+            val description = stringResource(R.string.color_option, index + 1)
+            Box(
+                Modifier.size(52.dp)
+                    .clickable(role = Role.RadioButton) { onSelect(hex) }
+                    .semantics { contentDescription = description },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier.size(40.dp).background(Palette.parse(hex), CircleShape)
+                        .border(if (hex == selected) 4.dp else 0.dp, if (hex == selected) Palette.Sun else Color.Transparent, CircleShape),
+                )
+            }
+        }
+    }
+}
+
+/** A calendar day as a button that opens the date picker. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DateField(label: String, day: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    OutlinedButton(
+        onClick = { open = true },
+        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
+        shape = RoundedCornerShape(6.dp),
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            Text(label, style = Type.small, color = Palette.Muted)
+            Text(Dates.full(day), style = Type.bold, color = Palette.Ink)
+        }
+    }
+    if (open) {
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = runCatching {
+                LocalDate.parse(day).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            }.getOrNull(),
+        )
+        DatePickerDialog(
+            onDismissRequest = { open = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let {
+                        onChange(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString())
+                    }
+                    open = false
+                }) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.cancel)) } },
+        ) {
+            DatePicker(state)
+        }
+    }
+}
+
+/** The dashed ring of the place "stamp". */
+fun Modifier.dashedCircle(color: Color): Modifier = drawBehind {
+    drawCircle(
+        color = color,
+        radius = size.minDimension / 2 - 1.dp.toPx(),
+        style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))),
+    )
+}

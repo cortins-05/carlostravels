@@ -1,0 +1,21 @@
+# Android
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+*.aab
+
+# Secrets and signing
+*.jks
+*.keystore
+*.p12
+keystore.properties
+client_secret*.json
+google-services.json
+
+# IDE and OS
+.idea/
+*.iml
+.DS_Store

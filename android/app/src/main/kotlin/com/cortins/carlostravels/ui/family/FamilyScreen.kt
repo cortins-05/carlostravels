@@ -1,0 +1,235 @@
+package com.cortins.carlostravels.ui.family
+
+import android.content.ClipboardManager
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.cortins.carlostravels.R
+import com.cortins.carlostravels.domain.Family
+import com.cortins.carlostravels.domain.Invitation
+import com.cortins.carlostravels.ui.components.AppIcons
+import com.cortins.carlostravels.ui.components.Field
+import com.cortins.carlostravels.ui.components.IconAction
+import com.cortins.carlostravels.ui.components.PrimaryButton
+import com.cortins.carlostravels.ui.components.SecondaryButton
+import com.cortins.carlostravels.ui.theme.Palette
+import com.cortins.carlostravels.ui.theme.Type
+
+class FamilyActions(
+    val create: (String) -> Unit = {},
+    val join: (Family) -> Unit = {},
+    /** A link to be checked and confirmed. */
+    val receive: (String) -> Unit = {},
+    val dismiss: () -> Unit = {},
+    val scan: () -> Unit = {},
+    val share: (String) -> Unit = {},
+    val close: () -> Unit = {},
+)
+
+/**
+ * "Mi familia". While there is an [invitation] it shows only the question about it: nobody joins
+ * a family without seeing its name and saying yes.
+ */
+@Composable
+fun FamilyScreen(
+    family: Family?,
+    invitation: String?,
+    hasTrips: Boolean,
+    actions: FamilyActions,
+) {
+    BackHandler(onBack = if (invitation != null) actions.dismiss else actions.close)
+    Column(
+        Modifier.fillMaxSize().background(Palette.Paper)
+            .windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconAction(AppIcons.Close, stringResource(R.string.close), actions.close)
+            Text(
+                stringResource(R.string.family_title),
+                style = Type.heading(26),
+                modifier = Modifier.padding(start = 8.dp).semantics { heading() },
+            )
+        }
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (invitation != null) {
+                Question(family, invitation, hasTrips, actions)
+            } else {
+                Home(family, actions)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Home(family: Family?, actions: FamilyActions) {
+    var inviting by rememberSaveable { mutableStateOf(false) }
+    var pasting by rememberSaveable { mutableStateOf(false) }
+
+    Text(
+        stringResource(R.string.family_not_shared),
+        style = Type.bold,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Palette.Sun).padding(14.dp),
+    )
+    if (family == null) {
+        var name by rememberSaveable { mutableStateOf("") }
+        Text(stringResource(R.string.family_intro), style = Type.body, color = Palette.Muted)
+        Field(
+            name,
+            { if (it.codePointCount(0, it.length) <= Invitation.MAX_NAME_POINTS) name = it },
+            stringResource(R.string.family_name),
+            capitalization = KeyboardCapitalization.Words,
+        )
+        PrimaryButton(
+            stringResource(R.string.family_create),
+            onClick = { actions.create(name.trim()) },
+            enabled = Invitation.isValidName(name.trim()),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    } else {
+        Text(family.name, style = Type.heading(32))
+        if (inviting) {
+            val link = Invitation.https(family)
+            QrCode(link, stringResource(R.string.family_qr, family.name), Modifier.widthIn(max = 360.dp).fillMaxWidth())
+            Text(stringResource(R.string.family_invite_help), style = Type.body, color = Palette.Muted)
+            PrimaryButton(
+                stringResource(R.string.family_share),
+                onClick = { actions.share(link) },
+                icon = AppIcons.Share,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            PrimaryButton(
+                stringResource(R.string.family_invite),
+                onClick = { inviting = true },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+    Text(
+        stringResource(if (family == null) R.string.family_join else R.string.family_join_other),
+        style = Type.heading(20),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).semantics { heading() },
+    )
+    SecondaryButton(
+        stringResource(R.string.family_scan), actions.scan,
+        Modifier.fillMaxWidth(), icon = AppIcons.Camera,
+    )
+    SecondaryButton(stringResource(R.string.family_paste), { pasting = true }, Modifier.fillMaxWidth())
+    TextButton(onClick = actions.close) {
+        Text(stringResource(if (family == null) R.string.family_later else R.string.family_done), style = Type.bold)
+    }
+
+    if (pasting) {
+        PasteDialog(
+            onDone = {
+                pasting = false
+                actions.receive(it)
+            },
+            onDismiss = { pasting = false },
+        )
+    }
+}
+
+@Composable
+private fun PasteDialog(onDone: (String) -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var link by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.paste_title)) },
+        text = {
+            Column {
+                Field(
+                    link, { link = it.take(4096) }, stringResource(R.string.paste_label),
+                    keyboard = KeyboardType.Uri, capitalization = KeyboardCapitalization.None,
+                )
+                // The clipboard is only read when asked to.
+                TextButton(
+                    onClick = {
+                        val clipboard = context.getSystemService(ClipboardManager::class.java)
+                        val copied = clipboard?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)
+                        link = copied?.coerceToText(context)?.toString()?.take(4096) ?: link
+                    },
+                ) { Text(stringResource(R.string.paste_from_clipboard)) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onDone(link) }, enabled = link.isNotBlank()) {
+                Text(stringResource(R.string.next))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun Question(family: Family?, invitation: String, hasTrips: Boolean, actions: FamilyActions) {
+    when (val result = Invitation.parse(invitation)) {
+        is Invitation.Result.Rejected -> {
+            Text(stringResource(R.string.invitation_bad_title), style = Type.heading(24))
+            val reason = when (result.error) {
+                Invitation.Error.NOT_INVITATION -> R.string.invitation_not_one
+                Invitation.Error.VERSION -> R.string.invitation_version
+                else -> R.string.invitation_damaged
+            }
+            Text(stringResource(reason), style = Type.body)
+            PrimaryButton(stringResource(R.string.understood), actions.dismiss, Modifier.fillMaxWidth())
+        }
+
+        is Invitation.Result.Ok -> if (result.family.id == family?.id) {
+            Text(stringResource(R.string.join_already, family.name), style = Type.body)
+            PrimaryButton(stringResource(R.string.understood), actions.dismiss, Modifier.fillMaxWidth())
+        } else {
+            Text(
+                stringResource(R.string.join_question, result.family.name),
+                style = Type.heading(24),
+                modifier = Modifier.semantics { heading() },
+            )
+            if (family != null) Text(stringResource(R.string.join_current, family.name), style = Type.body)
+            if (family != null || hasTrips) Text(stringResource(R.string.join_shared), style = Type.body)
+            Text(stringResource(R.string.join_not_a_key), style = Type.body, color = Palette.Muted)
+            Text(stringResource(R.string.family_not_shared), style = Type.body, color = Palette.Muted)
+            PrimaryButton(
+                stringResource(R.string.join_confirm),
+                onClick = { actions.join(result.family) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            SecondaryButton(stringResource(R.string.cancel), actions.dismiss, Modifier.fillMaxWidth())
+        }
+    }
+}

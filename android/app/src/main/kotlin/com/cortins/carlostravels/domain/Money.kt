@@ -1,0 +1,102 @@
+package com.cortins.carlostravels.domain
+
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.text.NumberFormat
+import java.util.Currency
+import java.util.Locale
+
+/**
+ * Money is always a whole number of minor units. The decimals come from this ISO 4217 table,
+ * not from the platform, so that every phone agrees.
+ */
+object Money {
+    private val zeroDecimals = setOf(
+        "BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PYG", "RWF",
+        "UGX", "UYI", "VND", "VUV", "XAF", "XOF", "XPF",
+    )
+    private val threeDecimals = setOf("BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND")
+    private val fourDecimals = setOf("CLF", "UYW")
+    private val spain = Locale.forLanguageTag("es-ES")
+    private const val MAX_MINOR = 1_000_000_000_000_000L
+
+    fun decimals(currency: String): Int = when (currency) {
+        in zeroDecimals -> 0
+        in threeDecimals -> 3
+        in fourDecimals -> 4
+        else -> 2
+    }
+
+    fun isCurrency(code: String): Boolean =
+        code.length == 3 && runCatching { Currency.getInstance(code) }.isSuccess
+
+    /**
+     * Parses what a person types: "12,50", "12.50" or "1.234,56". Returns null when the text
+     * is not a non-negative amount that fits the currency.
+     */
+    fun parse(text: String, currency: String): Long? {
+        val decimals = decimals(currency)
+        val clean = text.filterNot { it.isWhitespace() || it == '\u00a0' }
+        if (clean.isEmpty() || clean.any { !it.isDigit() && it != ',' && it != '.' }) return null
+        val lastComma = clean.lastIndexOf(',')
+        val lastDot = clean.lastIndexOf('.')
+        val normalized = when {
+            lastComma >= 0 && lastDot >= 0 -> {
+                val decimal = if (lastComma > lastDot) ',' else '.'
+                val grouping = if (decimal == ',') '.' else ','
+                clean.replace(grouping.toString(), "").replace(decimal, '.')
+            }
+            lastComma >= 0 -> clean.replace(',', '.')
+            // "1.234" is one thousand two hundred and thirty four for a two-decimal currency.
+            lastDot >= 0 && decimals != 3 && Regex("""[1-9]\d{0,2}(\.\d{3})+""").matches(clean) ->
+                clean.replace(".", "")
+            else -> clean
+        }
+        if (normalized.count { it == '.' } > 1) return null
+        val value = normalized.toBigDecimalOrNull() ?: return null
+        if (value.stripTrailingZeros().scale() > decimals) return null
+        val minor = value.movePointRight(decimals)
+        if (minor > BigDecimal.valueOf(MAX_MINOR)) return null
+        return minor.toBigInteger().toLong()
+    }
+
+    fun parseRate(text: String): String? {
+        val value = text.trim().replace(',', '.').toBigDecimalOrNull() ?: return null
+        if (value.signum() <= 0 || value.precision() > 18 || value.scale() > 12) return null
+        return value.stripTrailingZeros().toPlainString()
+    }
+
+    /** Converts to minor units of the base currency, rounding half up. */
+    fun toBase(amountMinor: Long, currency: String, rateToBase: String, baseCurrency: String): Long {
+        val rate = if (currency == baseCurrency) BigDecimal.ONE else BigDecimal(rateToBase)
+        return BigDecimal.valueOf(amountMinor)
+            .movePointLeft(decimals(currency))
+            .multiply(rate)
+            .movePointRight(decimals(baseCurrency))
+            .setScale(0, RoundingMode.HALF_UP)
+            .longValueExact()
+    }
+
+    /** Plain number for an input field: "12,50". */
+    fun toInput(amountMinor: Long, currency: String): String =
+        BigDecimal.valueOf(amountMinor).movePointLeft(decimals(currency))
+            .toPlainString().replace('.', ',')
+
+    fun format(amountMinor: Long, currency: String): String {
+        val format = NumberFormat.getCurrencyInstance(spain)
+        if (isCurrency(currency)) format.currency = Currency.getInstance(currency)
+        val digits = decimals(currency)
+        format.minimumFractionDigits = digits
+        format.maximumFractionDigits = digits
+        return format.format(BigDecimal.valueOf(amountMinor).movePointLeft(digits))
+    }
+
+    /** Like [format] without the currency symbol, for the columns of the bill. */
+    fun formatNumber(amountMinor: Long, currency: String): String {
+        val digits = decimals(currency)
+        val format = NumberFormat.getNumberInstance(spain)
+        format.minimumFractionDigits = digits
+        format.maximumFractionDigits = digits
+        return format.format(BigDecimal.valueOf(amountMinor).movePointLeft(digits))
+    }
+}

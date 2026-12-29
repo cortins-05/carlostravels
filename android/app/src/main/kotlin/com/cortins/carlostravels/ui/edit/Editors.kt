@@ -1,0 +1,206 @@
+package com.cortins.carlostravels.ui.edit
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import com.cortins.carlostravels.R
+import com.cortins.carlostravels.domain.Dates
+import com.cortins.carlostravels.domain.Note
+import com.cortins.carlostravels.domain.Photo
+import com.cortins.carlostravels.domain.Place
+import com.cortins.carlostravels.ui.components.AppIcons
+import com.cortins.carlostravels.ui.components.DateField
+import com.cortins.carlostravels.ui.components.EditorScreen
+import com.cortins.carlostravels.ui.components.Field
+import com.cortins.carlostravels.ui.components.MediaImage
+import com.cortins.carlostravels.ui.components.PrimaryButton
+import com.cortins.carlostravels.ui.components.SecondaryButton
+import com.cortins.carlostravels.ui.map.GeoPoint
+import com.cortins.carlostravels.ui.map.LocationPicker
+import com.cortins.carlostravels.ui.map.coordinates
+import com.cortins.carlostravels.ui.openInMaps
+import com.cortins.carlostravels.ui.theme.Palette
+import com.cortins.carlostravels.ui.theme.Type
+
+@Composable
+fun NoteEditor(
+    initial: Note,
+    editing: Boolean,
+    onSave: (Note) -> Unit,
+    onDelete: (() -> Unit)?,
+    onClose: () -> Unit,
+) {
+    var text by rememberSaveable { mutableStateOf(initial.text) }
+    var day by rememberSaveable { mutableStateOf(initial.day) }
+    BackHandler(onBack = onClose)
+    EditorScreen(stringResource(if (editing) R.string.edit_note else R.string.new_note), onClose, onDelete) {
+        Field(text, { text = it.take(2000) }, stringResource(R.string.note_text), singleLine = false)
+        DateField(stringResource(R.string.day), day, { day = it })
+        PrimaryButton(
+            stringResource(R.string.save),
+            onClick = {
+                val createdAt = if (day == initial.day) initial.createdAt else Dates.onDay(day, initial.createdAt)
+                onSave(initial.copy(text = text.trim(), day = day, createdAt = createdAt))
+            },
+            enabled = text.isNotBlank(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** A place being written; [initial] has NaN coordinates until a point is chosen. */
+@Composable
+fun PlaceEditor(
+    initial: Place,
+    editing: Boolean,
+    near: GeoPoint?,
+    onSave: (Place) -> Unit,
+    onDelete: (() -> Unit)?,
+    onClose: () -> Unit,
+) {
+    var name by rememberSaveable { mutableStateOf(initial.name) }
+    var comment by rememberSaveable { mutableStateOf(initial.comment.orEmpty()) }
+    var day by rememberSaveable { mutableStateOf(initial.day) }
+    var position by rememberSaveable {
+        mutableStateOf(GeoPoint(initial.lat, initial.lng).takeIf { it.isValid }?.let(::coordinates).orEmpty())
+    }
+    var picking by rememberSaveable { mutableStateOf(false) }
+    val point = GeoPoint.parse(position)
+    val context = LocalContext.current
+
+    if (picking) {
+        LocationPicker(point, near, { position = coordinates(it); picking = false }, { picking = false })
+        return
+    }
+    BackHandler(onBack = onClose)
+    EditorScreen(stringResource(if (editing) R.string.edit_place else R.string.new_place), onClose, onDelete) {
+        Field(name, { name = it.take(80) }, stringResource(R.string.place_name))
+        Text(
+            if (point == null) stringResource(R.string.location_missing) else stringResource(R.string.location_set, position),
+            style = Type.small, color = Palette.Muted,
+        )
+        SecondaryButton(
+            stringResource(if (point == null) R.string.pick_on_map else R.string.change_on_map),
+            { picking = true }, icon = AppIcons.Pin,
+        )
+        if (point != null) {
+            SecondaryButton(stringResource(R.string.open_in_maps), { openInMaps(context, point.lat, point.lng) })
+        }
+        Field(comment, { comment = it.take(500) }, stringResource(R.string.place_comment))
+        DateField(stringResource(R.string.day), day, { day = it })
+        PrimaryButton(
+            stringResource(R.string.save),
+            onClick = {
+                val at = point ?: return@PrimaryButton
+                val visitedAt = if (day == initial.day) initial.visitedAt else Dates.onDay(day, initial.visitedAt)
+                onSave(
+                    initial.copy(
+                        name = name.trim(), lat = at.lat, lng = at.lng, day = day, visitedAt = visitedAt,
+                        comment = comment.trim().ifEmpty { null },
+                    ),
+                )
+            },
+            enabled = name.isNotBlank() && point != null,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** What this phone has of a photo's original. */
+enum class OriginalState { NONE, MISSING, PRESENT }
+
+@Composable
+fun PhotoEditor(
+    initial: Photo,
+    author: String,
+    original: OriginalState,
+    near: GeoPoint?,
+    onViewOriginal: () -> Unit,
+    onSaveOriginal: () -> Unit,
+    onSave: (Photo) -> Unit,
+    onDelete: () -> Unit,
+    onClose: () -> Unit,
+) {
+    var caption by rememberSaveable { mutableStateOf(initial.caption.orEmpty()) }
+    var day by rememberSaveable { mutableStateOf(initial.day) }
+    var position by rememberSaveable {
+        val lat = initial.lat
+        val lng = initial.lng
+        mutableStateOf(if (lat != null && lng != null) coordinates(GeoPoint(lat, lng)) else "")
+    }
+    var picking by rememberSaveable { mutableStateOf(false) }
+    val point = GeoPoint.parse(position)
+    val context = LocalContext.current
+
+    if (picking) {
+        LocationPicker(point, near, { position = coordinates(it); picking = false }, { picking = false })
+        return
+    }
+    BackHandler(onBack = onClose)
+    EditorScreen(stringResource(R.string.photo), onClose, onDelete) {
+        val ratio = if (initial.width > 0 && initial.height > 0) initial.width.toFloat() / initial.height else 1f
+        MediaImage(
+            initial.mediaId,
+            initial.caption ?: stringResource(R.string.photo_of, author),
+            Modifier.fillMaxWidth().aspectRatio(ratio.coerceIn(0.6f, 2f)),
+            full = true,
+            contentScale = ContentScale.Fit,
+        )
+        Text(
+            "$author · ${Dates.full(initial.day)} · ${Dates.time(initial.takenAt)}",
+            style = Type.small, color = Palette.Muted,
+        )
+        when (original) {
+            OriginalState.PRESENT -> {
+                SecondaryButton(stringResource(R.string.view_original), onViewOriginal, icon = AppIcons.Image)
+                SecondaryButton(stringResource(R.string.save_original), onSaveOriginal)
+                initial.original?.let {
+                    val size = android.text.format.Formatter.formatShortFileSize(context, it.bytes)
+                    Text(
+                        stringResource(R.string.original_info, "${it.ext.uppercase()} · $size"),
+                        style = Type.small, color = Palette.Muted,
+                    )
+                }
+            }
+            OriginalState.MISSING -> Text(stringResource(R.string.original_missing), style = Type.small, color = Palette.Muted)
+            OriginalState.NONE -> Text(stringResource(R.string.original_none), style = Type.small, color = Palette.Muted)
+        }
+        Field(caption, { caption = it.take(120) }, stringResource(R.string.caption), capitalization = KeyboardCapitalization.Sentences)
+        DateField(stringResource(R.string.day), day, { day = it })
+        if (point == null) {
+            Text(stringResource(R.string.no_location), style = Type.small, color = Palette.Muted)
+            SecondaryButton(stringResource(R.string.add_location), { picking = true }, icon = AppIcons.Pin)
+        } else {
+            Text(stringResource(R.string.location_set, position), style = Type.small, color = Palette.Muted)
+            SecondaryButton(stringResource(R.string.change_on_map), { picking = true }, icon = AppIcons.Pin)
+            SecondaryButton(stringResource(R.string.open_in_maps), { openInMaps(context, point.lat, point.lng) })
+            SecondaryButton(stringResource(R.string.remove_location), { position = "" })
+        }
+        PrimaryButton(
+            stringResource(R.string.save),
+            onClick = {
+                onSave(
+                    initial.copy(
+                        caption = caption.trim().ifEmpty { null },
+                        day = day,
+                        takenAt = if (day == initial.day) initial.takenAt else Dates.onDay(day, initial.takenAt),
+                        lat = point?.lat,
+                        lng = point?.lng,
+                    ),
+                )
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}

@@ -1,0 +1,242 @@
+package com.cortins.carlostravels.ui
+
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.cortins.carlostravels.AppContainer
+import com.cortins.carlostravels.R
+import com.cortins.carlostravels.UiEvent
+import com.cortins.carlostravels.data.newId
+import com.cortins.carlostravels.domain.Family
+import com.cortins.carlostravels.ui.components.CachingMediaSource
+import com.cortins.carlostravels.ui.components.LocalMedia
+import com.cortins.carlostravels.ui.family.FamilyActions
+import com.cortins.carlostravels.ui.family.FamilyScreen
+import com.cortins.carlostravels.ui.map.LocalMapRenderer
+import com.cortins.carlostravels.ui.map.MapLibreRenderer
+import com.cortins.carlostravels.ui.theme.CarlosTravelsTheme
+import com.cortins.carlostravels.ui.trip.TripRoute
+import com.cortins.carlostravels.ui.trips.MemberDraft
+import com.cortins.carlostravels.ui.trips.OnboardingScreen
+import com.cortins.carlostravels.ui.trips.TripDraft
+import com.cortins.carlostravels.ui.trips.TripFormScreen
+import com.cortins.carlostravels.ui.trips.TripListScreen
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import java.io.File
+import java.time.LocalDate
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+
+private object Routes {
+    const val TRIPS = "trips"
+    const val NEW_TRIP = "new-trip"
+    const val PROFILE = "profile"
+    const val FAMILY = "family"
+    const val TRIP = "trip/{tripId}"
+    fun trip(id: String) = "trip/$id"
+}
+
+@Composable
+fun AppRoot(container: AppContainer) {
+    val media = remember { CachingMediaSource(container.images::thumbnail, container.images::file) }
+    val map = remember { MapLibreRenderer(container.images::thumbnail) }
+    CarlosTravelsTheme {
+        CompositionLocalProvider(LocalMedia provides media, LocalMapRenderer provides map) {
+            val profile by container.settings.profile.collectAsStateWithLifecycle()
+            var offerFamily by rememberSaveable { mutableStateOf(false) }
+            if (profile == null) {
+                OnboardingScreen(
+                    null,
+                    onDone = {
+                        offerFamily = true
+                        container.settings.saveProfile(it)
+                    },
+                )
+            } else {
+                Navigation(container, offerFamily) { offerFamily = false }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Navigation(container: AppContainer, offerFamily: Boolean, onFamilyOffered: () -> Unit) {
+    val navigation = rememberNavController()
+    val snackbars = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
+    var receiptToOpen by rememberSaveable { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(container) {
+        container.events.receiveAsFlow().collect { event ->
+            when (event) {
+                is UiEvent.Message -> scope.launch {
+                    snackbars.showSnackbar(resources.getString(event.text, *event.args.toTypedArray()))
+                }
+                is UiEvent.PhotosFailed -> scope.launch {
+                    snackbars.showSnackbar(
+                        resources.getQuantityString(R.plurals.import_failed, event.count, event.count),
+                    )
+                }
+                is UiEvent.Share -> share(context, event.file)
+                is UiEvent.OpenReceipt -> receiptToOpen = event.receiptId
+            }
+        }
+    }
+
+    val invitation by container.invitation.collectAsStateWithLifecycle()
+    // After the graph exists: the first run offers the family, and an invitation always opens it.
+    val current = navigation.currentBackStackEntryAsState().value?.destination?.route
+    LaunchedEffect(current, offerFamily, invitation) {
+        if (current != null && (offerFamily || invitation != null)) {
+            if (current != Routes.FAMILY) navigation.navigate(Routes.FAMILY) { launchSingleTop = true }
+            if (offerFamily) onFamilyOffered()
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        NavHost(navigation, startDestination = Routes.TRIPS) {
+            composable(Routes.TRIPS) {
+                val trips by remember { container.repository.trips() }.collectAsStateWithLifecycle(emptyList())
+                val family by container.settings.family.collectAsStateWithLifecycle()
+                TripListScreen(
+                    trips,
+                    familyName = family?.name,
+                    onFamily = { navigation.navigate(Routes.FAMILY) },
+                    onOpen = { navigation.navigate(Routes.trip(it)) },
+                    onNew = { navigation.navigate(Routes.NEW_TRIP) },
+                    onProfile = { navigation.navigate(Routes.PROFILE) },
+                )
+            }
+            composable(Routes.FAMILY) {
+                val family by container.settings.family.collectAsStateWithLifecycle()
+                val trips by remember { container.repository.trips() }.collectAsStateWithLifecycle(emptyList())
+                FamilyScreen(
+                    family = family,
+                    invitation = invitation,
+                    hasTrips = trips.isNotEmpty(),
+                    actions = FamilyActions(
+                        create = { container.settings.saveFamily(Family(newId(), it)) },
+                        join = {
+                            container.settings.saveFamily(it)
+                            container.dismissInvitation()
+                        },
+                        receive = container::receiveInvitation,
+                        dismiss = container::dismissInvitation,
+                        scan = {
+                            scanInvitation(context, container::receiveInvitation) {
+                                scope.launch { snackbars.showSnackbar(resources.getString(R.string.scan_failed)) }
+                            }
+                        },
+                        share = { shareText(context, it) },
+                        close = {
+                            container.dismissInvitation()
+                            navigation.popBackStack()
+                        },
+                    ),
+                )
+            }
+            composable(Routes.PROFILE) {
+                val myProfile by container.settings.profile.collectAsStateWithLifecycle()
+                val close: () -> Unit = { navigation.popBackStack() }
+                OnboardingScreen(
+                    myProfile,
+                    onDone = { container.settings.saveProfile(it); close() },
+                    onClose = close,
+                )
+            }
+            composable(Routes.NEW_TRIP) {
+                val myProfile by container.settings.profile.collectAsStateWithLifecycle()
+                val me = myProfile ?: return@composable
+                val today = LocalDate.now()
+                var saving by remember { mutableStateOf(false) }
+                TripFormScreen(
+                    initial = TripDraft(
+                        "", today.toString(), today.plusDays(3).toString(), "EUR",
+                        listOf(MemberDraft(null, me.name, me.color, isMe = true)),
+                    ),
+                    editing = false,
+                    currencyLocked = false,
+                    onSave = { draft ->
+                        // A second tap must not create a second trip.
+                        if (!saving) {
+                            saving = true
+                            scope.launch {
+                                val id = container.saveTrip(null, draft)
+                                navigation.popBackStack()
+                                navigation.navigate(Routes.trip(id))
+                            }
+                        }
+                    },
+                    onDelete = null,
+                    onClose = { navigation.popBackStack() },
+                )
+            }
+            composable(Routes.TRIP) { entry ->
+                val tripId = entry.arguments?.getString("tripId") ?: return@composable
+                TripRoute(
+                    container, tripId,
+                    receiptToOpen = receiptToOpen,
+                    onReceiptOpened = { receiptToOpen = null },
+                    onLeave = { navigation.popBackStack(Routes.TRIPS, inclusive = false) },
+                )
+            }
+        }
+        SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp))
+    }
+}
+
+private fun scanInvitation(context: Context, onRead: (String) -> Unit, onUnavailable: () -> Unit) {
+    val options = GmsBarcodeScannerOptions.Builder()
+        .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+        .enableAutoZoom()
+        .build()
+    // Play services shows its own camera screen, so the app needs no camera permission.
+    GmsBarcodeScanning.getClient(context, options).startScan()
+        .addOnSuccessListener { onRead(it.rawValue.orEmpty()) }
+        .addOnFailureListener { onUnavailable() }
+}
+
+private fun shareText(context: Context, text: String) {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+    context.startActivity(Intent.createChooser(send, context.getString(R.string.invite_chooser)))
+}
+
+private fun share(context: Context, file: File) {
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+    val send = Intent(Intent.ACTION_SEND)
+        .setType("application/pdf")
+        .putExtra(Intent.EXTRA_STREAM, uri)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    send.clipData = ClipData.newRawUri(null, uri)
+    context.startActivity(Intent.createChooser(send, context.getString(R.string.share_chooser)))
+}

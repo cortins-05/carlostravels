@@ -1,0 +1,313 @@
+package com.cortins.carlostravels.ui.expenses
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.cortins.carlostravels.R
+import com.cortins.carlostravels.domain.Dates
+import com.cortins.carlostravels.domain.Ledger
+import com.cortins.carlostravels.domain.Money
+import com.cortins.carlostravels.domain.PendingReceipt
+import com.cortins.carlostravels.domain.TripState
+import com.cortins.carlostravels.receipts.ModelStatus
+import com.cortins.carlostravels.ui.components.AppIcons
+import com.cortins.carlostravels.ui.components.EmptyState
+import com.cortins.carlostravels.ui.components.MediaImage
+import com.cortins.carlostravels.ui.components.PrimaryButton
+import com.cortins.carlostravels.ui.components.ScreenTitle
+import com.cortins.carlostravels.ui.components.SecondaryButton
+import com.cortins.carlostravels.ui.theme.Palette
+import com.cortins.carlostravels.ui.theme.Type
+
+data class ReaderUi(
+    val status: ModelStatus = ModelStatus.UNAVAILABLE,
+    /** Megabytes downloaded so far, while downloading. */
+    val downloadedBytes: Long? = null,
+    /** Ticket being read right now because this phone just photographed it. */
+    val reading: String? = null,
+)
+
+class ExpensesActions(
+    val openExpense: (String) -> Unit = {},
+    val addManual: () -> Unit = {},
+    val photograph: () -> Unit = {},
+    val chooseReceipt: () -> Unit = {},
+    val review: (String) -> Unit = {},
+    val fillByHand: (String) -> Unit = {},
+    val downloadModel: () -> Unit = {},
+)
+
+@Composable
+fun ExpensesScreen(state: TripState, reader: ReaderUi, actions: ExpensesActions, modifier: Modifier = Modifier) {
+    val base = state.trip.value.baseCurrency
+    val totals = state.totals
+    val someone = stringResource(R.string.someone)
+    fun name(id: String) = state.membersById[id]?.name ?: someone
+
+    Column(modifier.fillMaxSize()) {
+        ScreenTitle(
+            stringResource(R.string.expenses_title),
+            if (totals.perPersonMinor != null) {
+                stringResource(R.string.shared_by_all, state.members.size)
+            } else {
+                stringResource(R.string.shared_by_some)
+            },
+        )
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (state.duplicatedReceipts.isNotEmpty()) {
+                item(key = "duplicates") {
+                    Text(
+                        stringResource(R.string.duplicate_warning),
+                        style = Type.bold, color = Palette.White,
+                        modifier = Modifier.fillMaxWidth().background(Palette.Berry, RoundedCornerShape(8.dp)).padding(12.dp),
+                    )
+                }
+            }
+            if (state.expenses.isEmpty()) {
+                item(key = "empty") {
+                    EmptyState(stringResource(R.string.expenses_empty_title), stringResource(R.string.expenses_empty_text))
+                }
+            } else {
+                item(key = "bill") { Bill(state, ::name, actions.openExpense) }
+                item(key = "settle") {
+                    Column(
+                        Modifier.fillMaxWidth().rotate(-0.4f).background(Palette.Sun).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.settle_title),
+                            style = Type.heading(19),
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        if (totals.transfers.isEmpty()) Text(stringResource(R.string.settle_nothing), style = Type.body)
+                        val gives = stringResource(R.string.gives_to)
+                        totals.transfers.forEach { transfer ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    transferText(name(transfer.fromId), gives, name(transfer.toId)),
+                                    style = Type.body, modifier = Modifier.weight(1f),
+                                )
+                                Text(Money.format(transfer.amountMinor, base), style = Type.bold)
+                            }
+                        }
+                    }
+                }
+            }
+            if (state.pending.isNotEmpty()) {
+                item(key = "pending-title") {
+                    Column {
+                        Text(
+                            stringResource(R.string.pending_title),
+                            style = Type.heading(20),
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        Text(
+                            pluralStringResource(R.plurals.pending_not_counted, state.pending.size, state.pending.size),
+                            style = Type.small, color = Palette.Muted,
+                        )
+                    }
+                }
+                items(state.pending, key = { it.receipt.id }) { pending ->
+                    PendingCard(pending, name(pending.receipt.value.authorId), reader.reading == pending.receipt.id, actions)
+                }
+            }
+            if (reader.status == ModelStatus.DOWNLOADABLE || reader.status == ModelStatus.DOWNLOADING) {
+                item(key = "model") { ModelCard(reader, actions.downloadModel) }
+            }
+            item(key = "more") {
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SecondaryButton(stringResource(R.string.add_expense_manual), actions.addManual, icon = AppIcons.Plus)
+                    SecondaryButton(stringResource(R.string.choose_receipt), actions.chooseReceipt, icon = AppIcons.Image)
+                }
+            }
+        }
+        PrimaryButton(
+            stringResource(R.string.photograph_receipt),
+            onClick = actions.photograph,
+            icon = AppIcons.Camera,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 8.dp),
+        )
+    }
+}
+
+private fun transferText(from: String, gives: String, to: String): AnnotatedString = buildAnnotatedString {
+    val strong = SpanStyle(fontWeight = FontWeight.ExtraBold)
+    withStyle(strong) { append(from) }
+    append(" $gives ")
+    withStyle(strong) { append(to) }
+}
+
+private fun Modifier.dottedLineBelow(): Modifier = drawBehind {
+    drawLine(
+        Palette.Dotted,
+        Offset(0f, size.height),
+        Offset(size.width, size.height),
+        strokeWidth = 1.5.dp.toPx(),
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 3.dp.toPx())),
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Bill(state: TripState, name: (String) -> String, onOpen: (String) -> Unit) {
+    val base = state.trip.value.baseCurrency
+    val totals = state.totals
+    Column(
+        Modifier.fillMaxWidth().shadow(6.dp, RectangleShape).background(Palette.White)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(
+                stringResource(R.string.trip_total), style = Type.bold,
+                modifier = Modifier.align(Alignment.CenterVertically),
+            )
+            Text(Money.format(totals.totalMinor, base), style = Type.heading(36))
+        }
+        totals.perPersonMinor?.let {
+            Text(stringResource(R.string.per_person, Money.format(it, base)), style = Type.small, color = Palette.Muted)
+        }
+        state.expenses.forEach { expense ->
+            // Each line opens its expense, so it is a full 48 dp target.
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).dottedLineBelow()
+                    .clickable(role = Role.Button) { onOpen(expense.id) },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append(Dates.short(expense.value.day)) }
+                        append(" · ${expense.value.title}")
+                    },
+                    style = Type.body.copy(fontSize = 14.sp),
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    "${name(expense.value.payerId)} · " +
+                        Money.formatNumber(Ledger.baseAmount(expense.value, base), base),
+                    style = Type.bold.copy(fontSize = 14.sp),
+                )
+            }
+        }
+        FlowRow(
+            Modifier.fillMaxWidth().padding(top = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            state.members.forEach { member ->
+                Column(Modifier.padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        stringResource(R.string.paid_by, member.value.name),
+                        style = Type.small, color = Palette.Muted, textAlign = TextAlign.Center,
+                    )
+                    Text(Money.formatNumber(totals.paidByMember[member.id] ?: 0L, base), style = Type.bold)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PendingCard(pending: PendingReceipt, author: String, readingNow: Boolean, actions: ExpensesActions) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Palette.White).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(56.dp)) {
+                MediaImage(pending.receipt.value.mediaId, stringResource(R.string.receipt_image), Modifier.fillMaxSize())
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.receipt_of, author, Dates.short(pending.receipt.value.day)),
+                    style = Type.bold,
+                )
+                Text(
+                    stringResource(
+                        when {
+                            readingNow -> R.string.pending_reading
+                            pending.state == PendingReceipt.State.READY -> R.string.pending_ready
+                            pending.state == PendingReceipt.State.FAILED -> R.string.pending_failed
+                            else -> R.string.pending_waiting
+                        },
+                    ),
+                    style = Type.small,
+                    color = if (pending.state == PendingReceipt.State.READY) Palette.Teal else Palette.Muted,
+                )
+            }
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (pending.state == PendingReceipt.State.READY) {
+                PrimaryButton(stringResource(R.string.review_receipt), { actions.review(pending.receipt.id) }, color = Palette.Teal)
+            }
+            SecondaryButton(stringResource(R.string.fill_by_hand), { actions.fillByHand(pending.receipt.id) })
+        }
+    }
+}
+
+@Composable
+private fun ModelCard(reader: ReaderUi, onDownload: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Palette.Sky).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        val downloading = reader.downloadedBytes != null || reader.status == ModelStatus.DOWNLOADING
+        if (downloading) {
+            val megabytes = reader.downloadedBytes?.let { "${it / (1024 * 1024)} MB" }.orEmpty()
+            Text(stringResource(R.string.model_downloading, megabytes), style = Type.bold)
+        } else {
+            Text(stringResource(R.string.model_downloadable), style = Type.body)
+            SecondaryButton(stringResource(R.string.model_download), onDownload)
+        }
+    }
+}

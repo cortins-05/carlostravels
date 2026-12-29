@@ -1,0 +1,253 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Carlos Travels</string>
+
+    <string name="save">Guardar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="delete">Borrar</string>
+    <string name="close">Cerrar</string>
+    <string name="retry">Reintentar</string>
+    <string name="delete_confirm_title">¿Borrar?</string>
+    <string name="delete_confirm_text">Dejará de verse en el viaje.</string>
+    <string name="delete_trip_confirm_text">El viaje y todo lo que contiene dejarán de verse.</string>
+    <string name="required_field">Falta este dato</string>
+
+    <string name="onboarding_title">Hola, viajero</string>
+    <string name="onboarding_text">Así te verán los demás en el diario y en las cuentas.</string>
+    <string name="your_name">Tu nombre</string>
+    <string name="your_color">Tu color</string>
+    <string name="start">Empezar</string>
+    <string name="color_option">Color %1$d</string>
+    <string name="profile">Tu nombre y color</string>
+
+    <string name="trips_title">Vuestros viajes</string>
+    <string name="trips_empty_title">Todavía no hay viajes</string>
+    <string name="trips_empty_text">Cread el primero y empezad a llenar el cuaderno.</string>
+    <string name="new_trip">Nuevo viaje</string>
+    <string name="edit_trip">Editar viaje</string>
+    <string name="trip_name">Nombre del viaje</string>
+    <string name="start_date">Empieza</string>
+    <string name="end_date">Termina</string>
+    <string name="end_before_start">La fecha final es anterior a la inicial</string>
+    <string name="trip_too_long">Un viaje puede durar como mucho un año</string>
+    <string name="base_currency">Moneda de las cuentas</string>
+    <string name="base_currency_locked">No se puede cambiar: ya hay gastos apuntados.</string>
+    <string name="invalid_currency">Escribe un código de moneda válido, como EUR o USD</string>
+    <string name="travellers">Quién viaja</string>
+    <string name="add_traveller">Añadir persona</string>
+    <string name="traveller_name">Nombre</string>
+    <string name="you">(tú)</string>
+    <string name="remove_person">Quitar a %1$s</string>
+    <string name="person_in_use">Tiene gastos apuntados y no se puede quitar.</string>
+
+    <string name="tab_diary">Diario</string>
+    <string name="tab_map">Mapa</string>
+    <string name="tab_expenses">Gastos</string>
+    <string name="tab_memory">Recuerdo</string>
+    <string name="all_trips">Todos los viajes</string>
+
+    <string name="page_of">página %1$d de %2$d</string>
+    <string name="day_in">%1$s en %2$s</string>
+    <string name="add_to_diary">Añadir al diario</string>
+    <string name="diary_empty_title">Página en blanco</string>
+    <string name="diary_empty_text">Añade una foto, una nota, un lugar o un gasto de este día.</string>
+    <string name="note_by">Nota de %1$s · %2$s</string>
+    <string name="place_by">Lugar añadido por %1$s · %2$s</string>
+    <string name="paid_by_shared">Pagó %1$s · entre %2$d</string>
+    <string name="photo_of">Foto de %1$s</string>
+    <string name="photo_caption_line">%1$s · %2$s</string>
+    <string name="someone">alguien</string>
+
+    <string name="add_photo">Foto</string>
+    <string name="add_note">Nota</string>
+    <string name="add_place">Lugar</string>
+    <string name="add_expense">Gasto</string>
+    <string name="take_photo">Hacer una foto</string>
+    <string name="choose_photos">Elegir de la galería</string>
+    <string name="importing">Guardando fotos: %1$d de %2$d</string>
+    <plurals name="import_failed">
+        <item quantity="one">No se ha podido guardar %d foto</item>
+        <item quantity="other">No se han podido guardar %d fotos</item>
+    </plurals>
+    <string name="no_camera">No se ha encontrado ninguna cámara</string>
+
+    <string name="new_note">Nueva nota</string>
+    <string name="edit_note">Editar nota</string>
+    <string name="note_text">¿Qué ha pasado?</string>
+    <string name="new_place">Nuevo lugar</string>
+    <string name="edit_place">Editar lugar</string>
+    <string name="place_name">Nombre del lugar</string>
+    <string name="place_comment">Comentario (opcional)</string>
+    <string name="pick_on_map">Marcar en el mapa</string>
+    <string name="change_on_map">Cambiar el punto</string>
+    <string name="location_missing">Marca el punto en el mapa</string>
+    <string name="location_set">Punto: %1$s</string>
+    <string name="open_in_maps">Abrir en Google Maps</string>
+    <string name="no_app_for_link">No hay ninguna aplicación para abrirlo</string>
+    <string name="pick_title">Toca el punto exacto</string>
+    <string name="use_point">Usar este punto</string>
+    <string name="coordinates">Coordenadas (latitud, longitud)</string>
+    <string name="coordinates_help">También puedes pegarlas desde Google Maps.</string>
+    <string name="day">Día</string>
+    <string name="photo">Foto</string>
+    <string name="caption">Pie de foto (opcional)</string>
+    <string name="add_location">Añadir ubicación</string>
+    <string name="remove_location">Quitar ubicación</string>
+    <string name="no_location">Sin ubicación: no aparecerá en el mapa.</string>
+
+    <string name="view_original">Ver en calidad original</string>
+    <string name="save_original">Guardar original</string>
+    <string name="original_saved">Original guardado en la galería</string>
+    <string name="original_save_failed">No se ha podido guardar el original</string>
+    <string name="original_missing">El original todavía no está en este móvil.</string>
+    <string name="original_none">Esta foto no tiene original.</string>
+    <string name="original_unreadable">No se ha podido abrir el original</string>
+    <string name="original_info">Original: %1$s</string>
+    <string name="gallery_copy_failed">La foto está en el viaje, pero no se ha podido copiar a la galería</string>
+
+    <string name="map_title">El mapa plegado</string>
+    <string name="map_summary">%1$s en %2$s</string>
+    <plurals name="stops">
+        <item quantity="one">%d parada</item>
+        <item quantity="other">%d paradas</item>
+    </plurals>
+    <plurals name="days">
+        <item quantity="one">%d día</item>
+        <item quantity="other">%d días</item>
+    </plurals>
+    <plurals name="photos">
+        <item quantity="one">%d foto</item>
+        <item quantity="other">%d fotos</item>
+    </plurals>
+    <string name="day_number">Día %1$d</string>
+    <string name="map_counts">%1$s · %2$s</string>
+    <string name="map_offline">No se puede cargar el mapa. Comprueba la conexión.</string>
+    <string name="map_empty">Las fotos con ubicación y los lugares aparecerán aquí.</string>
+    <string name="map_description">Mapa del viaje con las paradas numeradas por día</string>
+    <string name="map_attribution">OpenFreeMap © OpenMapTiles · Datos de OpenStreetMap</string>
+
+    <string name="expenses_title">La cuenta</string>
+    <string name="shared_by_all">Se reparte todo entre los %1$d</string>
+    <string name="shared_by_some">Cada gasto, entre quienes lo comparten</string>
+    <string name="trip_total">Total del viaje</string>
+    <string name="per_person">%1$s por persona</string>
+    <string name="paid_by">%1$s pagó</string>
+    <string name="settle_title">Para quedar en paz</string>
+    <string name="settle_nothing">Estáis en paz.</string>
+    <string name="gives_to">da a</string>
+    <string name="expenses_empty_title">Todavía no hay gastos</string>
+    <string name="expenses_empty_text">Fotografía un ticket o apúntalo a mano.</string>
+    <string name="photograph_receipt">Fotografiar un ticket</string>
+    <string name="choose_receipt">Elegir un ticket de la galería</string>
+    <string name="add_expense_manual">Apuntar a mano</string>
+    <string name="duplicate_warning">Posible gasto duplicado: el mismo ticket se ha confirmado más de una vez. Revísalo y borra el que sobre.</string>
+    <string name="duplicate_title">Este ticket ya está apuntado</string>
+    <string name="duplicate_text">Alguien ha confirmado este ticket. Si lo guardas, puede quedar duplicado.</string>
+    <string name="save_anyway">Guardar de todos modos</string>
+
+    <string name="pending_title">Tickets pendientes</string>
+    <plurals name="pending_not_counted">
+        <item quantity="one">%d ticket sin confirmar no suma en el total.</item>
+        <item quantity="other">%d tickets sin confirmar no suman en el total.</item>
+    </plurals>
+    <string name="pending_waiting">Esperando a que otro móvil lo lea</string>
+    <string name="pending_ready">Listo para confirmar</string>
+    <string name="pending_failed">No se ha podido leer</string>
+    <string name="pending_reading">Leyendo el ticket…</string>
+    <string name="review_receipt">Revisar y guardar</string>
+    <string name="fill_by_hand">Rellenar a mano</string>
+    <string name="receipt_of">Ticket de %1$s · %2$s</string>
+    <string name="receipt_image">Foto del ticket</string>
+    <string name="discard_receipt">Descartar ticket</string>
+    <string name="receipt_failed_save">No se ha podido guardar la foto del ticket</string>
+    <string name="receipt_delegated">Ticket guardado. Lo leerá otro móvil del grupo.</string>
+    <string name="model_downloadable">Este móvil puede leer tickets si descarga el modelo de Google. Conviene hacerlo con wifi.</string>
+    <string name="model_download">Descargar lector de tickets</string>
+    <string name="model_downloading">Descargando el lector de tickets… %1$s</string>
+    <string name="model_download_failed">No se ha podido descargar. Inténtalo más tarde.</string>
+
+    <string name="new_expense">Nuevo gasto</string>
+    <string name="edit_expense">Editar gasto</string>
+    <string name="confirm_receipt">Confirmar ticket</string>
+    <string name="proposal_notice">Leído automáticamente. Comprueba los datos antes de guardar.</string>
+    <string name="ocr_notice">Datos orientativos leídos sin IA: revísalos todos.</string>
+    <string name="ocr_running">Buscando datos en la foto…</string>
+    <string name="expense_title_field">Concepto</string>
+    <string name="amount">Importe</string>
+    <string name="invalid_amount">Escribe un importe válido</string>
+    <string name="currency">Moneda</string>
+    <string name="currency_code">Otra moneda (código de 3 letras)</string>
+    <string name="rate">Cambio: cuántos %1$s vale 1 %2$s</string>
+    <string name="invalid_rate">Escribe el cambio, por ejemplo 0,92</string>
+    <string name="converted">En las cuentas: %1$s</string>
+    <string name="category">Categoría</string>
+    <string name="category_food">Comida</string>
+    <string name="category_transport">Transporte</string>
+    <string name="category_lodging">Alojamiento</string>
+    <string name="category_activities">Actividades</string>
+    <string name="category_shopping">Compras</string>
+    <string name="category_other">Otros</string>
+    <string name="payer">Pagó</string>
+    <string name="participants">Entre quiénes</string>
+    <string name="participants_required">Elige al menos a una persona</string>
+
+    <string name="memory_overline">Nuestro recuerdo</string>
+    <string name="share_memory">Compartir recuerdo en PDF</string>
+    <plurals name="see_photos">
+        <item quantity="one">Ver %d foto</item>
+        <item quantity="other">Ver las %d fotos</item>
+    </plurals>
+    <string name="gallery_title">Todas las fotos</string>
+    <string name="stat_places">lugares</string>
+    <string name="stat_days">días</string>
+    <string name="each_one">%1$s cada uno</string>
+    <string name="stat_total">en total</string>
+    <string name="memory_empty">Cuando añadáis fotos, aquí aparecerá vuestro collage.</string>
+    <string name="exporting">Preparando el PDF… %1$d %%</string>
+    <string name="export_failed">No se ha podido crear el PDF. Puede que no quede espacio.</string>
+    <string name="share_chooser">Compartir recuerdo</string>
+
+    <string name="pdf_places">Lugares</string>
+    <string name="pdf_notes">Notas</string>
+    <string name="pdf_expenses">Gastos</string>
+    <string name="pdf_settlement">Para quedar en paz</string>
+    <string name="pdf_total">Total: %1$s</string>
+    <string name="pdf_transfer">%1$s da a %2$s: %3$s</string>
+    <plurals name="pdf_pending">
+        <item quantity="one">Hay %d ticket sin confirmar que no está incluido.</item>
+        <item quantity="other">Hay %d tickets sin confirmar que no están incluidos.</item>
+    </plurals>
+    <string name="family_title">Mi familia</string>
+    <string name="family_named">Familia: %1$s</string>
+    <string name="family_intro">Una familia junta los móviles que van a compartir los viajes. Uno la crea y los demás se unen.</string>
+    <string name="family_not_shared">De momento los viajes no se comparten: la sincronización todavía no está conectada y cada móvil guarda lo suyo.</string>
+    <string name="family_name">Nombre de la familia</string>
+    <string name="family_create">Crear familia</string>
+    <string name="family_join">Unirse a una familia</string>
+    <string name="family_join_other">Unirse a otra familia</string>
+    <string name="family_scan">Escanear QR</string>
+    <string name="family_paste">Pegar enlace</string>
+    <string name="family_invite">Invitar</string>
+    <string name="family_invite_help">Que la otra persona escanee este código con Carlos Travels, o mándale el enlace.</string>
+    <string name="family_qr">Código QR para unirse a la familia %1$s</string>
+    <string name="family_share">Compartir enlace</string>
+    <string name="family_later">Ahora no</string>
+    <string name="family_done">Listo</string>
+    <string name="invite_chooser">Enviar invitación</string>
+    <string name="paste_title">Pegar enlace</string>
+    <string name="paste_label">Enlace de invitación</string>
+    <string name="paste_from_clipboard">Pegar lo copiado</string>
+    <string name="next">Continuar</string>
+    <string name="join_question">¿Unirte a la familia «%1$s»?</string>
+    <string name="join_not_a_key">La invitación solo dice a qué familia unirte; no da acceso a nada por sí sola. Únete solo si te la ha enviado alguien de tu familia.</string>
+    <string name="join_current">Ahora estás en la familia «%1$s».</string>
+    <string name="join_shared">Los viajes de este móvil pasarán a compartirse con la nueva familia cuando se conecte la sincronización. No se borra nada.</string>
+    <string name="join_confirm">Unirme</string>
+    <string name="join_already">Ya estás en la familia «%1$s». No cambia nada.</string>
+    <string name="understood">Entendido</string>
+    <string name="invitation_bad_title">No se puede usar</string>
+    <string name="invitation_not_one">Esto no es una invitación de Carlos Travels.</string>
+    <string name="invitation_damaged">La invitación está incompleta o dañada. Pide que te la envíen otra vez.</string>
+    <string name="invitation_version">Esta invitación es de otra versión de la app. Actualiza Carlos Travels.</string>
+    <string name="scan_failed">No se ha podido abrir el lector de QR. Usa «Pegar enlace».</string>
+</resources>

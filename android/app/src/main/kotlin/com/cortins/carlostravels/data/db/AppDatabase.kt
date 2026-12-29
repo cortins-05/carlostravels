@@ -1,0 +1,87 @@
+package com.cortins.carlostravels.data.db
+
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.RoomDatabase
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+/** The log: every change, local or remote. [outbox] marks local ones not uploaded yet. */
+@Entity(tableName = "events", indices = [Index("outbox"), Index("hlc")])
+data class EventRow(
+    @PrimaryKey val id: String,
+    val entity: String,
+    val entityId: String,
+    val tripId: String,
+    val op: String,
+    val hlc: String,
+    val data: String,
+    val outbox: Boolean,
+)
+
+/** Materialised entities: the newest event of each one, tombstones included. */
+@Entity(tableName = "entities", primaryKeys = ["entity", "entityId"], indices = [Index("tripId")])
+data class EntityRow(
+    val entity: String,
+    val entityId: String,
+    val tripId: String,
+    val hlc: String,
+    val deleted: Boolean,
+    val data: String,
+)
+
+@Entity(tableName = "meta")
+data class MetaRow(@PrimaryKey val key: String, val value: String)
+
+@Dao
+interface AppDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertEvent(event: EventRow): Long
+
+    @Query("SELECT * FROM events WHERE outbox = 1 ORDER BY hlc")
+    suspend fun outbox(): List<EventRow>
+
+    @Query("UPDATE events SET outbox = 0 WHERE id IN (:ids)")
+    suspend fun markSent(ids: List<String>)
+
+    @Query("SELECT MAX(hlc) FROM events")
+    suspend fun maxHlc(): String?
+
+    @Query("SELECT COUNT(*) FROM events")
+    fun changes(): Flow<Int>
+
+    @Query("SELECT * FROM entities WHERE entity = :entity AND entityId = :entityId")
+    suspend fun entity(entity: String, entityId: String): EntityRow?
+
+    @Upsert
+    suspend fun upsertEntity(row: EntityRow)
+
+    @Query("SELECT * FROM entities WHERE entity = :entity AND deleted = 0")
+    fun observeByType(entity: String): Flow<List<EntityRow>>
+
+    @Query("SELECT * FROM entities WHERE tripId = :tripId AND deleted = 0")
+    fun observeTrip(tripId: String): Flow<List<EntityRow>>
+
+    @Query("SELECT * FROM entities WHERE tripId = :tripId AND deleted = 0")
+    suspend fun tripRows(tripId: String): List<EntityRow>
+
+    @Query("SELECT * FROM entities WHERE entity = :entity AND deleted = 0")
+    suspend fun byType(entity: String): List<EntityRow>
+
+    @Query("SELECT value FROM meta WHERE `key` = :key")
+    suspend fun meta(key: String): String?
+
+    @Upsert
+    suspend fun setMeta(row: MetaRow)
+}
+
+@Database(entities = [EventRow::class, EntityRow::class, MetaRow::class], version = 1, exportSchema = false)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun dao(): AppDao
+}
