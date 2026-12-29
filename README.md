@@ -4,7 +4,7 @@ Cuaderno de viajes para una familia o un grupo: diario con fotos, notas y lugare
 
 ## Estado
 
-En desarrollo (versión 0.2.0). Conviene saberlo antes de usarla:
+En desarrollo (versión 0.3.0). Conviene saberlo antes de usarla:
 
 - **Grupos independientes:** la familia, unos amigos… cada uno con sus viajes. **Se comparten entre móviles si el grupo elige dónde:** su Google Drive o un servidor propio, en *Grupos → el grupo → Conexión*. Sin elegirlo, cada móvil tiene sus propios datos. ([cómo funcionan los grupos](docs/grupos.md)) La app funciona sin red y sincroniza después.
 - La sincronización está probada con el servidor de `server/` y con un Drive simulado. Con cuentas reales de Google todavía no.
