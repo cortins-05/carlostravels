@@ -67,6 +67,7 @@ public struct ReceiptProposal: Sendable, Hashable {
     public var amountMinor: Int64?
     public var currency: String?
     public var category: String?
+    public var suggestedCategory: String?
     /// Read apart from the main fields; nil when that did not work.
     public var items: [ExpenseItem]?
 
@@ -74,12 +75,14 @@ public struct ReceiptProposal: Sendable, Hashable {
     public var ok: Bool { amountMinor != nil }
 
     public init(merchant: String? = nil, date: String? = nil, amountMinor: Int64? = nil,
-                currency: String? = nil, category: String? = nil, items: [ExpenseItem]? = nil) {
+                currency: String? = nil, category: String? = nil, suggestedCategory: String? = nil,
+                items: [ExpenseItem]? = nil) {
         self.merchant = merchant
         self.date = date
         self.amountMinor = amountMinor
         self.currency = currency
         self.category = category
+        self.suggestedCategory = suggestedCategory
         self.items = items
     }
 
@@ -87,7 +90,8 @@ public struct ReceiptProposal: Sendable, Hashable {
     /// appear in the recognised text, so that an invented figure is never proposed.
     public static func validated(
         merchant: String?, date: String?, total: String?, currency: String?, category: String?,
-        recognizedText: String, baseCurrency: String
+        recognizedText: String, baseCurrency: String, suggestedCategory: String? = nil,
+        categories: Categories = Categories()
     ) -> ReceiptProposal {
         func clean(_ value: String?) -> String? {
             guard let value = value?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -105,13 +109,13 @@ public struct ReceiptProposal: Sendable, Hashable {
             guard let parsed = CalendarDay(text), (2000...2100).contains(parsed.year) else { return nil }
             return parsed.text
         }
-        let kind = clean(category)?.lowercased()
         return ReceiptProposal(
             merchant: clean(merchant).map { String($0.prefix(80)) },
             date: day,
             amountMinor: amount,
             currency: validCurrency,
-            category: kind.flatMap { ExpenseCategory(rawValue: $0)?.rawValue })
+            category: categories.id(for: clean(category)),
+            suggestedCategory: clean(suggestedCategory).flatMap(Categories.clean))
     }
 
     /// Longest breakdown asked of a reader.
@@ -124,11 +128,15 @@ public struct ReceiptProposal: Sendable, Hashable {
         public var amount: String?
         public var category: String?
 
-        public init(name: String, quantity: String? = nil, amount: String? = nil, category: String? = nil) {
+        public var suggestedCategory: String?
+
+        public init(name: String, quantity: String? = nil, amount: String? = nil, category: String? = nil,
+                    suggestedCategory: String? = nil) {
             self.name = name
             self.quantity = quantity
             self.amount = amount
             self.category = category
+            self.suggestedCategory = suggestedCategory
         }
     }
 
@@ -137,7 +145,9 @@ public struct ReceiptProposal: Sendable, Hashable {
 
     /// The breakdown that can be proposed. An amount that is not in the recognised text is doubtful
     /// and left at zero, to be checked by a person. No line is made up to reach the total.
-    public static func validatedLines(_ lines: [ReadLine], recognizedText: String, currency: String) -> [ExpenseItem]? {
+    public static func validatedLines(
+        _ lines: [ReadLine], recognizedText: String, currency: String, categories: Categories = Categories()
+    ) -> [ExpenseItem]? {
         let written = amounts(in: recognizedText, currency: currency)
         let result = lines.prefix(maxReadLines).compactMap { line -> ExpenseItem? in
             let name = String(line.name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
@@ -155,7 +165,8 @@ public struct ReceiptProposal: Sendable, Hashable {
             return ExpenseItem(
                 id: newID(), name: name, quantity: quantity.flatMap { $0.isEmpty ? nil : String($0.prefix(12)) },
                 amountMinor: negative ? -amount : amount,
-                category: line.category.flatMap { ExpenseCategory(rawValue: $0.lowercased())?.rawValue })
+                category: categories.id(for: line.category),
+                suggestedCategory: line.suggestedCategory.flatMap(Categories.clean))
         }
         return result.isEmpty ? nil : result
     }

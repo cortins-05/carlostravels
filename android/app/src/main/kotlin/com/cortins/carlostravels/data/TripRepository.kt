@@ -34,6 +34,11 @@ data class Change(val entity: String, val entityId: String, val tripId: String, 
     }
 }
 
+private const val PAGE = 500
+
+/** The shape of every identifier this app creates. */
+private val identifier = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+
 class TripRepository(
     private val db: AppDatabase,
     val deviceId: String,
@@ -122,6 +127,25 @@ class TripRepository(
 
     /** Queues everything this phone knows, other people's changes included, to be uploaded again. */
     suspend fun requeueAll() = dao.requeueAll()
+
+    /**
+     * Every identifier that appears anywhere in the log: what a photo was, is or pointed to before
+     * it was changed or deleted. Null when the log is empty, which says nothing about the files.
+     */
+    suspend fun mentionedIds(): Set<String>? {
+        val ids = HashSet<String>()
+        var events = 0
+        // One view of the log from start to end.
+        db.withTransaction {
+            while (true) {
+                val page = dao.eventData(PAGE, events)
+                for (data in page) identifier.findAll(data).forEach { ids += it.value.lowercase() }
+                events += page.size
+                if (page.size < PAGE) break
+            }
+        }
+        return ids.takeIf { events > 0 }
+    }
 
     suspend fun meta(key: String): String? = dao.meta(key)
 

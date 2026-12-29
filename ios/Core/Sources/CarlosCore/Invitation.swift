@@ -59,9 +59,9 @@ public enum Invitation {
     }
 
     /// 1 to 40 code points, not only spaces, no control or direction-changing characters.
-    public static func isValidName(_ name: String) -> Bool {
+    public static func isValidName(_ name: String, maxLength: Int = maxNameLength) -> Bool {
         let scalars = name.unicodeScalars
-        guard (1...maxNameLength).contains(scalars.count) else { return false }
+        guard (1...maxLength).contains(scalars.count) else { return false }
         var visible = false
         for scalar in scalars {
             if scalar.properties.generalCategory == .control || scalar.properties.isBidiControl

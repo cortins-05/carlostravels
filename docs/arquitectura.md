@@ -52,7 +52,7 @@ CarlosTravels/
 }
 ```
 
-- `entity`: `trip`, `member`, `photo`, `note`, `place`, `expense`, `receipt`, `receiptReading`.
+- `entity`: `trip`, `member`, `photo`, `note`, `place`, `expense`, `receipt`, `receiptReading`, `category`.
 - `op`: `put` (estado completo de la entidad) o `delete`.
 - `hlc`: reloj lógico híbrido: milisegundos UTC con 15 cifras, contador con 4 cifras y `deviceId`. Se compara como texto. Gana el mayor, por entidad completa.
 - Un `v` desconocido no se aplica ni se descarta: se avisa de que hay que actualizar la app.
@@ -82,6 +82,7 @@ Instantes en milisegundos UTC. Fechas de calendario como `AAAA-MM-DD`. Los ident
 | `expense` | `authorId`, `payerId`, `title`, `amountMinor`, `currency`, `rateToBase`, `category`, `day`, `participantIds`, `receiptMediaId?` |
 | `receipt` | `mediaId`, `authorId`, `createdAt`, `day` |
 | `receiptReading` | `receiptId`, `readerDeviceId`, `readAt`, `ok`, `merchant?`, `date?`, `amountMinor?`, `currency?`, `category?` |
+| `category` | `name`, `icon`, `color`, `replacedBy?`. Se identifica por viaje e id, porque las seis de siempre tienen el mismo id en todos los viajes. Ver `docs/categorias.md` |
 
 Aclaraciones:
 
@@ -118,6 +119,7 @@ Cada foto tiene dos versiones:
 Reglas:
 
 - El original se copia al almacenamiento privado al añadir la foto y se conserva **hasta confirmar que está subido** y que su tamaño y su resumen coinciden. Después se puede liberar.
+- Si el proceso muere entre copiar los archivos de una foto y anotarla, esos archivos quedan sin dueño. Al arrancar se borran solo los que cumplen todo esto: su nombre es un identificador de la app, ese identificador no aparece en ningún evento del registro (tampoco en los de fotos borradas o cambiadas), llevan más de un día, el registro no está vacío y nunca se ha apartado una base de datos dañada en ese móvil.
 - Primero se suben los eventos y las versiones reducidas; los originales van después y, por defecto, solo por wifi.
 - Los demás móviles descargan el original solo cuando alguien pulsa "Ver en calidad original" o "Guardar original". Se comprueba `sha256` al descargar.
 - Si no hay original (o aún no se ha subido), la app lo dice; nunca presenta la reducida como si fuera el original.

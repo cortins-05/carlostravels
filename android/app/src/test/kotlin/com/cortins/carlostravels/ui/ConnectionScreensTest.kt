@@ -1,6 +1,9 @@
 package com.cortins.carlostravels.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -41,7 +44,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "w390dp-h844dp-xhdpi")
+@Config(sdk = [36], qualifiers = "es-rES-w390dp-h844dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ConnectionScreensTest {
     @get:Rule
@@ -57,9 +60,20 @@ class ConnectionScreensTest {
         used = 734_000_000, quota = 20L * 1024 * 1024 * 1024,
     )
 
-    private fun show(content: @Composable () -> Unit) = compose.setContent { CarlosTravelsTheme { content() } }
+    private var dark by mutableStateOf(false)
 
-    private fun shoot(name: String) = compose.onRoot().captureRoboImage("${System.getProperty("shotsDir")}/$name.png")
+    private fun show(content: @Composable () -> Unit) = compose.setContent { CarlosTravelsTheme(dark) { content() } }
+
+    /** By day and by night. */
+    private fun shoot(name: String) {
+        for (night in listOf(false, true)) {
+            dark = night
+            compose.waitForIdle()
+            val suffix = if (night) "-oscuro" else ""
+            compose.onRoot().captureRoboImage("${System.getProperty("shotsDir")}/$name$suffix.png")
+        }
+        dark = false
+    }
 
     private fun screen(
         name: String,
@@ -134,7 +148,7 @@ class ConnectionScreensTest {
         show {
             FamilyScreen(
                 family, null, true, FamilyActions(),
-                FamilySharing(
+                sharing = FamilySharing(
                     state = offline,
                     entry = { ConnectionEntry(offline, {}) },
                     phone = { OriginalsSetting(true, {}) },
@@ -151,7 +165,7 @@ class ConnectionScreensTest {
         show {
             FamilyScreen(
                 null, Invitation.app(family, server), true, FamilyActions(),
-                FamilySharing(joinServer = { _, s -> joined = s; null }),
+                sharing = FamilySharing(joinServer = { _, s -> joined = s; null }),
             )
         }
         compose.onNodeWithText("otro-sitio.example.org:8443").assertExists()

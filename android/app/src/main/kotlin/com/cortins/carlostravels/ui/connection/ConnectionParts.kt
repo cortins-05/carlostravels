@@ -40,17 +40,19 @@ import com.cortins.carlostravels.domain.Family
 import com.cortins.carlostravels.domain.ServerAddress
 import com.cortins.carlostravels.domain.ServerInvitation
 import com.cortins.carlostravels.ui.components.Chips
+import com.cortins.carlostravels.ui.components.PaperCard
 import com.cortins.carlostravels.ui.components.PrimaryButton
 import com.cortins.carlostravels.ui.components.SecondaryButton
-import com.cortins.carlostravels.ui.theme.Palette
+import com.cortins.carlostravels.ui.theme.OnSun
+import com.cortins.carlostravels.ui.theme.Theme
 import com.cortins.carlostravels.ui.theme.Type
 import kotlinx.coroutines.launch
 
 /** A piece of paper stuck in the notebook: white or a yellow note, with its bit of tape. */
 @Composable
-fun PaperCard(
+fun NotebookCard(
     modifier: Modifier = Modifier,
-    color: Color = Palette.White,
+    color: Color = Theme.colors.card,
     tape: Boolean = false,
     rotation: Float = 0f,
     onClick: (() -> Unit)? = null,
@@ -62,12 +64,12 @@ fun PaperCard(
                 .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            content = content,
+            content = { if (color == Theme.colors.sun) OnSun { content() } else content() },
         )
         if (tape) {
             Box(
                 Modifier.align(Alignment.TopCenter).offset(y = (-9).dp).rotate(-4f).size(64.dp, 19.dp)
-                    .background(Palette.Sun.copy(alpha = 0.9f)),
+                    .background(Theme.colors.sun.copy(alpha = 0.9f)),
             )
         }
     }
@@ -159,29 +161,24 @@ fun connectionDetails(state: ConnectionState): List<String> {
     )
 }
 
-/** "Mi familia" opens Conexión from here; the whole card is the button. */
+/** The Conexión card of "Nuestra familia". */
 @Composable
 fun ConnectionEntry(state: ConnectionState, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    PaperCard(modifier, tape = true, rotation = -0.6f, onClick = onOpen) {
-        Text(stringResource(R.string.connection_title), style = Type.heading(20), color = Palette.Teal)
+    PaperCard(R.string.connection_title, modifier) {
         if (state.kind == Kind.LOCAL) {
-            Text(stringResource(R.string.connection_entry_local), style = Type.body, color = Palette.Ink)
+            Text(stringResource(R.string.connection_entry_local), style = Type.body)
         } else {
-            Text(connectionPlace(state), style = Type.body, color = Palette.Ink)
-            Text(connectionSummary(state), style = Type.hand(20), color = Palette.Muted)
+            Text(connectionPlace(state), style = Type.body)
+            Text(connectionSummary(state), style = Type.hand(20), color = Theme.colors.muted)
         }
+        SecondaryButton(stringResource(R.string.connection_open), onOpen, Modifier.fillMaxWidth())
     }
 }
 
-/** For this phone's own settings: whether originals may travel on mobile data. */
+/** For "En este móvil": whether originals may travel on mobile data. */
 @Composable
 fun OriginalsSetting(wifiOnly: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Text(
-            stringResource(R.string.connection_on_phone),
-            style = Type.heading(20),
-            modifier = Modifier.semantics { heading() },
-        )
+    PaperCard(R.string.originals_title, modifier) {
         Chips(
             stringResource(R.string.originals_label),
             listOf(true, false),
@@ -228,15 +225,15 @@ fun ServerJoin(
         modifier = Modifier.semantics { heading() },
     )
     Text(stringResource(R.string.join_server_question), style = Type.bold)
-    PaperCard(color = Palette.Sun, tape = true, rotation = -1f) {
-        Text(ServerAddress.host(server.url), style = Type.heading(26), color = Palette.Ink)
+    NotebookCard(color = Theme.colors.sun, tape = true, rotation = -1f) {
+        Text(ServerAddress.host(server.url), style = Type.heading(26), color = Theme.colors.onSun)
     }
     Text(stringResource(R.string.join_server_warning), style = Type.body)
     if (sharing.state.kind != Kind.LOCAL && sharing.state.server != server.url) {
         Text(stringResource(R.string.join_server_change, connectionPlace(sharing.state)), style = Type.body)
     }
-    if (working) Text(stringResource(R.string.working), style = Type.hand(22), color = Palette.Muted)
-    problem?.let { Text(problemText(it), style = Type.bold, color = Palette.Berry) }
+    if (working) Text(stringResource(R.string.working), style = Type.hand(22), color = Theme.colors.muted)
+    problem?.let { Text(problemText(it), style = Type.bold, color = Theme.colors.berryAccent) }
     PrimaryButton(
         stringResource(R.string.join_server_confirm),
         onClick = {

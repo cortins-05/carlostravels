@@ -159,8 +159,45 @@ struct ColorSwatches: View {
 }
 
 extension View {
-    /// The rows of a form or list, over the paper.
+    /// A form keeps its usual look in the light theme and goes over the paper in the dark one.
     func themedForm() -> some View {
-        scrollContentBackground(.hidden).background(Theme.paper)
+        scrollContentBackground(.hidden).background(Theme.formBackground)
+    }
+}
+
+extension View {
+    /// A sheet of the notebook lying on the paper.
+    func notebookCard() -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(Theme.card)
+            .shadow(color: Theme.shadow.opacity(0.14), radius: 8, y: 6)
+    }
+}
+
+struct CardTitle: View {
+    let title: String
+    init(_ title: String) { self.title = title }
+
+    var body: some View {
+        Text(title).appFont(.title, 19).accessibilityAddTraits(.isHeader).padding(.bottom, 4)
+    }
+}
+
+/// A row of a card that opens another page.
+struct LinkRow: View {
+    let title: String
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(title).appFont(.bold, 15)
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(Theme.muted).accessibilityHidden(true)
+            }
+            .frame(minHeight: 48)
+            Theme.dotted.frame(height: 1)
+        }
+        .contentShape(Rectangle())
     }
 }

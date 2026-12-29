@@ -76,7 +76,7 @@ Reglas para proponer líneas a partir de un ticket, iguales en las dos apps:
 - Se piden aparte, después de los campos principales, y solo si se ha leído el total. Si fallan, la lectura se guarda sin ellas.
 - Se miran como máximo las **40 primeras** líneas que devuelve el modelo.
 - El nombre se recorta de espacios y a 80 caracteres. Sin nombre, la línea se descarta.
-- **Nombres filtrados**: sin distinguir mayúsculas ni tildes, se descarta la línea si su nombre es, o empieza seguido de un espacio por, `total`, `subtotal`, `iva`, `base imponible`, `efectivo`, `tarjeta` o `cambio`.
+- **Nombres filtrados**: sin distinguir mayúsculas ni tildes y sin contar los signos de puntuación ni los espacios que rodean el nombre (`TOTAL:` cuenta como `total`), se descarta la línea si su nombre es, o empieza seguido de un espacio por, `total`, `subtotal`, `iva`, `base imponible`, `efectivo`, `tarjeta` o `cambio`.
 - Un importe con `-` delante o detrás es negativo. Si su valor (sin signo) no aparece escrito en el texto reconocido del ticket, o no se entiende, **se deja en cero**.
 - Una línea con importe cero se marca como **"Revisar"**. No hay campo aparte para las dudosas.
 - La cantidad se recorta a 12 caracteres; una categoría que no esté en la lista se omite.

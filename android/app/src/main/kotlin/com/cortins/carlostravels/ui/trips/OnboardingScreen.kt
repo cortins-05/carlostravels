@@ -31,6 +31,7 @@ import com.cortins.carlostravels.ui.components.ColorPicker
 import com.cortins.carlostravels.ui.components.Field
 import com.cortins.carlostravels.ui.components.PrimaryButton
 import com.cortins.carlostravels.ui.theme.Palette
+import com.cortins.carlostravels.ui.theme.Theme
 import com.cortins.carlostravels.ui.theme.Type
 
 @Composable
@@ -40,7 +41,7 @@ fun OnboardingScreen(initial: Profile?, onDone: (Profile) -> Unit, onClose: (() 
     if (onClose != null) BackHandler(onBack = onClose)
 
     Column(
-        Modifier.fillMaxSize().background(Palette.Paper)
+        Modifier.fillMaxSize().background(Theme.colors.paper)
             .windowInsetsPadding(WindowInsets.safeDrawing).imePadding()
             .verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -50,7 +51,7 @@ fun OnboardingScreen(initial: Profile?, onDone: (Profile) -> Unit, onClose: (() 
             style = Type.heading(34),
             modifier = Modifier.semantics { heading() },
         )
-        Text(stringResource(R.string.onboarding_text), style = Type.body, color = Palette.Muted)
+        Text(stringResource(R.string.onboarding_text), style = Type.body, color = Theme.colors.muted)
         Field(name, { name = it.take(30) }, stringResource(R.string.your_name), capitalization = KeyboardCapitalization.Words)
         Text(stringResource(R.string.your_color), style = Type.bold)
         ColorPicker(color) { color = it }

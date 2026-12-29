@@ -145,7 +145,9 @@
     <string name="originals_label">Fotos originales</string>
     <string name="originals_wifi">Solo con wifi</string>
     <string name="originals_any">También con datos</string>
-    <string name="connection_on_phone">En este móvil</string>
+    <string name="connection_open">Abrir Conexión</string>
+    <string name="originals_title">Originales</string>
+    <string name="data_here_and">Todo está en este móvil. Lo ya subido está además en otro sitio: %1$s.</string>
     <string name="original_fetch">Traer el original</string>
     <string name="original_fetch_failed">Todavía no está subido, o no hay conexión. Vuelve a probar luego.</string>
 

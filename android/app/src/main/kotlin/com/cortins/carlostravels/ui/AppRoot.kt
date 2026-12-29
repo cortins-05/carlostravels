@@ -3,14 +3,15 @@ package com.cortins.carlostravels.ui
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,10 +47,6 @@ import com.cortins.carlostravels.data.connection.Kind
 import com.cortins.carlostravels.data.connection.WizardProgress
 import com.cortins.carlostravels.data.newId
 import com.cortins.carlostravels.domain.Family
-import com.cortins.carlostravels.ui.motion.FreshItems
-import com.cortins.carlostravels.ui.motion.systemReducedMotion
-import com.cortins.carlostravels.ui.motion.LocalReducedMotion
-import com.cortins.carlostravels.ui.motion.LocalFresh
 import com.cortins.carlostravels.ui.components.CachingMediaSource
 import com.cortins.carlostravels.ui.components.LocalMedia
 import com.cortins.carlostravels.ui.connection.ConnectionEntry
@@ -63,7 +60,13 @@ import com.cortins.carlostravels.ui.family.FamilyActions
 import com.cortins.carlostravels.ui.family.FamilyScreen
 import com.cortins.carlostravels.ui.map.LocalMapRenderer
 import com.cortins.carlostravels.ui.map.MapLibreRenderer
+import com.cortins.carlostravels.ui.motion.FreshItems
+import com.cortins.carlostravels.ui.motion.LocalFresh
+import com.cortins.carlostravels.ui.motion.LocalReducedMotion
+import com.cortins.carlostravels.ui.motion.systemReducedMotion
 import com.cortins.carlostravels.ui.theme.CarlosTravelsTheme
+import com.cortins.carlostravels.ui.theme.WindowTheme
+import com.cortins.carlostravels.ui.theme.applyNightMode
 import com.cortins.carlostravels.ui.trip.TripRoute
 import com.cortins.carlostravels.ui.trips.MemberDraft
 import com.cortins.carlostravels.ui.trips.OnboardingScreen
@@ -92,7 +95,12 @@ private object Routes {
 fun AppRoot(container: AppContainer) {
     val media = remember { CachingMediaSource(container.images::thumbnail, container.images::file) }
     val map = remember { MapLibreRenderer(container.images::thumbnail) }
-    CarlosTravelsTheme {
+    val themeMode by container.settings.themeMode.collectAsStateWithLifecycle()
+    val dark = themeMode.isDark(isSystemInDarkTheme())
+    val context = LocalContext.current
+    LaunchedEffect(themeMode) { applyNightMode(context, themeMode) }
+    CarlosTravelsTheme(dark) {
+        WindowTheme(dark)
         CompositionLocalProvider(
             LocalMedia provides media,
             LocalMapRenderer provides map,
@@ -197,6 +205,7 @@ private fun Navigation(container: AppContainer, offerFamily: Boolean, onFamilyOf
                 val trips by remember { container.repository.trips() }.collectAsStateWithLifecycle(emptyList())
                 val connection by container.connection.state.collectAsStateWithLifecycle()
                 LaunchedEffect(Unit) { container.connection.refresh() }
+                val themeMode by container.settings.themeMode.collectAsStateWithLifecycle()
                 FamilyScreen(
                     sharing = FamilySharing(
                         state = connection,
@@ -209,6 +218,11 @@ private fun Navigation(container: AppContainer, offerFamily: Boolean, onFamilyOf
                         entry = { ConnectionEntry(connection, { open(Routes.CONNECTION) }) },
                         phone = { OriginalsSetting(connection.wifiOnly, container.connection::setWifiOnly) },
                     ),
+                    themeMode = themeMode,
+                    onThemeMode = container.settings::setThemeMode,
+                    version = remember {
+                        context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+                    },
                     family = family,
                     invitation = invitation,
                     hasTrips = trips.isNotEmpty(),

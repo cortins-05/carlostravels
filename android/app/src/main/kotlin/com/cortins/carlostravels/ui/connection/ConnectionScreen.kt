@@ -49,7 +49,7 @@ import com.cortins.carlostravels.ui.motion.Entrance
 import com.cortins.carlostravels.ui.motion.Motion
 import com.cortins.carlostravels.ui.motion.entering
 import com.cortins.carlostravels.ui.motion.rememberPlay
-import com.cortins.carlostravels.ui.theme.Palette
+import com.cortins.carlostravels.ui.theme.Theme
 import com.cortins.carlostravels.ui.theme.Type
 
 /** Where the person is inside Conexión. */
@@ -151,7 +151,7 @@ fun ConnectionScreen(
     }
     BackHandler(onBack = back)
     Column(
-        Modifier.fillMaxSize().background(Palette.Paper).windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),
+        Modifier.fillMaxSize().background(Theme.colors.paper).windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconAction(AppIcons.Back, stringResource(R.string.connection_back), back)
@@ -180,8 +180,8 @@ fun ConnectionScreen(
                     }
                     Page.Done -> {
                         Title(R.string.done_title)
-                        PaperCard(color = Palette.Sun, tape = true, rotation = -1f) {
-                            Text(stringResource(R.string.done_text), style = Type.hand(22), color = Palette.Ink)
+                        NotebookCard(color = Theme.colors.sun, tape = true, rotation = -1f) {
+                            Text(stringResource(R.string.done_text), style = Type.hand(22), color = Theme.colors.onSun)
                         }
                         Text(connectionSummary(state), style = Type.bold)
                         PrimaryButton(stringResource(R.string.done_button), { actions.go(Page.Home) }, Modifier.fillMaxWidth())
@@ -199,9 +199,9 @@ private fun Title(text: Int) {
 
 @Composable
 private fun Trouble(busy: Busy) {
-    if (busy.working) Text(stringResource(R.string.working), style = Type.hand(22), color = Palette.Muted)
+    if (busy.working) Text(stringResource(R.string.working), style = Type.hand(22), color = Theme.colors.muted)
     busy.problem?.let {
-        PaperCard(color = Palette.Sun) { Text(problemText(it), style = Type.bold, color = Palette.Ink) }
+        NotebookCard(color = Theme.colors.sun) { Text(problemText(it), style = Type.bold, color = Theme.colors.onSun) }
     }
 }
 
@@ -219,11 +219,11 @@ private fun Choose(state: ConnectionState, saved: WizardProgress?, actions: Conn
         Triple(Kind.SERVER, R.string.connection_server_title, R.string.connection_server_text),
     )
     options.forEachIndexed { index, (kind, title, text) ->
-        PaperCard(tape = kind == state.kind, rotation = if (index % 2 == 0) -0.7f else 0.7f, onClick = { actions.choose(kind) }) {
-            Text(stringResource(title), style = Type.heading(20), color = Palette.Teal)
-            Text(stringResource(text), style = Type.body, color = Palette.Ink)
+        NotebookCard(tape = kind == state.kind, rotation = if (index % 2 == 0) -0.7f else 0.7f, onClick = { actions.choose(kind) }) {
+            Text(stringResource(title), style = Type.heading(20), color = Theme.colors.tealAccent)
+            Text(stringResource(text), style = Type.body, color = Theme.colors.ink)
             if (kind == state.kind) {
-                Text(stringResource(R.string.connection_current), style = Type.hand(20), color = Palette.Berry)
+                Text(stringResource(R.string.connection_current), style = Type.hand(20), color = Theme.colors.berryAccent)
             }
         }
     }
@@ -232,15 +232,15 @@ private fun Choose(state: ConnectionState, saved: WizardProgress?, actions: Conn
 @Composable
 private fun Status(state: ConnectionState, busy: Busy, actions: ConnectionActions) {
     var revoking by rememberSaveable { mutableStateOf<String?>(null) }
-    PaperCard(tape = true, rotation = -0.6f) {
-        Text(connectionPlace(state), style = Type.bold, color = Palette.Teal)
-        Text(connectionSummary(state), style = Type.heading(22), color = Palette.Ink)
-        connectionDetails(state).forEach { Text(it, style = Type.small, color = Palette.Muted) }
+    NotebookCard(tape = true, rotation = -0.6f) {
+        Text(connectionPlace(state), style = Type.bold, color = Theme.colors.tealAccent)
+        Text(connectionSummary(state), style = Type.heading(22), color = Theme.colors.ink)
+        connectionDetails(state).forEach { Text(it, style = Type.small, color = Theme.colors.muted) }
     }
     state.problem?.let {
-        PaperCard(color = Palette.Sun, rotation = 0.6f) { Text(problemText(it), style = Type.body, color = Palette.Ink) }
+        NotebookCard(color = Theme.colors.sun, rotation = 0.6f) { Text(problemText(it), style = Type.body, color = Theme.colors.onSun) }
     }
-    if (state.needsUpdate) Text(stringResource(R.string.status_update), style = Type.bold, color = Palette.Berry)
+    if (state.needsUpdate) Text(stringResource(R.string.status_update), style = Type.bold, color = Theme.colors.berryAccent)
     PrimaryButton(
         stringResource(R.string.sync_now), actions.sync, Modifier.fillMaxWidth(), enabled = !state.syncing,
     )
@@ -249,14 +249,14 @@ private fun Status(state: ConnectionState, busy: Busy, actions: ConnectionAction
     }
     SecondaryButton(stringResource(R.string.test_connection), actions.test, Modifier.fillMaxWidth())
     Trouble(busy)
-    if (busy.tested) Text(stringResource(R.string.test_ok), style = Type.hand(22), color = Palette.Teal)
+    if (busy.tested) Text(stringResource(R.string.test_ok), style = Type.hand(22), color = Theme.colors.tealAccent)
 
     if (state.kind == Kind.SERVER) {
         val devices = busy.devices
         if (devices == null) {
             SecondaryButton(stringResource(R.string.devices_load), actions.loadDevices, Modifier.fillMaxWidth())
         } else {
-            PaperCard {
+            NotebookCard {
                 Text(stringResource(R.string.devices_title), style = Type.heading(18))
                 devices.forEach { device ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -268,7 +268,7 @@ private fun Status(state: ConnectionState, busy: Busy, actions: ConnectionAction
                         Text(name, style = Type.body, modifier = Modifier.weight(1f))
                         if (!device.current && device.revokedAt == null) {
                             TextButton(onClick = { revoking = device.deviceId }) {
-                                Text(stringResource(R.string.device_revoke), style = Type.bold, color = Palette.Berry)
+                                Text(stringResource(R.string.device_revoke), style = Type.bold, color = Theme.colors.berryAccent)
                             }
                         }
                     }
@@ -288,24 +288,24 @@ private fun Status(state: ConnectionState, busy: Busy, actions: ConnectionAction
 @Composable
 private fun Change(to: Kind, busy: Busy, actions: ConnectionActions) {
     Title(R.string.change_title)
-    PaperCard(tape = true) {
+    NotebookCard(tape = true) {
         Text(
             stringResource(if (to == Kind.LOCAL) R.string.stop_sharing_text else R.string.change_text),
-            style = Type.body, color = Palette.Ink,
+            style = Type.body, color = Theme.colors.ink,
         )
     }
     if (busy.missingOriginals > 0) {
-        PaperCard(color = Palette.Sun, rotation = 0.6f) {
+        NotebookCard(color = Theme.colors.sun, rotation = 0.6f) {
             Text(
                 pluralStringResource(R.plurals.change_missing, busy.missingOriginals, busy.missingOriginals),
-                style = Type.body, color = Palette.Ink,
+                style = Type.body, color = Theme.colors.onSun,
             )
         }
         val progress = busy.downloading
         if (progress != null) {
             Text(
                 stringResource(R.string.change_downloading, progress.first, progress.second),
-                style = Type.hand(22), color = Palette.Muted,
+                style = Type.hand(22), color = Theme.colors.muted,
             )
         } else {
             PrimaryButton(stringResource(R.string.change_download), actions.downloadOriginals, Modifier.fillMaxWidth())
@@ -314,7 +314,7 @@ private fun Change(to: Kind, busy: Busy, actions: ConnectionActions) {
     if (busy.failedDownloads > 0) {
         Text(
             pluralStringResource(R.plurals.change_failed, busy.failedDownloads, busy.failedDownloads),
-            style = Type.bold, color = Palette.Berry,
+            style = Type.bold, color = Theme.colors.berryAccent,
         )
     }
     Trouble(busy)
@@ -329,7 +329,7 @@ private fun Change(to: Kind, busy: Busy, actions: ConnectionActions) {
 
 @Composable
 private fun StepHeader(step: Int, total: Int, title: Int) {
-    Text(stringResource(R.string.step_of, step, total), style = Type.hand(22), color = Palette.Berry)
+    Text(stringResource(R.string.step_of, step, total), style = Type.hand(22), color = Theme.colors.berryAccent)
     Title(title)
 }
 
@@ -347,8 +347,8 @@ private fun DriveStep(
     val step = progress.step.coerceIn(0, DRIVE_SIGN_IN_STEP)
     if (step == 0) {
         Title(R.string.drive_question)
-        PaperCard(color = Palette.Sun, tape = true, rotation = -1f) {
-            Text(stringResource(R.string.drive_question_note), style = Type.hand(22), color = Palette.Ink)
+        NotebookCard(color = Theme.colors.sun, tape = true, rotation = -1f) {
+            Text(stringResource(R.string.drive_question_note), style = Type.hand(22), color = Theme.colors.onSun)
         }
         PrimaryButton(
             stringResource(R.string.drive_question_yes), { go(DRIVE_SIGN_IN_STEP, true) }, Modifier.fillMaxWidth(),
@@ -362,8 +362,8 @@ private fun DriveStep(
     }
     val current = googleSteps[step - 1]
     StepHeader(step, DRIVE_SIGN_IN_STEP, current.title)
-    PaperCard(tape = true, rotation = if (step % 2 == 0) 0.6f else -0.6f) {
-        Text(stringResource(current.text), style = Type.body, color = Palette.Ink)
+    NotebookCard(tape = true, rotation = if (step % 2 == 0) 0.6f else -0.6f) {
+        Text(stringResource(current.text), style = Type.body, color = Theme.colors.ink)
     }
     if (current.link == Links.CLIENTS) {
         Copyable(R.string.drive_package, identity.packageName, actions)
@@ -377,9 +377,9 @@ private fun DriveStep(
 
 @Composable
 private fun Copyable(label: Int, value: String?, actions: ConnectionActions) {
-    PaperCard {
-        Text(stringResource(label), style = Type.small, color = Palette.Muted)
-        Text(value ?: stringResource(R.string.drive_sha1_unknown), style = Type.bold, color = Palette.Ink)
+    NotebookCard {
+        Text(stringResource(label), style = Type.small, color = Theme.colors.muted)
+        Text(value ?: stringResource(R.string.drive_sha1_unknown), style = Type.bold, color = Theme.colors.ink)
         if (value != null) {
             SecondaryButton(stringResource(R.string.copy) + " · " + stringResource(label), { actions.copy(value) })
         }
@@ -405,8 +405,8 @@ private fun SignIn(busy: Busy, family: Family?, actions: ConnectionActions) {
         return
     }
     StepHeader(DRIVE_SIGN_IN_STEP, DRIVE_SIGN_IN_STEP, R.string.drive_signin_title)
-    PaperCard(tape = true, rotation = 0.6f) {
-        Text(stringResource(R.string.drive_signin_text), style = Type.body, color = Palette.Ink)
+    NotebookCard(tape = true, rotation = 0.6f) {
+        Text(stringResource(R.string.drive_signin_text), style = Type.body, color = Theme.colors.ink)
     }
     // An empty Drive and no family: there is no name to save things under.
     if (found != null && family == null) Text(stringResource(R.string.drive_need_family), style = Type.bold)
@@ -422,8 +422,8 @@ private fun ServerStep(progress: WizardProgress, busy: Busy, actions: Connection
     val titles = listOf(R.string.server_intro_title, R.string.server_address_title, R.string.server_code_title)
     val texts = listOf(R.string.server_intro_text, R.string.server_address_text, R.string.server_code_text)
     StepHeader(step + 1, SERVER_STEPS, titles[step])
-    PaperCard(tape = true, rotation = if (step % 2 == 0) -0.6f else 0.6f) {
-        Text(stringResource(texts[step]), style = Type.body, color = Palette.Ink)
+    NotebookCard(tape = true, rotation = if (step % 2 == 0) -0.6f else 0.6f) {
+        Text(stringResource(texts[step]), style = Type.body, color = Theme.colors.ink)
     }
     when (step) {
         0 -> {
@@ -452,7 +452,7 @@ private fun ServerStep(progress: WizardProgress, busy: Busy, actions: Connection
         else -> {
             // Never stored: it is a key while it lasts.
             var code by rememberSaveable { mutableStateOf("") }
-            Text(ServerAddress.host(progress.address), style = Type.heading(20), color = Palette.Teal)
+            Text(ServerAddress.host(progress.address), style = Type.heading(20), color = Theme.colors.tealAccent)
             Field(
                 code, { code = it.take(80) }, stringResource(R.string.server_code),
                 keyboard = KeyboardType.Ascii, capitalization = KeyboardCapitalization.Characters,

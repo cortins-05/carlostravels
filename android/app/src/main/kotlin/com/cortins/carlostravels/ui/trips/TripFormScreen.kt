@@ -2,6 +2,7 @@ package com.cortins.carlostravels.ui.trips
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +37,7 @@ import com.cortins.carlostravels.ui.components.PrimaryButton
 import com.cortins.carlostravels.ui.components.SecondaryButton
 import com.cortins.carlostravels.ui.components.discardGuard
 import com.cortins.carlostravels.ui.theme.Palette
+import com.cortins.carlostravels.ui.theme.Theme
 import com.cortins.carlostravels.ui.theme.Type
 
 data class MemberDraft(val id: String?, val name: String, val color: String, val isMe: Boolean, val inUse: Boolean = false)
@@ -115,10 +117,10 @@ fun TripFormScreen(
             if (end < it) end = it
         })
         DateField(stringResource(R.string.end_date), end, { end = it })
-        if (dateError != null) Text(dateError, style = Type.small, color = Palette.Berry)
+        if (dateError != null) Text(dateError, style = Type.small, color = Theme.colors.berryAccent)
         if (currencyLocked) {
             Text("${stringResource(R.string.base_currency)}: $currency", style = Type.bold)
-            Text(stringResource(R.string.base_currency_locked), style = Type.small, color = Palette.Muted)
+            Text(stringResource(R.string.base_currency_locked), style = Type.small, color = Theme.colors.muted)
         } else {
             Field(
                 currency, { currency = it.filter(Char::isLetter).take(3).uppercase() },
@@ -131,7 +133,11 @@ fun TripFormScreen(
         Text(stringResource(R.string.travellers), style = Type.heading(20))
         members.forEachIndexed { index, member ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(20.dp).background(Palette.parse(member.color), CircleShape))
+                Box(
+                    Modifier.size(20.dp).background(Palette.parse(member.color), CircleShape).then(
+                        if (Theme.colors.dark) Modifier.border(1.dp, Theme.colors.memberRing, CircleShape) else Modifier,
+                    ),
+                )
                 Text(
                     "  ${member.name} " + if (member.isMe) stringResource(R.string.you) else "",
                     style = Type.bold,
@@ -142,7 +148,7 @@ fun TripFormScreen(
                 }
             }
             if (member.inUse && !member.isMe) {
-                Text(stringResource(R.string.person_in_use), style = Type.small, color = Palette.Muted)
+                Text(stringResource(R.string.person_in_use), style = Type.small, color = Theme.colors.muted)
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -189,6 +189,8 @@ object ModelLinesParser {
         if (name.none { it.isLetterOrDigit() } || name.equals("name", ignoreCase = true)) return null
         val folded = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFD)
             .replace(marks, "").lowercase()
+            // "TOTAL:" and "*Total*" say the same as "total".
+            .trim { !it.isLetterOrDigit() }
         if (notLines.any { folded == it || folded.startsWith("$it ") }) return null
         val last = fields.last().lowercase()
         val hasCategory = fields.size == 4 || (fields.size == 3 && (last in Category.all || last == "null"))
