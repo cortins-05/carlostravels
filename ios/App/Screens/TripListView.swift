@@ -34,7 +34,9 @@ struct TripListView: View {
                         Label("Mi familia", systemImage: "person.3")
                     }
                     .buttonStyle(ActionButtonStyle(fill: Theme.card, text: Theme.tealAccent))
-                    Text("Tus viajes se guardan solo en este iPhone: todavía no se comparten con otros móviles. Si borras la app, se borran con ella.")
+                    Text(model.sharing.kind == .local
+                        ? "Tus viajes se guardan solo en este iPhone. Se pueden compartir desde Mi familia, en Conexión. Si borras la app, se borran con ella."
+                        : "Tus viajes se comparten con la familia. Lo que aún no se ha subido sigue solo en este iPhone.")
                         .appFont(.body, 13).foregroundStyle(Theme.muted)
                         .multilineTextAlignment(.center)
                         .padding(.top, 8)
@@ -42,6 +44,7 @@ struct TripListView: View {
                 .padding(20)
             }
             .background(Theme.paper)
+            .modifier(SyncNotice())
             .navigationDestination(for: String.self) { _ in TripView() }
             .sheet(isPresented: $creating) { TripFormView(editing: false) }
             .sheet(isPresented: $showingFamily) { FamilyView() }

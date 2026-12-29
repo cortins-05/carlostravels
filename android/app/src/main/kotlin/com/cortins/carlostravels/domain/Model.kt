@@ -39,6 +39,8 @@ data class Photo(
     val width: Int,
     val height: Int,
     val original: OriginalFile? = null,
+    /** The place it was added to. A place that no longer exists counts as none. */
+    val placeId: String? = null,
 )
 
 /** The untouched file the system handed over, kept next to the reduced copy. */

@@ -149,6 +149,13 @@
     <string name="original_fetch">Traer el original</string>
     <string name="original_fetch_failed">Todavía no está subido, o no hay conexión. Vuelve a probar luego.</string>
 
+    <!-- Inviting an iPhone -->
+    <string name="iphone_title">Para invitar iPhone</string>
+    <string name="iphone_text">Opcional. En «Clients» pulsa «Create client», tipo «iOS», pega en «Bundle ID» el identificador que muestra la app del iPhone y pulsa «Create». Copia el «Client ID» (termina en .apps.googleusercontent.com; no es secreto) y pégalo aquí.</string>
+    <string name="iphone_client">Client ID de iOS</string>
+    <string name="iphone_save">Guardar</string>
+    <string name="iphone_saved">Guardado: las invitaciones lo llevan.</string>
+
     <!-- Progress -->
     <string name="sync_title">Sincronización</string>
     <string name="sync_open">Ver la sincronización</string>

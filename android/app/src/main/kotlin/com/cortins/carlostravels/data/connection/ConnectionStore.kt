@@ -35,6 +35,11 @@ class ConnectionStore(context: Context) {
         get() = prefs.getString(ACCOUNT, null)
         set(value) = prefs.edit { putString(ACCOUNT, value) }
 
+    /** The iOS client of a family's Google project; it goes in the invitations. */
+    fun iosClientId(familyId: String): String? = prefs.getString("$IOS_CLIENT:$familyId", null)
+
+    fun setIosClientId(familyId: String, value: String) = prefs.edit { putString("$IOS_CLIENT:$familyId", value) }
+
     /** Switches in one write, so that a process death leaves either the old or the new. */
     fun use(kind: Kind, familyId: String?, server: String? = null) = prefs.edit(commit = true) {
         putString(KIND, kind.name).putString(FAMILY, familyId).putString(SERVER, server)
@@ -81,6 +86,7 @@ class ConnectionStore(context: Context) {
         }
 
     private companion object {
+        const val IOS_CLIENT = "iosClient"
         const val KIND = "kind"
         const val SERVER = "server"
         const val FAMILY = "familyId"

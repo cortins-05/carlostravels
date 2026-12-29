@@ -9,6 +9,8 @@ struct PhotoDetail: View {
     @State var day = ""
     @State var loaded = false
     @State var viewingOriginal = false
+    @State var fetching = false
+    @State var fetchResult: String?
     @State var saveResult: String?
 
     private var record: CarlosCore.Record<Photo>? { model.tripState?.photos.first { $0.id == photoId } }
@@ -58,8 +60,25 @@ struct PhotoDetail: View {
                     }
                     if let saveResult { Text(saveResult) }
                     Text(original.bytes.formatted(.byteCount(style: .file))).foregroundStyle(Theme.muted)
+                } else if model.sharing.kind == .local {
+                    Text("El original está en el móvil que añadió la foto. Comparte los viajes en Conexión para poder traerlo.")
                 } else {
-                    Text("El original está en el móvil que añadió la foto. Todavía no se puede descargar.")
+                    Button(fetching ? "Descargando…" : "Descargar original") {
+                        fetching = true
+                        fetchResult = nil
+                        Task {
+                            do {
+                                if try await !model.connection.fetchOriginal(photo.mediaId) {
+                                    fetchResult = "Todavía no está subido: el móvil que hizo la foto aún no lo ha enviado."
+                                }
+                            } catch {
+                                fetchResult = await model.connection.problem(of: error).spanish
+                            }
+                            fetching = false
+                        }
+                    }
+                    .disabled(fetching)
+                    if let fetchResult { Text(fetchResult) }
                 }
             } else {
                 Text("Esta foto no tiene original guardado.")

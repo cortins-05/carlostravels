@@ -155,10 +155,17 @@ fun PrimaryButton(
 }
 
 @Composable
-fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+fun SecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+) {
     val interaction = remember { MutableInteractionSource() }
     OutlinedButton(
         onClick = onClick,
+        enabled = enabled,
         interactionSource = interaction,
         modifier = modifier.pressable(interaction).heightIn(min = 48.dp),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = Theme.colors.tealAccent),
@@ -449,26 +456,29 @@ fun DateField(
             onDismiss = { choosing = false },
         )
     }
-    if (open) {
-        val state = rememberDatePickerState(
-            initialSelectedDateMillis = runCatching {
-                LocalDate.parse(day).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-            }.getOrNull(),
-        )
-        DatePickerDialog(
-            onDismissRequest = { open = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let {
-                        onChange(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString())
-                    }
-                    open = false
-                }) { Text(stringResource(R.string.save)) }
-            },
-            dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.cancel)) } },
-        ) {
-            DatePicker(state)
-        }
+    if (open) CalendarDialog(day, onDay = { open = false; onChange(it) }, onDismiss = { open = false })
+}
+
+/** Any date of the calendar, opened on [day]. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CalendarDialog(day: String, onDay: (String) -> Unit, onDismiss: () -> Unit) {
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = runCatching {
+            LocalDate.parse(day).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        }.getOrNull(),
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                val picked = state.selectedDateMillis
+                if (picked == null) onDismiss() else onDay(Instant.ofEpochMilli(picked).atZone(ZoneOffset.UTC).toLocalDate().toString())
+            }) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    ) {
+        DatePicker(state)
     }
 }
 
@@ -490,28 +500,31 @@ private fun DayChooser(
                 state = rememberLazyListState((days.indexOf(selected) - 2).coerceAtLeast(0)),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                itemsIndexed(days) { index, day ->
-                    val active = day == selected
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
-                            .background(if (active) Theme.colors.sky else Color.Transparent)
-                            .selectable(selected = active, role = Role.RadioButton) { onDay(day) }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text(stringResource(R.string.day_number, index + 1), style = Type.heading(15), color = Theme.colors.berryAccent)
-                        Text(
-                            "${Dates.weekday(day)}, ${Dates.full(day)}",
-                            style = Type.bold, color = Theme.colors.ink, modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
+                itemsIndexed(days) { index, day -> DayRow(index + 1, day, day == selected) { onDay(day) } }
             }
         },
         confirmButton = { TextButton(onClick = onOther) { Text(stringResource(R.string.other_date)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+/** One day of the trip to choose. */
+@Composable
+fun DayRow(number: Int, day: String, active: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
+            .background(if (active) Theme.colors.sky else Color.Transparent)
+            .selectable(selected = active, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(stringResource(R.string.day_number, number), style = Type.heading(15), color = Theme.colors.berryAccent)
+        Text(
+            "${Dates.weekday(day)}, ${Dates.full(day)}",
+            style = Type.bold, color = Theme.colors.ink, modifier = Modifier.weight(1f),
+        )
+    }
 }
 
 /** The dashed ring of the place "stamp". */

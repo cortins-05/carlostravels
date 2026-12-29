@@ -14,6 +14,7 @@ Si cambia una regla, cambia primero `docs/arquitectura.md` y después estos arch
 | `categorias.json` | Categorías editables; las reglas están en `docs/categorias.md` y más abajo, en «Categorías». |
 | `invitaciones.json` | Enlaces de emparejamiento. `valid`: enlace y la familia que da. `invalid`: enlace y motivo de rechazo. `build`: familia y los dos enlaces que se deben generar, carácter a carácter. |
 | `invitaciones-v2.json` | Lo mismo para la versión 2 (servidor propio): además `server`, `code` y los motivos `server` y `code`. |
+| `invitaciones-ios.json` | El parámetro `i` (ID de cliente de iOS) de las invitaciones con `t=drive`. |
 
 Las listas `balances` y `paid` se comparan tal cual: un saldo cero puede figurar como `0` o no figurar.
 
@@ -36,6 +37,8 @@ Solo con `v=2`, después del nombre:
 8. `code`: `c` son exactamente 32 caracteres `A-Z2-7`.
 
 Con `v=1`, `t=drive` indica que la familia usa Google Drive; `s` y `c` se ignoran.
+
+Con `t=drive`, `i` es el ID de cliente OAuth de iOS. No es secreto. Es válido si mide 128 bytes como máximo y es `<1 a 30 cifras>-<1 a 64 caracteres a-z0-9>.apps.googleusercontent.com`. Uno mal formado, o sin `t=drive`, **se ignora** sin rechazar la invitación; repetido, se rechaza como cualquier clave. Al generar va detrás de `t=drive`.
 
 Los parámetros desconocidos se ignoran. Al generar un enlace se escribe `v`, `f`, `n` en ese orden, seguidos de `t=drive` o de `s` y `c`, y en `n` y `s` se codifica todo salvo `A-Z a-z 0-9 - . _ ~`, con las cifras hexadecimales en mayúsculas. El QR lleva el enlace `https`.
 

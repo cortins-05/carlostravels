@@ -1,0 +1,76 @@
+{
+  "valid": [
+    {
+      "name": "drive with the iOS client",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&t=drive&i=123456789012-abcdefgh0123456789ijklmnop.apps.googleusercontent.com",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Casa",
+      "drive": true,
+      "iosClientId": "123456789012-abcdefgh0123456789ijklmnop.apps.googleusercontent.com"
+    },
+    {
+      "name": "drive without it",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&t=drive",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Casa",
+      "drive": true,
+      "iosClientId": null
+    },
+    {
+      "name": "client with its dots percent encoded",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&t=drive&i=123456789012-abcdefgh0123456789ijklmnop%2Eapps%2Egoogleusercontent%2Ecom",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Casa",
+      "drive": true,
+      "iosClientId": "123456789012-abcdefgh0123456789ijklmnop.apps.googleusercontent.com"
+    },
+    {
+      "name": "malformed client is ignored",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&t=drive&i=abc",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Casa",
+      "drive": true,
+      "iosClientId": null
+    },
+    {
+      "name": "client of another domain is ignored",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&t=drive&i=1-a.apps.example.com",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Casa",
+      "drive": true,
+      "iosClientId": null
+    },
+    {
+      "name": "client with uppercase is ignored",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&t=drive&i=123456789012-ABCDEFGH0123456789IJKLMNOP.APPS.GOOGLEUSERCONTENT.COM",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Casa",
+      "drive": true,
+      "iosClientId": null
+    },
+    {
+      "name": "client without drive is ignored",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&i=123456789012-abcdefgh0123456789ijklmnop.apps.googleusercontent.com",
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Casa",
+      "drive": false,
+      "iosClientId": null
+    }
+  ],
+  "invalid": [
+    {
+      "name": "repeated client",
+      "link": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&t=drive&i=123456789012-abcdefgh0123456789ijklmnop.apps.googleusercontent.com&i=123456789012-abcdefgh0123456789ijklmnop.apps.googleusercontent.com",
+      "error": "duplicate"
+    }
+  ],
+  "build": [
+    {
+      "familyId": "3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d",
+      "familyName": "Casa",
+      "iosClientId": "123456789012-abcdefgh0123456789ijklmnop.apps.googleusercontent.com",
+      "https": "https://cortins-05.github.io/carlostravels/unirse/#v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&t=drive&i=123456789012-abcdefgh0123456789ijklmnop.apps.googleusercontent.com",
+      "app": "carlostravels://unirse?v=1&f=3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d&n=Casa&t=drive&i=123456789012-abcdefgh0123456789ijklmnop.apps.googleusercontent.com"
+    }
+  ]
+}

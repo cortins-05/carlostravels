@@ -25,7 +25,13 @@ object Invitation {
 
     sealed interface Result {
         /** [server] comes in version 2; [drive] says the family shares through Google Drive. */
-        data class Ok(val family: Family, val server: ServerInvitation? = null, val drive: Boolean = false) : Result
+        data class Ok(
+            val family: Family,
+            val server: ServerInvitation? = null,
+            val drive: Boolean = false,
+            /** With [drive], what an iPhone needs to sign in. Not a secret. */
+            val iosClientId: String? = null,
+        ) : Result
         data class Rejected(val error: Error) : Result
     }
 
@@ -51,19 +57,35 @@ object Invitation {
         val id = values["f"]?.takeIf { uuid.matches(it) } ?: return reject(Error.FAMILY_ID)
         val name = values["n"]?.takeIf(::isValidName) ?: return reject(Error.NAME)
         val family = Family(id.lowercase(), name)
-        if (version == "1") return Result.Ok(family, drive = values["t"] == "drive")
+        if (version == "1") {
+            val drive = values["t"] == "drive"
+            // A malformed one is ignored: the family can still be joined.
+            return Result.Ok(family, drive = drive, iosClientId = values["i"]?.takeIf { drive && isIosClientId(it) })
+        }
         val server = values["s"]?.takeIf { ServerAddress.isCanonical(it) } ?: return reject(Error.SERVER)
         val code = values["c"]?.takeIf { pairingCode.matches(it) } ?: return reject(Error.CODE)
         return Result.Ok(family, ServerInvitation(server, code))
     }
 
     /** The link for the QR code and for sharing. */
-    fun https(family: Family, server: ServerInvitation? = null, drive: Boolean = false): String =
-        HTTPS_PREFIX + query(family, server, drive)
+    fun https(
+        family: Family,
+        server: ServerInvitation? = null,
+        drive: Boolean = false,
+        iosClientId: String? = null,
+    ): String = HTTPS_PREFIX + query(family, server, drive, iosClientId)
 
     /** The link that opens the app. */
-    fun app(family: Family, server: ServerInvitation? = null, drive: Boolean = false): String =
-        APP_PREFIX + query(family, server, drive)
+    fun app(
+        family: Family,
+        server: ServerInvitation? = null,
+        drive: Boolean = false,
+        iosClientId: String? = null,
+    ): String = APP_PREFIX + query(family, server, drive, iosClientId)
+
+    private val iosClient = Regex("[0-9]{1,30}-[a-z0-9]{1,64}\\.apps\\.googleusercontent\\.com")
+
+    fun isIosClientId(text: String): Boolean = text.length <= 128 && iosClient.matches(text)
 
     private val pairingCode = Regex("[A-Z2-7]{32}")
 
@@ -83,11 +105,12 @@ object Invitation {
 
     private fun reject(error: Error) = Result.Rejected(error)
 
-    private fun query(family: Family, server: ServerInvitation?, drive: Boolean): String {
+    private fun query(family: Family, server: ServerInvitation?, drive: Boolean, iosClientId: String?): String {
         val common = "f=${family.id}&n=${encode(family.name)}"
         return when {
             server != null -> "v=2&$common&s=${encode(server.url)}&c=${server.code}"
-            drive -> "v=1&$common&t=drive"
+            drive -> "v=1&$common&t=drive" +
+                iosClientId?.takeIf(::isIosClientId)?.let { "&i=$it" }.orEmpty()
             else -> "v=1&$common"
         }
     }

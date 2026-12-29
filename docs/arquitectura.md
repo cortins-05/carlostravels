@@ -86,7 +86,7 @@ Instantes en milisegundos UTC. Fechas de calendario como `AAAA-MM-DD`. Los ident
 |---|---|
 | `trip` | `name`, `startDate`, `endDate`, `baseCurrency`, `closedAt?` |
 | `member` | `name`, `color` |
-| `photo` | `mediaId`, `authorId`, `takenAt`, `day`, `lat?`, `lng?`, `caption?`, `width`, `height`, `original?` |
+| `photo` | `mediaId`, `authorId`, `takenAt`, `day`, `lat?`, `lng?`, `caption?`, `width`, `height`, `original?`, `placeId?` |
 | `note` | `authorId`, `text`, `createdAt`, `day` |
 | `place` | `authorId`, `name`, `lat`, `lng`, `visitedAt`, `day`, `comment?` |
 | `expense` | `authorId`, `payerId`, `title`, `amountMinor`, `currency`, `rateToBase`, `category`, `day`, `participantIds`, `receiptMediaId?` |
@@ -122,7 +122,7 @@ Si usa su propio servidor, el enlace es de la versión 2:
 - `c`: código de emparejamiento, 32 caracteres `A-Z2-7`, de un solo uso y con caducidad.
 - Antes de unirse, la app muestra el servidor en grande y pregunta: un enlace ajeno podría hacer que el móvil copiara todo a otro sitio.
 
-**Propuesta, sin implementar:** `&i=<ID de cliente de iOS>` junto a `t=drive`.
+Junto a `t=drive` puede ir `&i=<ID de cliente de iOS>`, para no teclearlo en cada iPhone. Android lo ignora al unirse; debería guardarlo y repetirlo en sus invitaciones (`docs/vectores/invitaciones-ios.json`).
 
 - La página web solo ofrece abrir la app con `carlostravels://unirse?` y los mismos parámetros, y explica qué hacer si no se abre. Los datos van en el fragmento (`#`), que el navegador no envía al servidor. Sin analítica ni recursos externos.
 - La app admite las tres vías: escanear el QR, abrir el enlace y pegarlo.
@@ -149,6 +149,9 @@ Reglas:
 - Si no hay original (o aún no se ha subido), la app lo dice; nunca presenta la reducida como si fuera el original.
 - Las fotos hechas con la cámara de la app se guardan además en la galería del móvil.
 - Los tickets solo guardan la versión reducida.
+- **Fotos de un lugar.** Son fotos normales que además llevan `placeId` (se omite si no hay; una app antigua lo ignora). Se anotan después de guardar el lugar, toman su día y, solo si no traen posición propia, sus coordenadas. El diario las enseña bajo la tarjeta del lugar y no en el collage del día; si el lugar ya no existe o la foto está en otro día, se ven como las demás. Al cambiar de día un lugar, sus fotos van con él.
+- **Fecha fuera del viaje** (más de un día antes del inicio o después del final). La foto se guarda primero en el día que se está viendo, conservando la hora, y después la app pregunta qué día fue: un día del viaje, otra fecha o la de la propia foto, todas a la vez o una a una. Cerrar la pregunta la deja donde está. No se pregunta por las fotos sin fecha, las de un lugar ni las recién hechas con la cámara; ni mientras haya un formulario abierto o una importación en marcha.
+- En el formulario de un lugar, una foto de cámara va a la galería nada más hacerse: descartar el formulario no la pierde.
 
 ## Dinero
 

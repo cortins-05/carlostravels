@@ -19,7 +19,8 @@ private enum DiaryEntry: Identifiable {
     /// The day's entries in time order, photos in pairs. Expenses have no time: they go last.
     static func of(_ state: TripState, day: String) -> [DiaryEntry] {
         var timed: [(time: Int64, entry: DiaryEntry)] = []
-        timed += state.photos(on: day).map { (time: $0.value.takenAt, entry: DiaryEntry.photos([$0])) }
+        // Those of a place are shown with it.
+        timed += state.photos(on: day).filter { state.placeOf($0.value) == nil }.map { (time: $0.value.takenAt, entry: DiaryEntry.photos([$0])) }
         timed += state.notes.filter { $0.value.day == day }.map { (time: $0.value.createdAt, entry: DiaryEntry.note($0)) }
         timed += state.places.filter { $0.value.day == day }.map { (time: $0.value.visitedAt, entry: DiaryEntry.place($0)) }
         var result: [DiaryEntry] = []
@@ -207,10 +208,13 @@ struct DiaryView: View {
                 }
             }
         case .place(let place):
-            entrance(.stamp, place.id) { _ in
-                PlaceCard(place: place.value, author: state.name(of: place.value.authorId)) {
-                    sheet = .place(place, day: day)
+            VStack(spacing: 12) {
+                entrance(.stamp, place.id) { _ in
+                    PlaceCard(place: place.value, author: state.name(of: place.value.authorId)) {
+                        sheet = .place(place, day: day)
+                    }
                 }
+                placePhotos(state.photos(at: place.id).sorted { $0.value.takenAt < $1.value.takenAt })
             }
         case .expense(let expense):
             entrance(.ticket, expense.id) { _ in
@@ -218,6 +222,23 @@ struct DiaryView: View {
                     sheet = .expense(ExpenseDraft(record: expense))
                 }
             }
+        }
+    }
+
+    private func placePhotos(_ photos: [CarlosCore.Record<Photo>]) -> some View {
+        ForEach(Array(stride(from: 0, to: photos.count, by: 2)), id: \.self) { first in
+            HStack(alignment: .top, spacing: 14) {
+                ForEach(Array(photos[first..<min(first + 2, photos.count)].enumerated()), id: \.element.id) { position, photo in
+                    entrance(.photo, photo.id) { landed in
+                        PhotoCard(
+                            photo: photo, author: state.name(of: photo.value.authorId),
+                            angle: position == 0 ? -2 : 2.5, landed: landed
+                        ) { sheet = .photo(id: photo.id) }
+                    }
+                }
+                if first + 1 == photos.count { Color.clear.frame(height: 1) }
+            }
+            .padding(.top, 8)
         }
     }
 

@@ -49,6 +49,18 @@ La app solo pide `drive.file` (ver y gestionar los archivos que ella misma crea)
 
 Si algún móvil tiene la app firmada con otra clave (otra huella SHA-1), crea otro cliente Android con esa huella en el mismo proyecto.
 
+## 5 bis. Si hay algún iPhone
+
+El iPhone necesita su propio cliente, **en el mismo proyecto** (si se creara otro proyecto, cada plataforma vería solo sus archivos).
+
+1. En el iPhone: **Mi familia → Conexión → Google Drive → No, hay que prepararlo** (o **Sí, pero solo para Android**) hasta «Presenta esta app a Google», y copia el identificador que muestra la app.
+2. En <https://console.developers.google.com/auth/clients>: **Create client**, tipo **iOS**, pega el identificador en «Bundle ID» y pulsa **Create**.
+3. Copia el **Client ID** (termina en `.apps.googleusercontent.com`; no es secreto) y pégalo en la app, en el paso siguiente.
+
+El ID se escribe una vez: las invitaciones que se envían desde ese iPhone lo llevan (`i`) y los demás iPhone no tienen que teclearlo. También se puede pegar en un móvil Android, en **Mi familia → Conexión → Para invitar iPhone**, y sus invitaciones lo llevan.
+
+Si la app se firma de otra manera (por ejemplo, con otra cuenta gratuita) y su identificador cambia, crea otro cliente iOS con el nuevo.
+
 ## 6. En cada móvil
 
 1. En la app: **Mi familia**, ponle nombre a la familia en el primer móvil.
@@ -66,5 +78,6 @@ A los demás móviles es más cómodo enviarles la invitación desde **Mi famili
 | Hay que volver a entrar | Pulsa entrar. Si pasa cada semana, falta el paso 4. |
 | No hay permiso | Entra con la cuenta de la familia y acepta el acceso. |
 | No queda espacio | El Drive de esa cuenta está lleno. |
+| (iPhone) Google no reconoce esta app, o la página de Google da error al entrar | El cliente iOS: mismo proyecto y el identificador que muestra ahora la app; revisa el Client ID pegado. |
 
 **No borres ni muevas a mano** la carpeta `CarlosTravels` del Drive. Si se borra, los móviles vuelven a subir lo que tengan, pero lo que solo estaba allí se pierde.

@@ -24,6 +24,7 @@ import com.cortins.carlostravels.CarlosTravelsApp
 import com.cortins.carlostravels.MainActivity
 import com.cortins.carlostravels.UiEvent
 import com.cortins.carlostravels.domain.Dates
+import com.cortins.carlostravels.domain.EntityType
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
@@ -144,6 +145,14 @@ class EdgeCaseAppTest {
     @Test
     fun `a photo on the wrong day is moved by hand, and its file stays as the camera wrote it`() {
         newTrip()
+        // Four days from today, so that there is another day to move it to.
+        val today = java.time.LocalDate.now()
+        val last = today.plusDays(3).toString()
+        runBlocking {
+            val value = trip().trip.value.copy(startDate = today.toString(), endDate = last)
+            container.repository.put(EntityType.TRIP, trip().trip.id, trip().trip.id, value)
+        }
+        await("página 1 de 4")
         val shot = openCamera()
         // Taken, says the camera, long before the trip.
         ExifInterface(shot.file.path).apply {
@@ -154,31 +163,29 @@ class EdgeCaseAppTest {
         cameraReturns(shot, Activity.RESULT_OK)
         compose.waitUntil(10_000) { trip().photos.size == 1 }
         val before = trip().photos.single().value
-        assertEquals("2020-03-05", before.day)
-        // The diary opens on the page it landed on.
-        await("Jueves 5")
-
-        val start = trip().trip.value.startDate
+        // A camera with a wrong clock does not add a page years away, nor is it asked about.
+        assertEquals(today.toString(), before.day)
+        assertEquals("14:30", Dates.time(before.takenAt))
         compose.onNodeWithContentDescription("Foto de Ana").performClick()
         await("Cambiar día")
         tap("Cambiar día")
         await("Otra fecha")
-        compose.onNodeWithText(Dates.full(start), substring = true).performClick()
+        compose.onNodeWithText(Dates.full(last), substring = true).performClick()
         compose.onNodeWithText("Guardar").performScrollTo().performClick()
-        compose.waitUntil(10_000) { trip().photos.single().value.day == start }
+        compose.waitUntil(10_000) { trip().photos.single().value.day == last }
 
         val after = trip().photos.single().value
-        assertEquals(before.copy(day = start, takenAt = Dates.onDay(start, before.takenAt)), after)
+        assertEquals(before.copy(day = last, takenAt = Dates.onDay(last, before.takenAt)), after)
         assertEquals("14:30", Dates.time(after.takenAt))
         val original = container.images.originalFile(after.mediaId, after.original!!.ext)
         assertArrayEquals(written, original.readBytes())
         assertEquals("2020:03:05 14:30:00", ExifInterface(original.path).getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL))
         // The diary is on the day it went to, also once the screen is made again.
-        await("página 1 de")
+        await("página 4 de 4")
         compose.onNodeWithContentDescription("Foto de Ana").assertExists()
         recreate()
         // The trip is read again from the database.
-        await("página 1 de")
+        await("página 4 de 4")
         compose.onNodeWithContentDescription("Foto de Ana").assertExists()
     }
 

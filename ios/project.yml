@@ -56,6 +56,10 @@ targets:
           - BricolageGrotesque.ttf
           - NunitoSans.ttf
           - Caveat.ttf
+        UIBackgroundModes:
+          - fetch
+        BGTaskSchedulerPermittedIdentifiers:
+          - com.cortins.carlostravels.sync
         NSCameraUsageDescription: Carlos Travels usa la cámara para hacer las fotos del viaje, fotografiar tickets y leer el código QR de una invitación.
         NSPhotoLibraryUsageDescription: Carlos Travels usa las fotos que eliges para añadirlas al diario del viaje.
         NSPhotoLibraryAddUsageDescription: Carlos Travels guarda en tu fototeca las fotos que haces con la app y los originales que le pidas.

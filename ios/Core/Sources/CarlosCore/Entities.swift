@@ -67,10 +67,12 @@ public struct Photo: Codable, Sendable, Hashable {
     public var width: Int
     public var height: Int
     public var original: PhotoOriginal?
+    /// The place this photo was added to, when it was added from one.
+    public var placeId: String?
 
     public init(mediaId: String, authorId: String, takenAt: Int64, day: String, lat: Double? = nil,
                 lng: Double? = nil, caption: String? = nil, width: Int, height: Int,
-                original: PhotoOriginal? = nil) {
+                original: PhotoOriginal? = nil, placeId: String? = nil) {
         self.mediaId = mediaId
         self.authorId = authorId
         self.takenAt = takenAt
@@ -81,6 +83,7 @@ public struct Photo: Codable, Sendable, Hashable {
         self.width = width
         self.height = height
         self.original = original
+        self.placeId = placeId
     }
 }
 
@@ -244,6 +247,12 @@ public struct ReceiptReading: Codable, Sendable, Hashable {
 // the expected one; the picture's file and its original are not touched.
 
 extension Photo {
+    /// The place a photo is shown with: one that still exists, on the same day.
+    public static func place(of photo: Photo, among places: [Record<Place>]) -> String? {
+        guard let id = photo.placeId, places.first(where: { $0.id == id })?.value.day == photo.day else { return nil }
+        return id
+    }
+
     public mutating func move(to newDay: String, timeZone: TimeZone = .current) {
         guard newDay != day else { return }
         takenAt = CalendarDay.moving(takenAt, to: newDay, timeZone: timeZone)

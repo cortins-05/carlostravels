@@ -51,6 +51,9 @@ public struct TripState: Sendable, Equatable {
 
     public func photos(on day: String) -> [Record<Photo>] { photos.filter { $0.value.day == day } }
 
+    public func placeOf(_ photo: Photo) -> String? { Photo.place(of: photo, among: places) }
+    public func photos(at placeId: String) -> [Record<Photo>] { photos.filter { placeOf($0.value) == placeId } }
+
     /// The pictures of the recap: one per day, then the rest.
     public func highlights(_ count: Int) -> [Record<Photo>] {
         var seen: Set<String> = []

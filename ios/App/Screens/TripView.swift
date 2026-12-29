@@ -37,6 +37,7 @@ struct TripView: View {
                 Theme.paper
             }
         }
+        .modifier(SyncNotice())
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -52,12 +53,31 @@ struct TripView: View {
         }
         .environment(\.photoNamespace, photos)
         .sheet(item: $sheet) { item in sheetContent(item) }
+        .sheet(isPresented: asking) {
+            if let state = model.tripState {
+                PhotoDayQuestion(state: state)
+            }
+        }
         #if DEBUG
         .onAppear {
             // The screenshots show the page of the design, the second day.
             if day.isEmpty, ProcessInfo.processInfo.arguments.contains("-sampleData") { day = "2026-10-10" }
         }
         #endif
+    }
+
+    /// Never over a form, and only once everything has been imported.
+    private var asking: Binding<Bool> {
+        Binding {
+            guard sheet == nil, model.importProgress == nil, let tripId = model.openTripId,
+                  let photos = model.tripState?.photos
+            else { return false }
+            return model.dayQuestions.contains { question in
+                question.tripId == tripId && photos.contains { $0.id == question.id }
+            }
+        } set: { shown in
+            if !shown, let tripId = model.openTripId { model.dismissDayQuestions(tripId: tripId) }
+        }
     }
 
     @ViewBuilder

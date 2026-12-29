@@ -16,7 +16,9 @@ struct PendingReceiptsSection: View {
                     row(item).transition(Motion.peel(reduceMotion: reduceMotion))
                 }
                 if !ReceiptReader.isAvailable {
-                    Text("Este iPhone no lee tickets y los viajes todavía no se comparten con otros móviles: rellénalos a mano.")
+                    Text(model.sharing.kind == .local
+                        ? "Este iPhone no lee tickets y los viajes no se comparten: rellénalos a mano."
+                        : "Este iPhone no lee tickets: rellénalos a mano o deja que los lea otro móvil de la familia que pueda.")
                         .appFont(.body, 13).foregroundStyle(Theme.muted)
                 }
             }

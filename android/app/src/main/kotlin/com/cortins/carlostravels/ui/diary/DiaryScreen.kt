@@ -202,7 +202,10 @@ private fun DayPages(
 @Composable
 private fun DayPage(state: TripState, day: String, days: List<String>, actions: DiaryActions) {
     val index = days.indexOf(day).coerceAtLeast(0)
-    val photos = state.photos.filter { it.value.day == day }
+    val ofDay = state.photos.filter { it.value.day == day }
+    // Those of a place are shown with it.
+    val photos = ofDay.filter { state.placeOf(it.value) == null }
+    val ofPlaces = ofDay.groupBy { state.placeOf(it.value) }
     val notes = state.notes.filter { it.value.day == day }
     val places = state.places.filter { it.value.day == day }
     val expenses = state.expenses.filter { it.value.day == day }
@@ -259,25 +262,35 @@ private fun DayPage(state: TripState, day: String, days: List<String>, actions: 
             NoteCard(note, name(note.value.authorId), actions.openNote, Modifier.fillMaxWidth())
         }
         items(places, key = { it.id }) { place ->
-            Row(
-                Modifier.fillMaxWidth().entrance(place.id, Entrance.STAMP).heightIn(min = 66.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Theme.colors.card).border(2.dp, Theme.colors.tealAccent, RoundedCornerShape(6.dp))
-                    .clickable(role = Role.Button) { actions.openPlace(place.id) }
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(Modifier.size(44.dp).rotate(-10f).dashedCircle(Theme.colors.tealAccent), contentAlignment = Alignment.Center) {
-                    Icon(AppIcons.Pin, null, Modifier.size(22.dp), tint = Theme.colors.tealAccent)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().entrance(place.id, Entrance.STAMP).heightIn(min = 66.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Theme.colors.card).border(2.dp, Theme.colors.tealAccent, RoundedCornerShape(6.dp))
+                        .clickable(role = Role.Button) { actions.openPlace(place.id) }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(Modifier.size(44.dp).rotate(-10f).dashedCircle(Theme.colors.tealAccent), contentAlignment = Alignment.Center) {
+                        Icon(AppIcons.Pin, null, Modifier.size(22.dp), tint = Theme.colors.tealAccent)
+                    }
+                    Column {
+                        Text(place.value.name, style = Type.bold)
+                        Text(
+                            stringResource(R.string.place_by, name(place.value.authorId), Dates.time(place.value.visitedAt)),
+                            style = Type.small, color = Theme.colors.muted,
+                        )
+                        place.value.comment?.let { Text(it, style = Type.body) }
+                    }
                 }
-                Column {
-                    Text(place.value.name, style = Type.bold)
-                    Text(
-                        stringResource(R.string.place_by, name(place.value.authorId), Dates.time(place.value.visitedAt)),
-                        style = Type.small, color = Theme.colors.muted,
-                    )
-                    place.value.comment?.let { Text(it, style = Type.body) }
+                ofPlaces[place.id].orEmpty().chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        pair.forEachIndexed { i, photo ->
+                            PhotoPrint(photo, ::name, actions.openPhoto, Modifier.weight(1f), if (i == 0) -2f else 2.5f, i == 0, 120)
+                        }
+                        if (pair.size == 1) Box(Modifier.weight(1f))
+                    }
                 }
             }
         }

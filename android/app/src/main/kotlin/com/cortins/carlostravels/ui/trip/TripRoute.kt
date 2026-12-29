@@ -51,8 +51,10 @@ import androidx.photopicker.activity.PickMultipleVisualMedia
 import androidx.photopicker.activity.PickVisualMedia
 import androidx.photopicker.activity.PickVisualMediaRequest
 import com.cortins.carlostravels.AppContainer
-import com.cortins.carlostravels.R
+import com.cortins.carlostravels.PhotoPlace
 import com.cortins.carlostravels.data.Change
+import com.cortins.carlostravels.domain.Dates
+import com.cortins.carlostravels.R
 import com.cortins.carlostravels.data.connection.Kind
 import com.cortins.carlostravels.data.newId
 import com.cortins.carlostravels.domain.Category
@@ -318,6 +320,9 @@ fun TripRoute(
         }
     }
 
+    // Never over a form, and only once everything has been imported.
+    if (open == null && !adding && importing == null) PhotoDayQuestions(container, state)
+
     if (adding) {
         ModalBottomSheet(onDismissRequest = { adding = false; choosingPhoto = false }) {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) {
@@ -438,7 +443,7 @@ private fun EditorContent(
         Editor.NOTE -> {
             val record = state.notes.firstOrNull { it.id == id }
             if (id != null && record == null) return Gone()
-            val initial = record?.value ?: remember { Note(me, "", com.cortins.carlostravels.domain.Dates.onDay(day, now), day) }
+            val initial = record?.value ?: remember { Note(me, "", Dates.onDay(day, now), day) }
             NoteEditor(
                 initial, record != null,
                 onSave = { save(new(id), it.day.takeIf { day -> day != record?.value?.day }) { container.repository.put(EntityType.NOTE, tripId, id ?: newEntityId, it) } },
@@ -452,11 +457,30 @@ private fun EditorContent(
             val record = state.places.firstOrNull { it.id == id }
             if (id != null && record == null) return Gone()
             val initial = record?.value ?: remember {
-                Place(me, "", Double.NaN, Double.NaN, com.cortins.carlostravels.domain.Dates.onDay(day, now), day)
+                Place(me, "", Double.NaN, Double.NaN, Dates.onDay(day, now), day)
             }
             PlaceEditor(
                 initial, record != null, near,
-                onSave = { save(new(id), it.day.takeIf { day -> day != record?.value?.day }) { container.repository.put(EntityType.PLACE, tripId, id ?: newEntityId, it) } },
+                onSave = { place, added ->
+                    val placeId = id ?: newEntityId
+                    save(new(id), place.day.takeIf { it != record?.value?.day }) {
+                        // Its photos follow it to another day.
+                        val moved = if (record == null || place.day == record.value.day) emptyList() else state.photosAt(placeId)
+                        container.repository.write(
+                            listOf(Change.put(EntityType.PLACE, tripId, placeId, place)) + moved.map {
+                                val takenAt = Dates.onDay(place.day, it.value.takenAt)
+                                Change.put(EntityType.PHOTO, tripId, it.id, it.value.copy(day = place.day, takenAt = takenAt))
+                            },
+                        )
+                        // Only once the place is stored: photos cannot belong to nothing.
+                        val spot = PhotoPlace(placeId, place.lat, place.lng)
+                        container.addPhotos(tripId, me, place.day, added.gallery.map(Uri::parse), spot)
+                        added.shots.forEach { container.addCameraPhoto(tripId, me, place.day, File(it), spot) }
+                    }
+                },
+                photos = id?.let { state.photosAt(it) }.orEmpty().map { it.value },
+                keepShot = { container.keepFormShot(it).path },
+                dropShots = { container.dropFormShots(tripId, me, day, it) },
                 onDelete = record?.let { { delete(EntityType.PLACE, it.id) } },
                 onClose = close,
                 tripDays = tripDays,

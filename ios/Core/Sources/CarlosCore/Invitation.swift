@@ -19,6 +19,35 @@ public enum InvitationError: String, Error, Sendable {
     case version
     case familyId = "family_id"
     case name
+    case server
+    case code
+}
+
+/// Where the family's own server is and the single use code to join it.
+public struct ServerInvitation: Sendable, Hashable {
+    public var url: String
+    public var code: String
+
+    public init(url: String, code: String) {
+        self.url = url
+        self.code = code
+    }
+}
+
+/// Everything a link says.
+public struct Invite: Sendable, Hashable {
+    public var family: Family
+    public var server: ServerInvitation?
+    public var drive: Bool
+    /// The iOS OAuth client of the family's Google project, so that nobody types it twice.
+    public var iosClientId: String?
+
+    public init(family: Family, server: ServerInvitation? = nil, drive: Bool = false, iosClientId: String? = nil) {
+        self.family = family
+        self.server = server
+        self.drive = drive
+        self.iosClientId = iosClientId
+    }
 }
 
 /// The link that the QR code carries. It says which family to join and grants no access:
@@ -30,6 +59,10 @@ public enum Invitation {
     public static let maxNameLength = 40
 
     public static func parse(_ link: String) throws(InvitationError) -> Family {
+        try read(link).family
+    }
+
+    public static func read(_ link: String) throws(InvitationError) -> Invite {
         let trimmed = link.trimmingCharacters(in: CharacterSet(charactersIn: " \t\r\n"))
         // Bytes, not characters: "\r\n" or a combining mark must not hide inside a character.
         let bytes = Array(trimmed.utf8)
@@ -52,10 +85,25 @@ public enum Invitation {
             guard values.updateValue(pair.value, forKey: Array(pair.key.utf8)) == nil else { throw .duplicate }
         }
 
-        guard isExactly(values[Array("v".utf8)], "1") else { throw .version }
+        let second = isExactly(values[Array("v".utf8)], "2")
+        guard second || isExactly(values[Array("v".utf8)], "1") else { throw .version }
         guard let id = values[Array("f".utf8)], isUUID(id) else { throw .familyId }
         guard let name = values[Array("n".utf8)], isValidName(name) else { throw .name }
-        return Family(id: id.lowercased(), name: name)
+        var invite = Invite(family: Family(id: id.lowercased(), name: name))
+        if second {
+            guard let server = values[Array("s".utf8)], ServerAddress.isCanonical(server) else { throw .server }
+            guard let code = values[Array("c".utf8)], isPairingCode(code) else { throw .code }
+            invite.server = ServerInvitation(url: server, code: code)
+        } else if isExactly(values[Array("t".utf8)], "drive") {
+            invite.drive = true
+            // A malformed one is ignored: the family can still be joined.
+            invite.iosClientId = values[Array("i".utf8)].flatMap { IOSClientID.isValid($0) ? $0 : nil }
+        }
+        return invite
+    }
+
+    private static func isPairingCode(_ text: String) -> Bool {
+        text.utf8.count == 32 && text.utf8.allSatisfy { (0x41...0x5A).contains($0) || (0x32...0x37).contains($0) }
     }
 
     /// 1 to 40 code points, not only spaces, no control or direction-changing characters.
@@ -73,12 +121,27 @@ public enum Invitation {
         return visible
     }
 
-    public static func webLink(_ family: Family) -> String { webPrefix + query(family) }
+    public static func webLink(
+        _ family: Family, server: ServerInvitation? = nil, drive: Bool = false, iosClientId: String? = nil
+    ) -> String {
+        webPrefix + query(Invite(family: family, server: server, drive: drive, iosClientId: iosClientId))
+    }
 
-    public static func appLink(_ family: Family) -> String { appPrefix + query(family) }
+    public static func appLink(
+        _ family: Family, server: ServerInvitation? = nil, drive: Bool = false, iosClientId: String? = nil
+    ) -> String {
+        appPrefix + query(Invite(family: family, server: server, drive: drive, iosClientId: iosClientId))
+    }
 
-    private static func query(_ family: Family) -> String {
-        "v=1&f=\(family.id)&n=\(encode(family.name))"
+    private static func query(_ invite: Invite) -> String {
+        var text = "v=\(invite.server == nil ? 1 : 2)&f=\(invite.family.id)&n=\(encode(invite.family.name))"
+        if let server = invite.server {
+            text += "&s=\(encode(server.url))&c=\(server.code)"
+        } else if invite.drive {
+            text += "&t=drive"
+            if let id = invite.iosClientId { text += "&i=\(encode(id))" }
+        }
+        return text
     }
 
     private static func encode(_ text: String) -> String {

@@ -68,6 +68,7 @@ Sin Mac, el flujo manual **iOS** de GitHub Actions compila, prueba y deja un IPA
 - En Android la app queda fuera de las copias de seguridad del sistema: al desinstalarla o perder el móvil, los viajes se pierden. En iPhone entran en la copia de seguridad del dispositivo, si la tienes activada.
 - Las fotos hechas con la cámara de la app se copian también a la galería o fototeca del móvil, que puede tener su propia copia en la nube.
 - **Android usa ML Kit** (lectura de tickets) y servicios de Google Play (lector de QR). Los tickets se leen en el móvil, pero ML Kit envía a Google métricas de uso y no ofrece una forma documentada de desactivarlo.
+- La ubicación del móvil se pide solo al añadir un lugar, para proponer el punto; nunca en segundo plano. Se guarda como el punto de ese lugar y se comparte solo con la familia.
 - El mapa se descarga de [OpenFreeMap](https://openfreemap.org), que ve qué zonas se consultan.
 - Los botones para abrir un sitio en Google Maps o Apple Maps envían sus coordenadas a ese servicio.
 - El enlace de invitación contiene el nombre de la familia. Compártelo solo con quien deba unirse.

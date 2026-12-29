@@ -62,8 +62,10 @@ import com.cortins.carlostravels.ui.connection.connectionPlace
 import com.cortins.carlostravels.ui.connection.connectionSummary
 import com.cortins.carlostravels.ui.family.FamilyActions
 import com.cortins.carlostravels.ui.family.FamilyScreen
+import com.cortins.carlostravels.ui.map.LocalCurrentLocation
 import com.cortins.carlostravels.ui.map.LocalMapRenderer
 import com.cortins.carlostravels.ui.map.MapLibreRenderer
+import com.cortins.carlostravels.ui.map.PhoneLocation
 import com.cortins.carlostravels.ui.motion.FreshItems
 import com.cortins.carlostravels.ui.motion.LocalFresh
 import com.cortins.carlostravels.ui.motion.LocalReducedMotion
@@ -103,12 +105,14 @@ fun AppRoot(container: AppContainer) {
     val themeMode by container.settings.themeMode.collectAsStateWithLifecycle()
     val dark = themeMode.isDark(isSystemInDarkTheme())
     val context = LocalContext.current
+    val location = remember { PhoneLocation(context.applicationContext) }
     LaunchedEffect(themeMode) { applyNightMode(context, themeMode) }
     CarlosTravelsTheme(dark) {
         WindowTheme(dark)
         CompositionLocalProvider(
             LocalMedia provides media,
             LocalMapRenderer provides map,
+            LocalCurrentLocation provides location,
             LocalFresh provides container.fresh,
             LocalReducedMotion provides systemReducedMotion(),
         ) {
@@ -229,6 +233,7 @@ private fun Navigation(container: AppContainer, offerFamily: Boolean, onFamilyOf
                         state = connection,
                         serverInvite = { container.connection.invite().first },
                         joinServer = { family, server -> container.joinServer(family, server) },
+                        keepIosClient = container.connection::keepIosClientId,
                         openDrive = {
                             container.connectionStore.wizard = WizardProgress(Kind.DRIVE, DRIVE_SIGN_IN_STEP, haveProject = true)
                             navigation.navigate(Routes.CONNECTION + "?resume=true")
