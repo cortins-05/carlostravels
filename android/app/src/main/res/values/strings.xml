@@ -72,6 +72,28 @@
     <string name="take_photo">Hacer una foto</string>
     <string name="choose_photos">Elegir de la galería</string>
     <string name="importing">Guardando fotos: %1$d de %2$d</string>
+    <string name="photo_day_title">¿De qué día es esta foto?</string>
+    <string name="photos_day_title">¿De qué día son estas fotos?</string>
+    <string name="photo_day_says">La foto dice %1$s, fuera del viaje.</string>
+    <string name="photos_day_says">Las fotos dicen %1$s, fuera del viaje.</string>
+    <string name="photo_day_stays">Si lo cierras, se queda donde está: %1$s.</string>
+    <string name="photos_day_stay">Si lo cierras, se quedan donde están.</string>
+    <string name="photo_day_all">Todas a la vez</string>
+    <string name="photo_day_each">Una a una</string>
+    <string name="photo_day_of">Foto %1$d de %2$d</string>
+    <string name="photo_day_own">La fecha de la foto</string>
+    <string name="photos_day_own">Cada una en su fecha</string>
+    <string name="photo_day_close">Cerrar</string>
+    <string name="place_photo">Foto del lugar</string>
+    <string name="place_new_photo">Foto por añadir</string>
+    <plurals name="photos_to_add">
+        <item quantity="one">%d foto por añadir. Se guardará con el lugar.</item>
+        <item quantity="other">%d fotos por añadir. Se guardarán con el lugar.</item>
+    </plurals>
+    <string name="place_photos">Fotos del lugar (opcional)</string>
+    <string name="place_add_photos">Elegir fotos</string>
+    <string name="place_take_photo">Hacer una foto</string>
+    <string name="place_drop_photo">Quitar esta foto</string>
     <plurals name="import_failed">
         <item quantity="one">No se ha podido guardar %d foto</item>
         <item quantity="other">No se han podido guardar %d fotos</item>
@@ -88,6 +110,11 @@
     <string name="pick_on_map">Marcar en el mapa</string>
     <string name="change_on_map">Cambiar el punto</string>
     <string name="location_missing">Marca el punto en el mapa</string>
+    <string name="location_here">Tu ubicación actual: %1$s</string>
+    <string name="location_searching">Buscando tu ubicación…</string>
+    <string name="location_refused">Sin permiso de ubicación. Marca el punto en el mapa o actívalo en los ajustes del móvil.</string>
+    <string name="location_failed">No se ha podido saber dónde estás: quizá la ubicación está apagada o no hay señal. Marca el punto en el mapa.</string>
+    <string name="use_my_location">Usar mi ubicación actual</string>
     <string name="location_set">Punto: %1$s</string>
     <string name="open_in_maps">Abrir en Google Maps</string>
     <string name="no_app_for_link">No hay ninguna aplicación para abrirlo</string>
@@ -334,4 +361,6 @@
     <string name="attribution_fonts">Tipografías Bricolage Grotesque, Nunito Sans y Caveat (SIL Open Font License).</string>
     <string name="previous_day">Día anterior</string>
     <string name="next_day">Día siguiente</string>
+    <string name="change_day">Cambiar día</string>
+    <string name="other_date">Otra fecha</string>
 </resources>

@@ -1,14 +1,20 @@
 package com.cortins.carlostravels.ui.edit
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import java.io.File
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -27,7 +33,9 @@ import com.cortins.carlostravels.ui.components.MediaImage
 import com.cortins.carlostravels.ui.components.PrimaryButton
 import com.cortins.carlostravels.ui.components.SecondaryButton
 import com.cortins.carlostravels.ui.components.discardGuard
+import com.cortins.carlostravels.ui.map.CurrentLocation
 import com.cortins.carlostravels.ui.map.GeoPoint
+import com.cortins.carlostravels.ui.map.LocalCurrentLocation
 import com.cortins.carlostravels.ui.map.LocationPicker
 import com.cortins.carlostravels.ui.map.coordinates
 import com.cortins.carlostravels.ui.openInMaps
@@ -42,6 +50,7 @@ fun NoteEditor(
     onSave: (Note) -> Unit,
     onDelete: (() -> Unit)?,
     onClose: () -> Unit,
+    tripDays: List<String> = emptyList(),
 ) {
     var text by rememberSaveable { mutableStateOf(initial.text) }
     var day by rememberSaveable { mutableStateOf(initial.day) }
@@ -49,7 +58,7 @@ fun NoteEditor(
     BackHandler(onBack = close)
     EditorScreen(stringResource(if (editing) R.string.edit_note else R.string.new_note), close, onDelete) {
         Field(text, { text = it.take(2000) }, stringResource(R.string.note_text), singleLine = false)
-        DateField(stringResource(R.string.day), day, { day = it })
+        DateField(stringResource(R.string.day), day, { day = it }, tripDays = tripDays)
         PrimaryButton(
             stringResource(R.string.save),
             onClick = {
@@ -62,51 +71,115 @@ fun NoteEditor(
     }
 }
 
-/** A place being written; [initial] has NaN coordinates until a point is chosen. */
+/** How the search for the phone's own position is going. */
+private enum class Locating { IDLE, WANTED, SEARCHING, FOUND, REFUSED, FAILED }
+
+/** A place being written; [initial] has NaN coordinates until a point is chosen. A new one suggests where the phone is. */
 @Composable
 fun PlaceEditor(
     initial: Place,
     editing: Boolean,
     near: GeoPoint?,
-    onSave: (Place) -> Unit,
+    onSave: (Place, PickedPhotos) -> Unit,
     onDelete: (() -> Unit)?,
     onClose: () -> Unit,
+    /** The photos it already has. */
+    photos: List<Photo> = emptyList(),
+    /** Puts a shot just taken somewhere safe and says where. */
+    keepShot: (File) -> String = { it.path },
+    /** Shots of a form that is left without them. */
+    dropShots: (List<String>) -> Unit = {},
+    tripDays: List<String> = emptyList(),
 ) {
+    var added by rememberSaveable(stateSaver = PickedPhotos.saver) { mutableStateOf(PickedPhotos()) }
     var name by rememberSaveable { mutableStateOf(initial.name) }
     var comment by rememberSaveable { mutableStateOf(initial.comment.orEmpty()) }
     var day by rememberSaveable { mutableStateOf(initial.day) }
     var position by rememberSaveable {
         mutableStateOf(GeoPoint(initial.lat, initial.lng).takeIf { it.isValid }?.let(::coordinates).orEmpty())
     }
-    val startPosition = GeoPoint(initial.lat, initial.lng).takeIf { it.isValid }?.let(::coordinates).orEmpty()
+    // What the form offered by itself: leaving without touching it is not discarding anything.
+    var startPosition by rememberSaveable { mutableStateOf(position) }
     var picking by rememberSaveable { mutableStateOf(false) }
     val point = GeoPoint.parse(position)
     val context = LocalContext.current
+    val here = LocalCurrentLocation.current
+    var locating by rememberSaveable {
+        mutableStateOf(if (here != null && !editing && position.isEmpty()) Locating.WANTED else Locating.IDLE)
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answer ->
+        locating = if (answer.values.any { it }) Locating.SEARCHING else Locating.REFUSED
+    }
+    LaunchedEffect(locating) {
+        when {
+            here == null -> Unit
+            locating == Locating.WANTED && here.allowed() -> locating = Locating.SEARCHING
+            locating == Locating.WANTED -> {
+                // Asked once: a rotation while the system's question is up must not ask again.
+                locating = Locating.IDLE
+                permission.launch(CurrentLocation.permissions)
+            }
+            locating == Locating.SEARCHING -> {
+                val before = position
+                val found = here.find()
+                // Not behind the back of someone who is choosing on the map.
+                snapshotFlow { picking }.first { !it }
+                when {
+                    position != before -> locating = Locating.IDLE // The person chose meanwhile.
+                    found == null -> locating = Locating.FAILED
+                    else -> {
+                        if (before == startPosition && !editing) startPosition = coordinates(found)
+                        position = coordinates(found)
+                        locating = Locating.FOUND
+                    }
+                }
+            }
+        }
+    }
 
     if (picking) {
-        LocationPicker(point, near, { position = coordinates(it); picking = false }, { picking = false }, dark = LocalDarkTheme.current)
+        LocationPicker(
+            point, near, { position = coordinates(it); picking = false; locating = Locating.IDLE }, { picking = false },
+            dark = LocalDarkTheme.current,
+        )
         return
     }
     val close = discardGuard(
-        name != initial.name || comment != initial.comment.orEmpty() || day != initial.day || position != startPosition,
-        onClose,
+        name != initial.name || comment != initial.comment.orEmpty() || day != initial.day || position != startPosition ||
+            !added.isEmpty,
+        { dropShots(added.shots); onClose() },
     )
     BackHandler(onBack = close)
-    EditorScreen(stringResource(if (editing) R.string.edit_place else R.string.new_place), close, onDelete) {
+    val delete = onDelete?.let { { dropShots(added.shots); it() } }
+    EditorScreen(stringResource(if (editing) R.string.edit_place else R.string.new_place), close, delete) {
         Field(name, { name = it.take(80) }, stringResource(R.string.place_name))
         Text(
-            if (point == null) stringResource(R.string.location_missing) else stringResource(R.string.location_set, position),
+            when {
+                locating == Locating.SEARCHING -> stringResource(R.string.location_searching)
+                locating == Locating.REFUSED -> stringResource(R.string.location_refused)
+                locating == Locating.FAILED -> stringResource(R.string.location_failed)
+                point == null -> stringResource(R.string.location_missing)
+                locating == Locating.FOUND -> stringResource(R.string.location_here, position)
+                else -> stringResource(R.string.location_set, position)
+            },
             style = Type.small, color = Theme.colors.muted,
         )
         SecondaryButton(
             stringResource(if (point == null) R.string.pick_on_map else R.string.change_on_map),
             { picking = true }, icon = AppIcons.Pin,
         )
+        if (here != null && locating != Locating.FOUND) {
+            SecondaryButton(
+                stringResource(R.string.use_my_location), { locating = Locating.WANTED },
+                enabled = locating != Locating.SEARCHING,
+            )
+        }
         if (point != null) {
             SecondaryButton(stringResource(R.string.open_in_maps), { openInMaps(context, point.lat, point.lng) })
         }
         Field(comment, { comment = it.take(500) }, stringResource(R.string.place_comment))
-        DateField(stringResource(R.string.day), day, { day = it })
+        PlacePhotos(photos, added, keepShot, dropShots) { added = it }
+        DateField(stringResource(R.string.day), day, { day = it }, tripDays = tripDays)
         PrimaryButton(
             stringResource(R.string.save),
             onClick = {
@@ -117,6 +190,7 @@ fun PlaceEditor(
                         name = name.trim(), lat = at.lat, lng = at.lng, day = day, visitedAt = visitedAt,
                         comment = comment.trim().ifEmpty { null },
                     ),
+                    added,
                 )
             },
             enabled = name.isNotBlank() && point != null,
@@ -141,6 +215,7 @@ fun PhotoEditor(
     onClose: () -> Unit,
     /** Brings the original from where the family shares; null when this phone shares with nobody. */
     onFetchOriginal: (() -> Unit)? = null,
+    tripDays: List<String> = emptyList(),
 ) {
     var caption by rememberSaveable { mutableStateOf(initial.caption.orEmpty()) }
     var day by rememberSaveable { mutableStateOf(initial.day) }
@@ -164,6 +239,8 @@ fun PhotoEditor(
     )
     BackHandler(onBack = close)
     EditorScreen(stringResource(R.string.photo), close, onDelete) {
+        // Above the picture: a photo on the wrong day is put right as soon as it is opened.
+        DateField(stringResource(R.string.day), day, { day = it }, tripDays = tripDays)
         val ratio = if (initial.width > 0 && initial.height > 0) initial.width.toFloat() / initial.height else 1f
         MediaImage(
             initial.mediaId,
@@ -173,7 +250,7 @@ fun PhotoEditor(
             contentScale = ContentScale.Fit,
         )
         Text(
-            "$author · ${Dates.full(initial.day)} · ${Dates.time(initial.takenAt)}",
+            "$author · ${Dates.time(initial.takenAt)}",
             style = Type.small, color = Theme.colors.muted,
         )
         when (original) {
@@ -195,7 +272,6 @@ fun PhotoEditor(
             OriginalState.NONE -> Text(stringResource(R.string.original_none), style = Type.small, color = Theme.colors.muted)
         }
         Field(caption, { caption = it.take(120) }, stringResource(R.string.caption), capitalization = KeyboardCapitalization.Sentences)
-        DateField(stringResource(R.string.day), day, { day = it })
         if (point == null) {
             Text(stringResource(R.string.no_location), style = Type.small, color = Theme.colors.muted)
             SecondaryButton(stringResource(R.string.add_location), { picking = true }, icon = AppIcons.Pin)

@@ -35,6 +35,13 @@ data class TripState(
         members.map { it.id },
     )
 
+    private val placesById = places.associateBy { it.id }
+
+    /** The place a photo is shown with: one that still exists, on the same day. */
+    fun placeOf(photo: Photo): String? = photo.placeId?.takeIf { placesById[it]?.value?.day == photo.day }
+
+    fun photosAt(placeId: String): List<Record<Photo>> = photos.filter { placeOf(it.value) == placeId }
+
     /** A short label for a day: the name of the first place visited, if any. */
     fun dayPlace(day: String): String? =
         places.filter { it.value.day == day }.minByOrNull { it.value.visitedAt }?.value?.name

@@ -62,8 +62,10 @@ import com.cortins.carlostravels.ui.connection.connectionPlace
 import com.cortins.carlostravels.ui.connection.connectionSummary
 import com.cortins.carlostravels.ui.family.FamilyActions
 import com.cortins.carlostravels.ui.family.FamilyScreen
+import com.cortins.carlostravels.ui.map.LocalCurrentLocation
 import com.cortins.carlostravels.ui.map.LocalMapRenderer
 import com.cortins.carlostravels.ui.map.MapLibreRenderer
+import com.cortins.carlostravels.ui.map.PhoneLocation
 import com.cortins.carlostravels.ui.motion.FreshItems
 import com.cortins.carlostravels.ui.motion.LocalFresh
 import com.cortins.carlostravels.ui.motion.LocalReducedMotion
@@ -103,12 +105,14 @@ fun AppRoot(container: AppContainer) {
     val themeMode by container.settings.themeMode.collectAsStateWithLifecycle()
     val dark = themeMode.isDark(isSystemInDarkTheme())
     val context = LocalContext.current
+    val location = remember { PhoneLocation(context.applicationContext) }
     LaunchedEffect(themeMode) { applyNightMode(context, themeMode) }
     CarlosTravelsTheme(dark) {
         WindowTheme(dark)
         CompositionLocalProvider(
             LocalMedia provides media,
             LocalMapRenderer provides map,
+            LocalCurrentLocation provides location,
             LocalFresh provides container.fresh,
             LocalReducedMotion provides systemReducedMotion(),
         ) {

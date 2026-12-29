@@ -26,6 +26,9 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -56,6 +59,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
@@ -151,10 +155,17 @@ fun PrimaryButton(
 }
 
 @Composable
-fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+fun SecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+) {
     val interaction = remember { MutableInteractionSource() }
     OutlinedButton(
         onClick = onClick,
+        enabled = enabled,
         interactionSource = interaction,
         modifier = modifier.pressable(interaction).heightIn(min = 48.dp),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = Theme.colors.tealAccent),
@@ -395,13 +406,23 @@ fun ColorPicker(selected: String, onSelect: (String) -> Unit) {
     }
 }
 
-/** A calendar day as a button that opens the date picker. */
+/**
+ * A calendar day as a button to change it. With [tripDays] those are offered first, and any other
+ * date after; without them it opens the calendar at once.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DateField(label: String, day: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+fun DateField(
+    label: String,
+    day: String,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    tripDays: List<String> = emptyList(),
+) {
     var open by rememberSaveable { mutableStateOf(false) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
     OutlinedButton(
-        onClick = { open = true },
+        onClick = { if (tripDays.isEmpty()) open = true else choosing = true },
         modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
         shape = RoundedCornerShape(6.dp),
         // By night Material's hairline cannot be seen on the page.
@@ -411,31 +432,98 @@ fun DateField(label: String, day: String, onChange: (String) -> Unit, modifier: 
             ButtonDefaults.outlinedButtonBorder(enabled = true)
         },
     ) {
-        Column(Modifier.fillMaxWidth()) {
-            Text(label, style = Type.small, color = Theme.colors.muted)
-            Text(Dates.full(day), style = Type.bold, color = Theme.colors.ink)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(label, style = Type.small, color = Theme.colors.muted)
+                Text(
+                    if (tripDays.isEmpty()) Dates.full(day) else "${Dates.weekday(day)}, ${Dates.full(day)}",
+                    style = Type.bold, color = Theme.colors.ink,
+                )
+            }
+            if (tripDays.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.change_day), style = Type.bold, color = Theme.colors.tealAccent,
+                    modifier = Modifier.atMostShare(0.4f), textAlign = TextAlign.End,
+                )
+            }
         }
     }
-    if (open) {
-        val state = rememberDatePickerState(
-            initialSelectedDateMillis = runCatching {
-                LocalDate.parse(day).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-            }.getOrNull(),
+    if (choosing) {
+        DayChooser(
+            tripDays, day,
+            onDay = { choosing = false; onChange(it) },
+            onOther = { choosing = false; open = true },
+            onDismiss = { choosing = false },
         )
-        DatePickerDialog(
-            onDismissRequest = { open = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let {
-                        onChange(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString())
-                    }
-                    open = false
-                }) { Text(stringResource(R.string.save)) }
-            },
-            dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.cancel)) } },
-        ) {
-            DatePicker(state)
-        }
+    }
+    if (open) CalendarDialog(day, onDay = { open = false; onChange(it) }, onDismiss = { open = false })
+}
+
+/** Any date of the calendar, opened on [day]. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CalendarDialog(day: String, onDay: (String) -> Unit, onDismiss: () -> Unit) {
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = runCatching {
+            LocalDate.parse(day).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        }.getOrNull(),
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                val picked = state.selectedDateMillis
+                if (picked == null) onDismiss() else onDay(Instant.ofEpochMilli(picked).atZone(ZoneOffset.UTC).toLocalDate().toString())
+            }) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    ) {
+        DatePicker(state)
+    }
+}
+
+/** The days of the trip, one of which is nearly always the right one. */
+@Composable
+private fun DayChooser(
+    days: List<String>,
+    selected: String,
+    onDay: (String) -> Unit,
+    onOther: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.change_day)) },
+        text = {
+            LazyColumn(
+                // Opens near the day it has, also on a long trip.
+                state = rememberLazyListState((days.indexOf(selected) - 2).coerceAtLeast(0)),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                itemsIndexed(days) { index, day -> DayRow(index + 1, day, day == selected) { onDay(day) } }
+            }
+        },
+        confirmButton = { TextButton(onClick = onOther) { Text(stringResource(R.string.other_date)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** One day of the trip to choose. */
+@Composable
+fun DayRow(number: Int, day: String, active: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
+            .background(if (active) Theme.colors.sky else Color.Transparent)
+            .selectable(selected = active, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(stringResource(R.string.day_number, number), style = Type.heading(15), color = Theme.colors.berryAccent)
+        Text(
+            "${Dates.weekday(day)}, ${Dates.full(day)}",
+            style = Type.bold, color = Theme.colors.ink, modifier = Modifier.weight(1f),
+        )
     }
 }
 
