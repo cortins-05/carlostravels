@@ -70,7 +70,15 @@
     if (name === undefined || !validName(name)) return { error: "name" };
     const family = { familyId: id.toLowerCase(), familyName: name };
     if (version === "1") {
-      if (values.get("t") === "drive") family.drive = true;
+      if (values.get("t") === "drive") {
+        family.drive = true;
+        // The iOS client of the family's Google project; a malformed one is ignored.
+        const client = values.get("i");
+        if (client !== undefined && client.length <= 128
+          && /^[0-9]{1,30}-[a-z0-9]{1,64}\.apps\.googleusercontent\.com$/.test(client)) {
+          family.iosClientId = client;
+        }
+      }
       return family;
     }
     const server = values.get("s");
@@ -89,7 +97,8 @@
   function appLink(family) {
     const common = "f=" + family.familyId + "&n=" + encode(family.familyName);
     if (family.server) return APP + "v=2&" + common + "&s=" + encode(family.server) + "&c=" + family.code;
-    return APP + "v=1&" + common + (family.drive ? "&t=drive" : "");
+    return APP + "v=1&" + common + (family.drive ? "&t=drive" : "")
+      + (family.iosClientId ? "&i=" + family.iosClientId : "");
   }
 
   function show() {

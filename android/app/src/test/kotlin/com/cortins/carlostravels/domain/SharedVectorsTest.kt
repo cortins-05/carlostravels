@@ -267,6 +267,29 @@ class SharedVectorsTest {
         }
     }
 
+    /** The iOS client that travels with a Drive family. */
+    @Test
+    fun invitationsWithAnIosClient() {
+        val vectors = load("invitaciones-ios.json")
+        vectors.list("valid").forEach {
+            val expected = Invitation.Result.Ok(
+                Family(it.text("familyId")!!, it.text("familyName")!!),
+                drive = it.text("drive") == "true", iosClientId = it.text("iosClientId"),
+            )
+            assertEquals(it.text("name"), expected, Invitation.parse(it.text("link")!!))
+        }
+        vectors.list("invalid").forEach {
+            val error = Invitation.Error.valueOf(it.text("error")!!.uppercase())
+            assertEquals(it.text("name"), Invitation.Result.Rejected(error), Invitation.parse(it.text("link")!!))
+        }
+        vectors.list("build").forEach {
+            val family = Family(it.text("familyId")!!, it.text("familyName")!!)
+            val client = it.text("iosClientId")
+            assertEquals(it.text("https"), Invitation.https(family, drive = true, iosClientId = client))
+            assertEquals(it.text("app"), Invitation.app(family, drive = true, iosClientId = client))
+        }
+    }
+
     @Test
     fun `no invitation text can crash the parser`() {
         val random = Random(11)

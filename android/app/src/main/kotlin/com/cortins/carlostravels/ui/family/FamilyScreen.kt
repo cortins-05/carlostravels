@@ -182,7 +182,9 @@ private fun OurFamily(family: Family?, actions: FamilyActions, sharing: FamilySh
             val link = if (server) {
                 invite?.getOrNull()
             } else {
-                Invitation.https(family, drive = sharing.state.kind == Kind.DRIVE)
+                Invitation.https(
+                family, drive = sharing.state.kind == Kind.DRIVE, iosClientId = sharing.state.iosClientId,
+            )
             }
             var seen by rememberSaveable { mutableStateOf(false) }
             val appear = rememberPlay(remember { !seen }, Motion.CARD)
@@ -297,7 +299,14 @@ private fun Question(
                 state.problem != Problem.UNAUTHORIZED
             ) {
                 Text(stringResource(R.string.join_server_already), style = Type.body)
-                PrimaryButton(stringResource(R.string.understood), actions.dismiss, Modifier.fillMaxWidth())
+                PrimaryButton(
+                stringResource(R.string.understood),
+                {
+                    result.iosClientId?.let { sharing.keepIosClient(result.family.id, it) }
+                    actions.dismiss()
+                },
+                Modifier.fillMaxWidth(),
+            )
             } else {
                 ServerJoin(result.family, result.server, sharing, onDone = actions.dismiss, onCancel = actions.dismiss)
             }
@@ -331,6 +340,7 @@ private fun Question(
             PrimaryButton(
                 stringResource(R.string.join_confirm),
                 onClick = {
+                    result.iosClientId?.let { sharing.keepIosClient(result.family.id, it) }
                     actions.join(result.family)
                     if (result.drive && sharing.state.kind != Kind.DRIVE) sharing.openDrive()
                 },

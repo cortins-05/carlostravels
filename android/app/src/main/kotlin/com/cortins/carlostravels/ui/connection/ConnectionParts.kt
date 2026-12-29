@@ -196,6 +196,8 @@ class FamilySharing(
     val serverInvite: suspend () -> String = { error("No server") },
     /** Pairs with the server of an invitation; null when it worked. */
     val joinServer: suspend (Family, ServerInvitation) -> Problem? = { _, _ -> null },
+    /** Keeps the iOS client that an invitation brought. */
+    val keepIosClient: (familyId: String, clientId: String) -> Unit = { _, _ -> },
     /** Opens the Google sign-in for a family that shares through Drive. */
     val openDrive: () -> Unit = {},
     /** The entry to Conexión. */

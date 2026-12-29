@@ -59,6 +59,7 @@ data class ConnectionState(
     val wifiOnly: Boolean = true,
     /** On a network paid by volume, where originals wait if [wifiOnly]. */
     val metered: Boolean = false,
+    val iosClientId: String? = null,
 )
 
 /** A photo whose original is not on this phone. */
@@ -112,6 +113,7 @@ class ConnectionManager(
         kind = store.kind, server = store.server, account = store.account, syncing = syncing,
         online = network.online(), lastSync = store.lastSync, problem = store.problem, pending = pending,
         used = store.used, quota = store.quota, needsUpdate = store.needsUpdate, wifiOnly = store.wifiOnly, metered = !network.unmetered(),
+        iosClientId = settings.family.value?.let { store.iosClientId(it.id) },
     )
 
     private fun publish(syncing: Boolean = flow.value.syncing) {
@@ -137,6 +139,14 @@ class ConnectionManager(
                 .distinctUntilChanged()
                 .collect { (online, _) -> if (online) sync() else refresh() }
         }
+    }
+
+    /** Kept only when well formed; surrounding spaces from pasting are fine. */
+    fun keepIosClientId(familyId: String, typed: String) {
+        val value = typed.trim()
+        if (!Invitation.isIosClientId(value)) return
+        store.setIosClientId(familyId, value)
+        publish()
     }
 
     fun setWifiOnly(wifiOnly: Boolean) {
@@ -220,6 +230,7 @@ class ConnectionManager(
     }
 
     private suspend fun familyChanged(family: Family?) {
+        publish()
         if (family == null || store.kind == Kind.LOCAL || store.familyId == family.id) return
         running.withLock {
             when (store.kind) {
