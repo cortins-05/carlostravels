@@ -1,0 +1,10 @@
+{
+	admin off
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$CARLOS_DOMAIN}:{$CARLOS_HTTPS_PORT:443} {
+	reverse_proxy carlos:8080
+}

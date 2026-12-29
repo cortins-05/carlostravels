@@ -1,0 +1,54 @@
+name: carlostravels
+
+services:
+  carlos:
+    build: .
+    image: carlos-server:local
+    restart: unless-stopped
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp"]
+    environment:
+      CARLOS_DOMAIN: ${CARLOS_DOMAIN:?falta CARLOS_DOMAIN en el archivo .env}
+      CARLOS_HTTPS_PORT: ${CARLOS_HTTPS_PORT:-443}
+      CARLOS_HTTP_PORT: ${CARLOS_HTTP_PORT:-8080}
+      CARLOS_QUOTA_GB: ${CARLOS_QUOTA_GB:-50}
+      CARLOS_TRUST_PROXY: ${CARLOS_TRUST_PROXY:-false}
+    ports:
+      # Only this machine can reach it unless CARLOS_BIND_ADDR says otherwise.
+      - "${CARLOS_BIND_ADDR:-127.0.0.1}:${CARLOS_HTTP_PORT:-8080}:8080"
+    volumes:
+      - "${CARLOS_DATA_DIR:-./datos}:/data"
+    logging: &logs
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  # HTTPS with its own certificate: docker compose --profile caddy up -d
+  caddy:
+    profiles: [caddy]
+    image: caddy:2.11-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp"]
+    environment:
+      CARLOS_DOMAIN: ${CARLOS_DOMAIN:?falta CARLOS_DOMAIN en el archivo .env}
+      CARLOS_HTTPS_PORT: ${CARLOS_HTTPS_PORT:-443}
+    ports:
+      - "${CARLOS_ACME_HTTP_PORT:-80}:80"
+      - "${CARLOS_HTTPS_PORT:-443}:${CARLOS_HTTPS_PORT:-443}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      carlos: { condition: service_healthy }
+    logging: *logs
+
+volumes:
+  caddy_data:
+  caddy_config:
