@@ -1,4 +1,5 @@
 import CarlosCore
+import CoreText
 import SwiftUI
 
 struct ScreenHeader: View {
@@ -42,6 +43,24 @@ struct ActionButtonStyle: ButtonStyle {
                 .opacity(configuration.isPressed ? 0.85 : 1)
                 .animation(Motion.press, value: configuration.isPressed)
         }
+    }
+}
+
+/// A person as a dot of their colour with their initial: filled when chosen.
+struct MemberDot: View {
+    let member: Member
+    var selected = true
+    var size: CGFloat = 28
+
+    var body: some View {
+        let color = Color(hex: member.color)
+        Text(String(member.name.prefix(1)).uppercased())
+            .font(Font(AppFace.bold.uiFont(size: size * 0.48) as CTFont))
+            .foregroundStyle(selected ? Color.white : color)
+            .frame(width: size, height: size)
+            .background(selected ? color : Color.white, in: Circle())
+            .overlay { Circle().stroke(color, lineWidth: 2) }
+            .accessibilityLabel(member.name)
     }
 }
 
