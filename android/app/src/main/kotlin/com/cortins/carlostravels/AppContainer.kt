@@ -9,6 +9,12 @@ import com.cortins.carlostravels.data.Settings
 import com.cortins.carlostravels.data.TripRepository
 import com.cortins.carlostravels.data.UnsavedPhoto
 import com.cortins.carlostravels.data.UnsavedTicket
+import com.cortins.carlostravels.data.connection.ConnectionManager
+import com.cortins.carlostravels.data.connection.ConnectionStore
+import com.cortins.carlostravels.data.connection.GoogleAuth
+import com.cortins.carlostravels.data.connection.KeystoreSecretStore
+import com.cortins.carlostravels.data.connection.SystemNetworkStatus
+import com.cortins.carlostravels.data.connection.WorkScheduler
 import com.cortins.carlostravels.data.db.KeepingOpenHelperFactory
 import com.cortins.carlostravels.data.media.Gallery
 import com.cortins.carlostravels.data.media.ImageStore
@@ -114,6 +120,16 @@ class AppContainer(private val context: Context) {
     private fun message(text: Int, vararg args: Any) {
         events.trySend(UiEvent.Message(text, args.toList()))
     }
+
+    // Connection
+
+    val connectionStore = ConnectionStore(context)
+    val googleAuth = GoogleAuth(context)
+    val connection = ConnectionManager(
+        repository, images, settings, connectionStore, KeystoreSecretStore(context), SystemNetworkStatus(context),
+        WorkScheduler(context), googleAuth, scope,
+        deviceName = { android.os.Build.MODEL.orEmpty().take(40).ifBlank { "Android" } },
+    )
 
     // Family
 
