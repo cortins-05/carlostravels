@@ -207,9 +207,17 @@ class HostileScreensTest {
     @Config(sdk = [36], qualifiers = "w411dp-h400dp-xhdpi")
     fun `expenses in half a screen`() = expenses("media-pantalla")
 
+    private fun left(text: String) =
+        compose.onAllNodesWithText(text).fetchSemanticsNodes().first().boundsInRoot.left
+
     @Test
     @Config(sdk = [36], qualifiers = "ar-rEG-w390dp-h844dp-xhdpi")
-    fun `diary on a phone set to Arabic`() = diary("arabe")
+    fun `diary on a phone set to Arabic`() {
+        diary("arabe")
+        // Written in Spanish, so laid out as Spanish: not mirrored.
+        assertTrue(left("Diario") < left("Recuerdo"))
+        assertTrue(left("Vie 9") < left("Jue 1"))
+    }
 
     @Test
     @Config(sdk = [36], qualifiers = "ar-rEG-w390dp-h844dp-xhdpi")
