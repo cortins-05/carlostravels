@@ -36,6 +36,7 @@ final class FakeDrive: HTTPClient, @unchecked Sendable {
     private var counter = 0
     var validTokens: Set<String> = ["token-1"]
     var email = "familia@example.org"
+    var permissionId = "permission-family"
     /// Answers given, in order, instead of the next requests: status and reason.
     var failures: [(Int, String)] = []
     var full = false
@@ -119,7 +120,7 @@ final class FakeDrive: HTTPClient, @unchecked Sendable {
             return error(next.0, next.1)
         }
         if apiDisabled { return error(403, "accessNotConfigured") }
-        if path == "/drive/v3/about" { return try json(["user": ["emailAddress": email]]) }
+        if path == "/drive/v3/about" { return try json(["user": ["permissionId": permissionId, "emailAddress": email]]) }
         if path == "/drive/v3/files" && method == "GET" { return try list(query) }
         if path == "/drive/v3/files" { return try json(describe(create(try object(body), Data()))) }
         if path.hasPrefix("/drive/v3/files/") {

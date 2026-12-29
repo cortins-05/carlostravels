@@ -147,13 +147,36 @@ public struct DriveAPI: Sendable {
     }
 
     /// The account the token belongs to, to check that every phone uses the family's one.
-    public func account() async throws -> String? {
+    public func account() async throws -> DriveAccount {
         struct About: Decodable {
-            struct User: Decodable { let emailAddress: String? }
+            struct User: Decodable {
+                let permissionId: String?
+                let emailAddress: String?
+            }
             let user: User?
         }
-        let response = try await send(request(url("drive/v3/about", [("fields", "user(emailAddress)")])))
-        return try parse(About.self, response).user?.emailAddress
+        let response = try await send(request(url("drive/v3/about", [("fields", "user(permissionId,emailAddress)")])))
+        let user = try parse(About.self, response).user
+        return DriveAccount(id: user?.permissionId, email: user?.emailAddress)
+    }
+}
+
+/// Who a Google sign-in belongs to.
+public struct DriveAccount: Sendable, Equatable {
+    public var id: String?
+    public var email: String?
+
+    public init(id: String? = nil, email: String? = nil) {
+        self.id = id
+        self.email = email
+    }
+
+    /// By the identifier when both have one, else by the address. With nothing known before,
+    /// any account will do; with nothing to compare, none does.
+    public func isSame(as known: DriveAccount) -> Bool {
+        if let id, let other = known.id { return id == other }
+        guard let other = known.email else { return known.id == nil }
+        return email?.caseInsensitiveCompare(other) == .orderedSame
     }
 }
 

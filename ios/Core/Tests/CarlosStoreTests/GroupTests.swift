@@ -16,6 +16,7 @@ private struct TwoAccounts: HTTPClient {
         family.validTokens = ["token-family"]
         friends.validTokens = ["token-friends"]
         friends.email = "cuadrilla@example.org"
+        friends.permissionId = "permission-friends"
     }
 
     func send(_ request: URLRequest, download: URL?, followRedirects: Bool) async throws -> HTTPResponse {
@@ -103,6 +104,55 @@ private struct TwoAccounts: HTTPClient {
         #expect(status.allSatisfy { $0.state.problem == nil && $0.state.pending == 0 })
         #expect(w.a.secrets.values.keys.sorted()
             == ["googleRefreshToken.\(home.id)", "googleRefreshToken.\(pals.id)"])
+    }
+
+    private func signIn(_ phone: Phone, _ group: TravelGroup, code: String) async throws {
+        let request = OAuthRequest(clientId: clientId)
+        let items = URLComponents(url: request.url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let state = items.first { $0.name == "state" }?.value ?? ""
+        let callback = try #require(URL(
+            string: "com.googleusercontent.apps.123-abc:/oauth2redirect?state=\(state)&code=\(code)"))
+        try await phone.sharing.connection(group.id).signIn(request, callback: callback)
+    }
+
+    @Test func aConnectedGroupOnlyRenewsItsOwnAccount() async throws {
+        let w = try await world()
+        defer { try? FileManager.default.removeItem(at: w.folder) }
+        let connection = w.b.sharing.connection(home.id)
+        let secrets = w.b.secrets.values
+        let friends = contents(w.http.friends)
+
+        let refused = await #expect(throws: OtherAccount.self) { try await signIn(w.b, home, code: "friends") }
+        #expect(refused?.message == "Has entrado con otra cuenta. Este grupo usa familia@example.org.")
+        #expect(w.b.secrets.values == secrets)
+        #expect(await connection.state().account == "familia@example.org")
+        try w.b.note("trip-home", "note-after", "sigue en casa")
+        await w.b.sharing.sync()
+        #expect(contents(w.http.family).contains("note-after"))
+        #expect(contents(w.http.friends) == friends)
+
+        try await signIn(w.b, home, code: "family")
+        #expect(w.b.secrets.values == secrets)
+
+        // On purpose: by changing the connection.
+        await connection.disconnect()
+        try await signIn(w.b, home, code: "friends")
+        try await connection.connectDrive(home.family)
+        #expect(await connection.state().account == "cuadrilla@example.org")
+    }
+
+    @Test func renewingAccessNeverCrossesGroups() async throws {
+        let w = try await world()
+        defer { try? FileManager.default.removeItem(at: w.folder) }
+        await w.a.sharing.connection(home.id).tokens.invalidate("token-family")
+        await w.a.sharing.connection(pals.id).tokens.invalidate("token-friends")
+        try w.a.note("trip-home", "note-home-2", "de casa")
+        try w.a.note("trip-pals", "note-pals-2", "de amigos")
+        await w.a.sharing.sync()
+        #expect(contents(w.http.family).contains("note-home-2"))
+        #expect(!contents(w.http.family).contains("note-pals-2"))
+        #expect(contents(w.http.friends).contains("note-pals-2"))
+        #expect(!contents(w.http.friends).contains("note-home-2"))
     }
 
     @Test func whatComesThroughOneGroupCannotTouchAnother() async throws {

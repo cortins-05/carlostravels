@@ -1,6 +1,12 @@
 import CarlosCore
 import Foundation
 
+/// A group kept in Drive was offered another account than its own.
+public struct OtherAccount: Error, Equatable {
+    public var expected: String
+    public var message: String { "Has entrado con otra cuenta. Este grupo usa \(expected)." }
+}
+
 public enum ConnectionKind: String, Sendable, CaseIterable {
     case local, drive, server
 }
@@ -70,7 +76,7 @@ public actor Connection {
     /// Meta keys, kept for each group. None of them is secret.
     private enum Key {
         static let kind = "conn.kind", server = "conn.server"
-        static let account = "conn.account", wifiOnly = "conn.wifiOnly"
+        static let account = "conn.account", accountId = "conn.accountId", wifiOnly = "conn.wifiOnly"
         static let lastSync = "conn.lastSync", problem = "conn.problem", update = "conn.needsUpdate"
         static let used = "conn.used", quota = "conn.quota"
     }
@@ -262,21 +268,45 @@ public actor Connection {
         ServerAPI(base: serverURL(address), http: http, token: token)
     }
 
-    private var driveAPI: DriveAPI { DriveAPI(http: http, tokens: offered ?? tokens, base: driveBase) }
+    private var driveAPI: DriveAPI { DriveAPI(http: http, tokens: tokens, base: driveBase) }
+    /// For looking around and connecting. Synchronising never uses a sign-in not yet taken.
+    private var signInAPI: DriveAPI { DriveAPI(http: http, tokens: offered ?? tokens, base: driveBase) }
 
     // MARK: Signing in
 
     private var offeredName: String { Self.secretName(GoogleTokens.refreshName, group) + ".new" }
 
-    /// Ends the sign-in the browser started. The account is only kept for the group once it is
-    /// connected, so that looking around with another account changes nothing.
+    /// Ends the sign-in the browser started. A group not yet in Drive keeps the account only once
+    /// it is connected, so that looking around with another one changes nothing. A group already
+    /// there only renews its own: another is refused and nothing of it is kept.
     public func signIn(_ request: OAuthRequest, callback: URL) async throws {
+        await lock()
+        defer { unlock() }
         let store = store
         let made = GoogleTokens(
             secrets: secrets, name: offeredName, http: http,
             clientId: { (try? store.meta(Self.clientIdKey)).flatMap { $0 } }, endpoint: tokenEndpoint)
         try await made.finish(request, callback: callback)
-        offered = made
+        guard kind == .drive else {
+            offered = made
+            return
+        }
+        defer { discardSignIn() }
+        let account = try await DriveAPI(http: http, tokens: made, base: driveBase).account()
+        try refuseOther(account)
+        guard let refresh = secrets.read(offeredName),
+              secrets.write(Self.secretName(GoogleTokens.refreshName, group), refresh)
+        else { throw SyncError(.phoneFull) }
+        await tokens.clear()
+        set([Key.account: account.email, Key.accountId: account.id, Key.problem: nil])
+        scheduler.changed()
+        publish()
+    }
+
+    private func refuseOther(_ account: DriveAccount) throws {
+        guard kind == .drive else { return }
+        let known = DriveAccount(id: text(Key.accountId), email: text(Key.account))
+        if !account.isSame(as: known) { throw OtherAccount(expected: known.email ?? "otra cuenta") }
     }
 
     public func discardSignIn() {
@@ -405,15 +435,15 @@ public actor Connection {
     }
 
     /// The families already kept in the Google account that has just agreed.
-    public func driveFamilies() async throws -> [Family] { try await DriveTransport.families(driveAPI) }
+    public func driveFamilies() async throws -> [Family] { try await DriveTransport.families(signInAPI) }
 
     /// Keeps `target` in that account: this group, or one found there.
     public func connectDrive(_ target: Family) async throws {
         await lock()
         defer { unlock() }
-        let account = try await driveAPI.account()
+        let account = try await signInAPI.account()
         // Proves that the API is enabled and files can be listed before anything changes.
-        _ = try await DriveTransport.families(driveAPI)
+        _ = try await DriveTransport.families(signInAPI)
         let refresh = offered == nil ? nil : secrets.read(offeredName)
         try await other(target).adoptDrive(account, refresh: refresh, as: target, locking: target.id != group)
         discardSignIn()
@@ -436,9 +466,10 @@ public actor Connection {
         try connected()
     }
 
-    private func adoptDrive(_ account: String?, refresh: String?, as named: Family, locking: Bool) async throws {
+    private func adoptDrive(_ account: DriveAccount, refresh: String?, as named: Family, locking: Bool) async throws {
         if locking { await lock() }
         defer { if locking { unlock() } }
+        try refuseOther(account)
         await leave(next: nil)
         if let refresh {
             guard secrets.write(Self.secretName(GoogleTokens.refreshName, group), refresh) else {
@@ -448,7 +479,7 @@ public actor Connection {
         }
         secrets.write(tokenName, nil)
         use(.drive)
-        set([Key.account: account])
+        set([Key.account: account.email, Key.accountId: account.id])
         try store.addGroup(TravelGroup(id: named.id, name: named.name))
         try connected()
     }
@@ -474,7 +505,7 @@ public actor Connection {
         discardSignIn()
         secrets.write(tokenName, nil)
         await tokens.forget()
-        set([Key.account: nil])
+        set([Key.account: nil, Key.accountId: nil])
         use(.local)
         // Other groups may still be shared.
         let others = (try? store.groups()) ?? []

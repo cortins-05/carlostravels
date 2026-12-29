@@ -15,6 +15,7 @@ struct DriveSignInView: View {
     @State var editing = false
     @State var working = false
     @State var problem: Problem?
+    @State var otherAccount: String?
     @State var found: [Family]?
 
     private var status: GroupStatus? { model.status(groupId) }
@@ -46,8 +47,8 @@ struct DriveSignInView: View {
                 }
                 .appFont(.bold, 14).foregroundStyle(Theme.tealAccent).frame(minHeight: 44)
             }
-            if let problem {
-                Text(problem.spanish(kind)).appFont(.body, 15).foregroundStyle(Theme.berryAccent)
+            if let message = otherAccount ?? problem?.spanish(kind) {
+                Text(message).appFont(.body, 15).foregroundStyle(Theme.berryAccent)
             }
         }
         .foregroundStyle(Theme.ink)
@@ -121,6 +122,7 @@ struct DriveSignInView: View {
         guard let clientId, !working else { return }
         working = true
         problem = nil
+        otherAccount = nil
         Task {
             defer { working = false }
             do {
@@ -141,6 +143,8 @@ struct DriveSignInView: View {
                 }
             } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
                 // Closing the browser is not a failure.
+            } catch let error as OtherAccount {
+                otherAccount = error.message
             } catch {
                 problem = await connection.problem(of: error)
             }
@@ -150,10 +154,13 @@ struct DriveSignInView: View {
     private func connect(_ family: Family) {
         working = true
         problem = nil
+        otherAccount = nil
         Task {
             defer { working = false }
             do {
                 try await finish(family)
+            } catch let error as OtherAccount {
+                otherAccount = error.message
             } catch {
                 problem = await connection.problem(of: error)
             }

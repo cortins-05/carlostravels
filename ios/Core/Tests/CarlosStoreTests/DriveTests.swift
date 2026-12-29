@@ -115,7 +115,7 @@ private actor Sessions: UploadSessions {
     @Test func faultsBecomeTheSameProblemsAsOnAndroid() async throws {
         let drive = FakeDrive()
         drive.failures = [(500, "backendError"), (429, "rateLimitExceeded"), (403, "userRateLimitExceeded")]
-        #expect(try await api(drive).account() == "familia@example.org")
+        #expect(try await api(drive).account().email == "familia@example.org")
         drive.full = true
         let ref = BatchRef(tripId: "t", deviceId: "d", seq: 1)
         #expect(await problem { try await transport(drive).writeBatch(ref, content: Data("{}".utf8)) } == .noSpace)
