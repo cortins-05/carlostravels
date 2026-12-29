@@ -48,6 +48,9 @@ class SyncTest {
         suspend fun state(): TripState = repository.tripStateNow("t")!!
     }
 
+    /** The smallest thing that passes for a whole JPEG. */
+    private val jpeg = byteArrayOf(-1, -40, 1, 2, 3, -1, -39)
+
     private val devices = mutableListOf<Device>()
 
     private fun device(id: String) = Device(id).also(devices::add)
@@ -137,12 +140,12 @@ class SyncTest {
     fun `delegated reading travels both ways`() = runTest {
         val iphone = device("iphone")
         val pixel = device("pixel")
-        File(iphone.media, "m1.jpg").apply { parentFile?.mkdirs(); writeBytes(byteArrayOf(1, 2, 3)) }
+        File(iphone.media, "m1.jpg").apply { parentFile?.mkdirs(); writeBytes(jpeg) }
         iphone.repository.put(EntityType.TRIP, "t", "t", Trip("x", "2026-10-09", "2026-10-09", "EUR"))
         iphone.repository.put(EntityType.RECEIPT, "t", "r", Receipt("m1", "me", 1, "2026-10-09"))
         iphone.engine.sync()
         pixel.engine.sync()
-        assertArrayEquals(byteArrayOf(1, 2, 3), File(pixel.media, "m1.jpg").readBytes())
+        assertArrayEquals(jpeg, File(pixel.media, "m1.jpg").readBytes())
         pixel.repository.put(
             EntityType.RECEIPT_READING, "t", "read", ReceiptReading("r", "pixel", 2, true, amountMinor = 100),
         )

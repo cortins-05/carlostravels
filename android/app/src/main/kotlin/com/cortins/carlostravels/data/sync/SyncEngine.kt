@@ -7,6 +7,7 @@ import com.cortins.carlostravels.domain.BatchDecodeResult
 import com.cortins.carlostravels.domain.EventCodec
 import com.cortins.carlostravels.domain.OriginalFile
 import java.io.File
+import java.io.RandomAccessFile
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
@@ -34,8 +35,8 @@ class SyncEngine(
                 val key = "applied:$tripId/${ref.name}"
                 if (repository.meta(key) != null) continue
                 when (val result = EventCodec.decodeBatch(transport.readBatch(ref))) {
-                    is BatchDecodeResult.Ok -> {
-                        repository.applyRemote(result.batch.events)
+                    // Events from the future keep the batch unmarked: it is read again later.
+                    is BatchDecodeResult.Ok -> if (repository.applyRemote(result.batch.events) == 0) {
                         repository.setMeta(key, "1")
                         received++
                     }
@@ -78,8 +79,26 @@ class SyncEngine(
             val wanted = state.photos.map { it.value.mediaId } + state.receipts.map { it.value.mediaId }
             for (mediaId in wanted) {
                 val file = mediaFile(mediaId)
-                if (!file.exists()) transport.readMedia(trip.id, mediaId, file)
+                if (file.exists()) continue
+                file.parentFile?.mkdirs()
+                // Only a whole picture ever appears under its final name.
+                val part = File(file.path + ".part")
+                try {
+                    if (transport.readMedia(trip.id, mediaId, part) && isWholeJpeg(part)) part.renameTo(file)
+                } finally {
+                    part.delete()
+                }
             }
+        }
+    }
+
+    /** Reduced pictures are JPEG: a cut download lacks the closing marker. */
+    private fun isWholeJpeg(file: File): Boolean {
+        if (file.length() < 4) return false
+        RandomAccessFile(file, "r").use {
+            if (it.read() != 0xFF || it.read() != 0xD8) return false
+            it.seek(file.length() - 2)
+            return it.read() == 0xFF && it.read() == 0xD9
         }
     }
 

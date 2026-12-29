@@ -134,7 +134,10 @@ class MemoryPdf(private val context: Context, private val photoFile: (String) ->
             val original = if (expense.currency != base) " (${Money.format(expense.amountMinor, expense.currency)})" else ""
             pages.paragraph(
                 "${Dates.short(expense.day)} · ${expense.title} · ${name(expense.payerId)} · " +
-                    Money.format(Ledger.baseAmount(expense, base), base) + original,
+                    (
+                        Ledger.baseAmount(expense, base)?.let { Money.format(it, base) }
+                            ?: context.getString(R.string.amount_unconvertible)
+                        ) + original,
                 body,
             )
         }

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -48,6 +49,8 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -232,6 +235,24 @@ fun EditorScreen(
     }
 }
 
+/**
+ * What closing a form does: at once when nothing was changed, after asking when something would be
+ * lost. Use the result both for the close button and for the back gesture.
+ */
+@Composable
+fun discardGuard(dirty: Boolean, onClose: () -> Unit): () -> Unit {
+    var asking by rememberSaveable { mutableStateOf(false) }
+    val changed by rememberUpdatedState(dirty)
+    val close by rememberUpdatedState(onClose)
+    if (asking) {
+        ConfirmDialog(
+            stringResource(R.string.discard_changes_title), stringResource(R.string.discard_changes_text),
+            stringResource(R.string.discard_changes), { asking = false; close() }, { asking = false },
+        )
+    }
+    return remember { { if (changed) asking = true else close() } }
+}
+
 @Composable
 fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
@@ -305,7 +326,8 @@ fun ColorPicker(selected: String, onSelect: (String) -> Unit) {
             val description = stringResource(R.string.color_option, index + 1)
             Box(
                 Modifier.size(52.dp)
-                    .clickable(role = Role.RadioButton) { onSelect(hex) }
+                    // Announces which colour is selected, not only draws the ring.
+                    .selectable(selected = hex == selected, role = Role.RadioButton) { onSelect(hex) }
                     .semantics { contentDescription = description },
                 contentAlignment = Alignment.Center,
             ) {

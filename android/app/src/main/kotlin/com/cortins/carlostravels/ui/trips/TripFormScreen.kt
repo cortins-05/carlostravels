@@ -34,6 +34,7 @@ import com.cortins.carlostravels.ui.components.Field
 import com.cortins.carlostravels.ui.components.IconAction
 import com.cortins.carlostravels.ui.components.PrimaryButton
 import com.cortins.carlostravels.ui.components.SecondaryButton
+import com.cortins.carlostravels.ui.components.discardGuard
 import com.cortins.carlostravels.ui.theme.Palette
 import com.cortins.carlostravels.ui.theme.Type
 
@@ -80,7 +81,10 @@ fun TripFormScreen(
     var newName by rememberSaveable { mutableStateOf("") }
     var newColor by rememberSaveable { mutableStateOf(freeColor()) }
     var submitted by rememberSaveable { mutableStateOf(false) }
-    BackHandler(onBack = onClose)
+    val dirty = name != initial.name || start != initial.startDate || end != initial.endDate ||
+        currency != initial.baseCurrency || members.toList() != initial.members || newName.isNotBlank()
+    val close = discardGuard(dirty, onClose)
+    BackHandler(onBack = close)
 
     val dateError = when {
         end < start -> stringResource(R.string.end_before_start)
@@ -98,7 +102,7 @@ fun TripFormScreen(
 
     EditorScreen(
         title = stringResource(if (editing) R.string.edit_trip else R.string.new_trip),
-        onClose = onClose,
+        onClose = close,
         onDelete = onDelete,
         deleteText = stringResource(R.string.delete_trip_confirm_text),
     ) {

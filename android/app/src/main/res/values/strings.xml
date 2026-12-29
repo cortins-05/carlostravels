@@ -7,6 +7,10 @@
     <string name="delete">Borrar</string>
     <string name="close">Cerrar</string>
     <string name="retry">Reintentar</string>
+    <string name="save_failed">No se ha podido guardar. Comprueba que queda espacio libre.</string>
+    <string name="discard_changes_title">¿Descartar los cambios?</string>
+    <string name="discard_changes_text">Lo que has escrito no se ha guardado.</string>
+    <string name="discard_changes">Descartar</string>
     <string name="delete_confirm_title">¿Borrar?</string>
     <string name="delete_confirm_text">Dejará de verse en el viaje.</string>
     <string name="delete_trip_confirm_text">El viaje y todo lo que contiene dejarán de verse.</string>
@@ -21,6 +25,7 @@
     <string name="profile">Tu nombre y color</string>
 
     <string name="trips_title">Vuestros viajes</string>
+    <string name="data_only_here">De momento tus viajes solo están en este móvil. Si desinstalas la app, se borran.</string>
     <string name="trips_empty_title">Todavía no hay viajes</string>
     <string name="trips_empty_text">Cread el primero y empezad a llenar el cuaderno.</string>
     <string name="new_trip">Nuevo viaje</string>
@@ -31,7 +36,7 @@
     <string name="end_before_start">La fecha final es anterior a la inicial</string>
     <string name="trip_too_long">Un viaje puede durar como mucho un año</string>
     <string name="base_currency">Moneda de las cuentas</string>
-    <string name="base_currency_locked">No se puede cambiar: ya hay gastos apuntados.</string>
+    <string name="base_currency_locked">No se puede cambiar: ya hay gastos o tickets apuntados.</string>
     <string name="invalid_currency">Escribe un código de moneda válido, como EUR o USD</string>
     <string name="travellers">Quién viaja</string>
     <string name="add_traveller">Añadir persona</string>
@@ -102,6 +107,7 @@
     <string name="original_missing">El original todavía no está en este móvil.</string>
     <string name="original_none">Esta foto no tiene original.</string>
     <string name="original_unreadable">No se ha podido abrir el original</string>
+    <string name="original_scaled_down">Vista reducida para que quepa en memoria. El archivo original está completo.</string>
     <string name="original_info">Original: %1$s</string>
     <string name="gallery_copy_failed">La foto está en el viaje, pero no se ha podido copiar a la galería</string>
 
@@ -150,7 +156,10 @@
         <item quantity="one">%d ticket sin confirmar no suma en el total.</item>
         <item quantity="other">%d tickets sin confirmar no suman en el total.</item>
     </plurals>
-    <string name="pending_waiting">Esperando a que otro móvil lo lea</string>
+    <string name="pending_to_read">Pendiente de leer</string>
+    <string name="pending_needs_download">Descarga el lector de tickets o rellénalo a mano</string>
+    <string name="pending_downloading">Se leerá cuando termine la descarga</string>
+    <string name="pending_by_hand">Este móvil no puede leerlo: rellénalo a mano</string>
     <string name="pending_ready">Listo para confirmar</string>
     <string name="pending_failed">No se ha podido leer</string>
     <string name="pending_reading">Leyendo el ticket…</string>
@@ -160,7 +169,15 @@
     <string name="receipt_image">Foto del ticket</string>
     <string name="discard_receipt">Descartar ticket</string>
     <string name="receipt_failed_save">No se ha podido guardar la foto del ticket</string>
-    <string name="receipt_delegated">Ticket guardado. Lo leerá otro móvil del grupo.</string>
+    <string name="receipt_saved_downloadable">Ticket guardado. Para leerlo, descarga el lector en Gastos, o rellénalo a mano.</string>
+    <string name="receipt_saved_downloading">Ticket guardado. Se leerá cuando termine la descarga; también puedes rellenarlo a mano.</string>
+    <string name="receipt_saved_by_hand">Ticket guardado. Este móvil no puede leerlo: rellénalo a mano.</string>
+    <string name="ticket_unsaved_title">Ticket sin guardar</string>
+    <string name="ticket_unsaved_text">La foto del ticket no se ha podido guardar en el viaje. Todavía la tienes: reinténtalo o guárdala en la galería.</string>
+    <string name="ticket_to_gallery">Guardar en la galería</string>
+    <string name="ticket_saved_to_gallery">Ticket guardado en la galería</string>
+    <string name="ticket_gallery_failed">No se ha podido guardar en la galería</string>
+    <string name="not_now">Ahora no</string>
     <string name="model_downloadable">Este móvil puede leer tickets si descarga el modelo de Google. Conviene hacerlo con wifi.</string>
     <string name="model_download">Descargar lector de tickets</string>
     <string name="model_downloading">Descargando el lector de tickets… %1$s</string>
@@ -180,6 +197,7 @@
     <string name="rate">Cambio: cuántos %1$s vale 1 %2$s</string>
     <string name="invalid_rate">Escribe el cambio, por ejemplo 0,92</string>
     <string name="converted">En las cuentas: %1$s</string>
+    <string name="amount_unconvertible">sin cambio válido</string>
     <string name="category">Categoría</string>
     <string name="category_food">Comida</string>
     <string name="category_transport">Transporte</string>
@@ -220,7 +238,7 @@
     <string name="family_title">Mi familia</string>
     <string name="family_named">Familia: %1$s</string>
     <string name="family_intro">Una familia junta los móviles que van a compartir los viajes. Uno la crea y los demás se unen.</string>
-    <string name="family_not_shared">De momento los viajes no se comparten: la sincronización todavía no está conectada y cada móvil guarda lo suyo.</string>
+    <string name="family_not_shared">De momento los viajes no se comparten: la sincronización todavía no está conectada y cada móvil guarda lo suyo. Si desinstalas la app, se borra.</string>
     <string name="family_name">Nombre de la familia</string>
     <string name="family_create">Crear familia</string>
     <string name="family_join">Unirse a una familia</string>

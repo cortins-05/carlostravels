@@ -32,14 +32,18 @@ object Stops {
 
     /** Stops in chronological order, which is also the order of the route line. */
     fun of(state: TripState): List<Stop> {
-        val points = state.photos.mapNotNull { record ->
+        val points = mutableListOf<Point>()
+        points += state.photos.mapNotNull { record ->
             val photo = record.value
             val lat = photo.lat ?: return@mapNotNull null
             val lng = photo.lng ?: return@mapNotNull null
             Point(photo.day, photo.takenAt, lat, lng, mediaId = photo.mediaId)
-        } + state.places.map {
+        }
+        points += state.places.map {
             Point(it.value.day, it.value.visitedAt, it.value.lat, it.value.lng, name = it.value.name)
         }
+        // Data from other phones is not trusted: the map library throws on a bad position.
+        points.removeAll { !isRealPosition(it.lat, it.lng) }
         val days = state.days
         return points.groupBy { it.day }.toSortedMap().flatMap { (day, ofDay) ->
             val groups = mutableListOf<MutableList<Point>>()

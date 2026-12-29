@@ -135,6 +135,10 @@ fun ExpensesScreen(state: TripState, reader: ReaderUi, actions: ExpensesActions,
                     }
                 }
             }
+            // Above the tickets: it is what unblocks reading them.
+            if (reader.status == ModelStatus.DOWNLOADABLE || reader.status == ModelStatus.DOWNLOADING) {
+                item(key = "model") { ModelCard(reader, actions.downloadModel) }
+            }
             if (state.pending.isNotEmpty()) {
                 item(key = "pending-title") {
                     Column {
@@ -150,11 +154,8 @@ fun ExpensesScreen(state: TripState, reader: ReaderUi, actions: ExpensesActions,
                     }
                 }
                 items(state.pending, key = { it.receipt.id }) { pending ->
-                    PendingCard(pending, name(pending.receipt.value.authorId), reader.reading == pending.receipt.id, actions)
+                    PendingCard(pending, name(pending.receipt.value.authorId), reader, actions)
                 }
-            }
-            if (reader.status == ModelStatus.DOWNLOADABLE || reader.status == ModelStatus.DOWNLOADING) {
-                item(key = "model") { ModelCard(reader, actions.downloadModel) }
             }
             item(key = "more") {
                 @OptIn(ExperimentalLayoutApi::class)
@@ -213,6 +214,7 @@ private fun Bill(state: TripState, name: (String) -> String, onOpen: (String) ->
         totals.perPersonMinor?.let {
             Text(stringResource(R.string.per_person, Money.format(it, base)), style = Type.small, color = Palette.Muted)
         }
+        val unconvertible = stringResource(R.string.amount_unconvertible)
         state.expenses.forEach { expense ->
             // Each line opens its expense, so it is a full 48 dp target.
             Row(
@@ -231,7 +233,7 @@ private fun Bill(state: TripState, name: (String) -> String, onOpen: (String) ->
                 )
                 Text(
                     "${name(expense.value.payerId)} · " +
-                        Money.formatNumber(Ledger.baseAmount(expense.value, base), base),
+                        (Ledger.baseAmount(expense.value, base)?.let { Money.formatNumber(it, base) } ?: unconvertible),
                     style = Type.bold.copy(fontSize = 14.sp),
                 )
             }
@@ -255,7 +257,8 @@ private fun Bill(state: TripState, name: (String) -> String, onOpen: (String) ->
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PendingCard(pending: PendingReceipt, author: String, readingNow: Boolean, actions: ExpensesActions) {
+private fun PendingCard(pending: PendingReceipt, author: String, reader: ReaderUi, actions: ExpensesActions) {
+    val readingNow = reader.reading == pending.receipt.id
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Palette.White).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -275,7 +278,11 @@ private fun PendingCard(pending: PendingReceipt, author: String, readingNow: Boo
                             readingNow -> R.string.pending_reading
                             pending.state == PendingReceipt.State.READY -> R.string.pending_ready
                             pending.state == PendingReceipt.State.FAILED -> R.string.pending_failed
-                            else -> R.string.pending_waiting
+                            // Nothing is shared between phones yet: only this one can read it.
+                            reader.status == ModelStatus.AVAILABLE -> R.string.pending_to_read
+                            reader.status == ModelStatus.DOWNLOADABLE -> R.string.pending_needs_download
+                            reader.status == ModelStatus.DOWNLOADING -> R.string.pending_downloading
+                            else -> R.string.pending_by_hand
                         },
                     ),
                     style = Type.small,

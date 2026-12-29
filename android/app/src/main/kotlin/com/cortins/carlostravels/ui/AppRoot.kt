@@ -4,11 +4,15 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -22,9 +26,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -32,6 +38,7 @@ import androidx.navigation.compose.rememberNavController
 import com.cortins.carlostravels.AppContainer
 import com.cortins.carlostravels.R
 import com.cortins.carlostravels.UiEvent
+import com.cortins.carlostravels.data.UnsavedTicket
 import com.cortins.carlostravels.data.newId
 import com.cortins.carlostravels.domain.Family
 import com.cortins.carlostravels.ui.components.CachingMediaSource
@@ -123,6 +130,15 @@ private fun Navigation(container: AppContainer, offerFamily: Boolean, onFamilyOf
         }
     }
 
+    // Closing twice (a double tap during the exit animation) must not pop the screen underneath.
+    fun close(entry: NavBackStackEntry) {
+        if (navigation.currentBackStackEntry?.id == entry.id) navigation.popBackStack()
+    }
+    fun open(route: String) = navigation.navigate(route) { launchSingleTop = true }
+
+    val unsaved by container.unsavedTickets.collectAsStateWithLifecycle()
+    unsaved.firstOrNull()?.let { ticket -> UnsavedTicketDialog(container, ticket) }
+
     Box(Modifier.fillMaxSize()) {
         NavHost(navigation, startDestination = Routes.TRIPS) {
             composable(Routes.TRIPS) {
@@ -131,13 +147,13 @@ private fun Navigation(container: AppContainer, offerFamily: Boolean, onFamilyOf
                 TripListScreen(
                     trips,
                     familyName = family?.name,
-                    onFamily = { navigation.navigate(Routes.FAMILY) },
-                    onOpen = { navigation.navigate(Routes.trip(it)) },
-                    onNew = { navigation.navigate(Routes.NEW_TRIP) },
-                    onProfile = { navigation.navigate(Routes.PROFILE) },
+                    onFamily = { open(Routes.FAMILY) },
+                    onOpen = { open(Routes.trip(it)) },
+                    onNew = { open(Routes.NEW_TRIP) },
+                    onProfile = { open(Routes.PROFILE) },
                 )
             }
-            composable(Routes.FAMILY) {
+            composable(Routes.FAMILY) { entry ->
                 val family by container.settings.family.collectAsStateWithLifecycle()
                 val trips by remember { container.repository.trips() }.collectAsStateWithLifecycle(emptyList())
                 FamilyScreen(
@@ -160,25 +176,25 @@ private fun Navigation(container: AppContainer, offerFamily: Boolean, onFamilyOf
                         share = { shareText(context, it) },
                         close = {
                             container.dismissInvitation()
-                            navigation.popBackStack()
+                            close(entry)
                         },
                     ),
                 )
             }
-            composable(Routes.PROFILE) {
+            composable(Routes.PROFILE) { entry ->
                 val myProfile by container.settings.profile.collectAsStateWithLifecycle()
-                val close: () -> Unit = { navigation.popBackStack() }
                 OnboardingScreen(
                     myProfile,
-                    onDone = { container.settings.saveProfile(it); close() },
-                    onClose = close,
+                    onDone = { container.settings.saveProfile(it); close(entry) },
+                    onClose = { close(entry) },
                 )
             }
-            composable(Routes.NEW_TRIP) {
+            composable(Routes.NEW_TRIP) { entry ->
                 val myProfile by container.settings.profile.collectAsStateWithLifecycle()
                 val me = myProfile ?: return@composable
                 val today = LocalDate.now()
                 var saving by remember { mutableStateOf(false) }
+                val formId = rememberSaveable { newId() }
                 TripFormScreen(
                     initial = TripDraft(
                         "", today.toString(), today.plusDays(3).toString(), "EUR",
@@ -191,14 +207,19 @@ private fun Navigation(container: AppContainer, offerFamily: Boolean, onFamilyOf
                         if (!saving) {
                             saving = true
                             scope.launch {
-                                val id = container.saveTrip(null, draft)
-                                navigation.popBackStack()
-                                navigation.navigate(Routes.trip(id))
+                                var id: String? = null
+                                container.trySave { id = container.saveTrip(null, draft, formId) }
+                                saving = false
+                                val created = id ?: return@launch
+                                if (navigation.currentBackStackEntry?.id == entry.id) {
+                                    navigation.popBackStack()
+                                    open(Routes.trip(created))
+                                }
                             }
                         }
                     },
                     onDelete = null,
-                    onClose = { navigation.popBackStack() },
+                    onClose = { close(entry) },
                 )
             }
             composable(Routes.TRIP) { entry ->
@@ -213,6 +234,27 @@ private fun Navigation(container: AppContainer, offerFamily: Boolean, onFamilyOf
         }
         SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp))
     }
+}
+
+/** A ticket shot that could not be saved: nothing happens to it without the person saying so. */
+@Composable
+private fun UnsavedTicketDialog(container: AppContainer, ticket: UnsavedTicket) {
+    AlertDialog(
+        onDismissRequest = { container.hideTicket(ticket) },
+        title = { Text(stringResource(R.string.ticket_unsaved_title)) },
+        text = { Text(stringResource(R.string.ticket_unsaved_text)) },
+        confirmButton = {
+            TextButton(onClick = { container.retryTicket(ticket) }) { Text(stringResource(R.string.retry)) }
+        },
+        dismissButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                TextButton(onClick = { container.saveTicketToGallery(ticket) }) {
+                    Text(stringResource(R.string.ticket_to_gallery))
+                }
+                TextButton(onClick = { container.hideTicket(ticket) }) { Text(stringResource(R.string.not_now)) }
+            }
+        },
+    )
 }
 
 private fun scanInvitation(context: Context, onRead: (String) -> Unit, onUnavailable: () -> Unit) {

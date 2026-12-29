@@ -8,6 +8,7 @@ import com.cortins.carlostravels.domain.EntityState
 import com.cortins.carlostravels.domain.EntityType
 import com.cortins.carlostravels.domain.Event
 import com.cortins.carlostravels.domain.EventCodec
+import com.cortins.carlostravels.domain.Hlc
 import com.cortins.carlostravels.domain.HlcClock
 import com.cortins.carlostravels.domain.Merge
 import com.cortins.carlostravels.domain.Op
@@ -36,7 +37,7 @@ data class Change(val entity: String, val entityId: String, val tripId: String, 
 class TripRepository(
     private val db: AppDatabase,
     val deviceId: String,
-    now: () -> Long = System::currentTimeMillis,
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val dao = db.dao()
     private val clock = HlcClock(deviceId, now)
@@ -72,14 +73,25 @@ class TripRepository(
     suspend fun delete(entity: String, tripId: String, id: String) =
         write(Change.delete(entity, tripId, id))
 
-    /** Applies events written by other devices. Repeated or old events change nothing. */
-    suspend fun applyRemote(events: List<Event>) {
+    /**
+     * Applies events written by other devices. Repeated or old events change nothing, and events
+     * with a malformed stamp are ignored. Returns how many were left for later because their stamp
+     * is too far ahead of this phone's clock: the caller must offer them again.
+     */
+    suspend fun applyRemote(events: List<Event>): Int {
+        var deferred = 0
         db.withTransaction {
             for (event in events) {
+                if (!Hlc.isValid(event.hlc)) continue
+                if (Hlc.isTooFarAhead(event.hlc, now())) {
+                    deferred++
+                    continue
+                }
                 clock.observe(event.hlc)
                 store(event, outbox = false)
             }
         }
+        return deferred
     }
 
     private suspend fun store(event: Event, outbox: Boolean) {

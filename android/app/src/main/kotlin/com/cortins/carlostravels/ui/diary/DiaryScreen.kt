@@ -188,7 +188,11 @@ fun DiaryScreen(state: TripState, day: String, actions: DiaryActions, modifier: 
                     }
                     Box(Modifier.width(2.dp).fillMaxHeight().background(Palette.Dotted))
                     val base = state.trip.value.baseCurrency
-                    Text(Money.format(Ledger.baseAmount(expense.value, base), base), style = Type.heading(23))
+                    Text(
+                        Ledger.baseAmount(expense.value, base)?.let { Money.format(it, base) }
+                            ?: stringResource(R.string.amount_unconvertible),
+                        style = Type.heading(23),
+                    )
                 }
             }
         }

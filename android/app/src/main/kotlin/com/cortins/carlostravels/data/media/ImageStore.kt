@@ -9,6 +9,7 @@ import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
 import com.cortins.carlostravels.data.newId
 import com.cortins.carlostravels.domain.OriginalFile
+import com.cortins.carlostravels.domain.isRealPosition
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -97,7 +98,9 @@ class ImageStore(
 
     /** Removes copies interrupted by the process dying. */
     fun cleanUpPartial() {
-        originalDir.listFiles { file -> file.name.endsWith(PART) }?.forEach { it.delete() }
+        for (folder in listOf(originalDir, mediaDir)) {
+            folder.listFiles { file -> file.name.endsWith(PART) }?.forEach { it.delete() }
+        }
     }
 
     suspend fun import(uri: Uri, keepOriginal: Boolean): ImportedImage? = withContext(Dispatchers.IO) {
@@ -253,8 +256,8 @@ class ImageStore(
                     null
                 }
             }
-            // Redacted locations come back missing or as 0,0.
-            val position = exif.latLong?.takeIf { it[0] != 0.0 || it[1] != 0.0 }
+            // Redacted locations come back missing or as 0,0; broken ones out of range or not a number.
+            val position = exif.latLong?.takeIf { isRealPosition(it[0], it[1]) }
             return CaptureInfo(
                 takenAt = local?.atZone(offset ?: zone)?.toInstant()?.toEpochMilli(),
                 day = local?.toLocalDate()?.toString(),

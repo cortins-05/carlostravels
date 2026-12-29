@@ -29,6 +29,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -55,6 +56,7 @@ import com.cortins.carlostravels.domain.Place
 import com.cortins.carlostravels.domain.ReceiptProposal
 import com.cortins.carlostravels.domain.Stops
 import com.cortins.carlostravels.domain.TripState
+import com.cortins.carlostravels.receipts.ModelStatus
 import com.cortins.carlostravels.receipts.ReadResult
 import com.cortins.carlostravels.ui.components.AppIcons
 import com.cortins.carlostravels.ui.diary.DiaryActions
@@ -82,6 +84,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.time.LocalDate
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 private class Loaded(val state: TripState?)
 
@@ -139,6 +142,10 @@ fun TripRoute(
         ?: today.takeIf { it in state.days } ?: state.days.firstOrNull() ?: today
 
     LaunchedEffect(Unit) { container.refreshReader() }
+    // A download started before this process: follow it to show its progress.
+    LaunchedEffect(reader.status) {
+        if (reader.status == ModelStatus.DOWNLOADING) container.downloadModel()
+    }
     LaunchedEffect(receiptToOpen, state.pending) {
         val pending = state.pending.firstOrNull { it.receipt.id == receiptToOpen } ?: return@LaunchedEffect
         // Never pull the rug from under a form that is already open.
@@ -152,8 +159,8 @@ fun TripRoute(
         onReceiptOpened()
     }
 
-    fun addTicket(open: () -> java.io.InputStream?, done: () -> Unit = {}) =
-        container.addReceipt(state, day, open, done)
+    fun addTicket(open: () -> java.io.InputStream?, shot: File? = null) =
+        container.addReceipt(state, day, open, shot)
 
     val photoPicker = rememberLauncherForActivityResult(PickMultipleVisualMedia()) { uris: List<Uri> ->
         container.addPhotos(state.trip.id, state.myMemberId, day, uris)
@@ -166,7 +173,7 @@ fun TripRoute(
         shotPath = null
         if (shot != null && taken && shot.length() > 0) {
             if (shotIsReceipt) {
-                addTicket({ FileInputStream(shot) }) { shot.delete() }
+                addTicket({ FileInputStream(shot) }, shot)
             } else {
                 container.addCameraPhoto(state.trip.id, state.myMemberId, day, shot)
             }
@@ -310,6 +317,21 @@ private fun EditorContent(
     val tripId = state.trip.id
     val me = state.myMemberId
     val now = System.currentTimeMillis()
+    // Kept across rotation: saving the same form twice writes the same entity.
+    val newEntityId = rememberSaveable { newId() }
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
+
+    /** The form stays open, with what was typed, unless the data is really stored. */
+    fun save(write: suspend () -> Unit) {
+        if (saving) return
+        saving = true
+        scope.launch {
+            val stored = container.trySave(write)
+            saving = false
+            if (stored) close()
+        }
+    }
     val near = remember { Stops.of(state).lastOrNull()?.let { GeoPoint(it.lat, it.lng) } }
     fun blankExpense() = Expense(
         authorId = me, payerId = me, title = "", amountMinor = 0, currency = state.trip.value.baseCurrency,
@@ -335,8 +357,8 @@ private fun EditorContent(
                 },
             ),
             editing = true,
-            currencyLocked = state.expenses.isNotEmpty(),
-            onSave = { container.updateTrip(state, it); close() },
+            currencyLocked = state.expenses.isNotEmpty() || state.receipts.isNotEmpty(),
+            onSave = { save { container.saveTrip(state, it, newEntityId) } },
             onDelete = { delete(EntityType.TRIP, tripId) },
             onClose = close,
         )
@@ -347,10 +369,7 @@ private fun EditorContent(
             val initial = record?.value ?: remember { Note(me, "", com.cortins.carlostravels.domain.Dates.onDay(day, now), day) }
             NoteEditor(
                 initial, record != null,
-                onSave = {
-                    container.launchWrite { put(EntityType.NOTE, tripId, id ?: newId(), it) }
-                    close()
-                },
+                onSave = { save { container.repository.put(EntityType.NOTE, tripId, id ?: newEntityId, it) } },
                 onDelete = record?.let { { delete(EntityType.NOTE, it.id) } },
                 onClose = close,
             )
@@ -364,10 +383,7 @@ private fun EditorContent(
             }
             PlaceEditor(
                 initial, record != null, near,
-                onSave = {
-                    container.launchWrite { put(EntityType.PLACE, tripId, id ?: newId(), it) }
-                    close()
-                },
+                onSave = { save { container.repository.put(EntityType.PLACE, tripId, id ?: newEntityId, it) } },
                 onDelete = record?.let { { delete(EntityType.PLACE, it.id) } },
                 onClose = close,
             )
@@ -392,10 +408,7 @@ private fun EditorContent(
                 near = near,
                 onViewOriginal = { open("${Editor.ORIGINAL}:${record.id}") },
                 onSaveOriginal = { container.saveOriginal(photo) },
-                onSave = {
-                    container.launchWrite { put(EntityType.PHOTO, tripId, record.id, it) }
-                    close()
-                },
+                onSave = { save { container.repository.put(EntityType.PHOTO, tripId, record.id, it) } },
                 onDelete = { delete(EntityType.PHOTO, record.id) },
                 onClose = close,
             )
@@ -411,10 +424,7 @@ private fun EditorContent(
                 state, initial,
                 title = stringResource(if (record == null) R.string.new_expense else R.string.edit_expense),
                 prefill = Prefill.NONE, hint = null, lookingForHint = false, alreadyConfirmed = false,
-                onSave = {
-                    container.launchWrite { put(EntityType.EXPENSE, tripId, id ?: newId(), it) }
-                    close()
-                },
+                onSave = { save { container.repository.put(EntityType.EXPENSE, tripId, id ?: newEntityId, it) } },
                 onDelete = record?.let { { delete(EntityType.EXPENSE, it.id) } },
                 onDiscardReceipt = null,
                 onClose = close,
@@ -450,10 +460,7 @@ private fun EditorContent(
                 hint = hint,
                 lookingForHint = looking,
                 alreadyConfirmed = state.expenses.any { it.value.receiptMediaId == receipt.value.mediaId },
-                onSave = {
-                    container.launchWrite { put(EntityType.EXPENSE, tripId, newId(), it) }
-                    close()
-                },
+                onSave = { save { container.repository.put(EntityType.EXPENSE, tripId, newEntityId, it) } },
                 onDelete = null,
                 onDiscardReceipt = { delete(EntityType.RECEIPT, receipt.id) },
                 onClose = close,
