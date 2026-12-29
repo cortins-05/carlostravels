@@ -336,6 +336,7 @@ public actor ServerTransport: SyncTransport {
             while !state.complete {
                 if !mayContinue() { throw SyncError(.waitingWifi) }
                 let offset = min(max(state.offset, 0), size)
+                SentBytes.at?(offset)
                 let length = Int(min(Int64(piece), size - offset))
                 let body = length == 0 ? Data() : try slice(source, offset: offset, length: length)
                 var request = api.request(

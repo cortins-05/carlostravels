@@ -41,14 +41,15 @@ final class PathNetwork: NetworkStatus, @unchecked Sendable {
     private let lock = NSLock()
     // Until the system says otherwise: try to connect, and hold the originals.
     private var current = (online: true, unmetered: false)
-    private var listener: (@Sendable () -> Void)?
+    private var listener: (@Sendable (Bool) -> Void)?
 
     var online: Bool { lock.withLock { current.online } }
     var unmetered: Bool { lock.withLock { current.unmetered } }
 
-    /// `better` is called when the network returns or stops being paid by volume.
-    func start(_ better: @escaping @Sendable () -> Void) {
-        lock.withLock { listener = better }
+    /// `changed` is called on every change; its argument is true when the network has returned or
+    /// stopped being paid by volume.
+    func start(_ changed: @escaping @Sendable (Bool) -> Void) {
+        lock.withLock { listener = changed }
         monitor.pathUpdateHandler = { [weak self] path in
             self?.update(
                 online: path.status == .satisfied,
@@ -58,12 +59,13 @@ final class PathNetwork: NetworkStatus, @unchecked Sendable {
     }
 
     private func update(online: Bool, unmetered: Bool) {
-        let better: (@Sendable () -> Void)? = lock.withLock {
+        let (listener, improved) = lock.withLock {
             let improved = (online && !current.online) || (unmetered && !current.unmetered)
+            let changed = online != current.online || unmetered != current.unmetered
             current = (online, unmetered)
-            return improved ? listener : nil
+            return (changed ? self.listener : nil, improved)
         }
-        better?()
+        listener?(improved)
     }
 }
 

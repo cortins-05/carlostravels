@@ -17,14 +17,12 @@ public struct ConnectionState: Sendable, Equatable {
     public var problem: Problem?
     /// Things on this phone that the mailbox has not confirmed.
     public var pending = 0
-    /// What is still to move, by kind.
-    public var backlog = SyncTally()
-    /// What the run in course has moved.
-    public var moved = SyncTally()
     public var used: Int64?
     public var quota: Int64?
     public var needsUpdate = false
     public var wifiOnly = true
+    /// On a network paid by volume, where originals wait if `wifiOnly`.
+    public var metered = false
 
     public init() {}
 }
@@ -72,7 +70,9 @@ public actor Connection {
     private let now: @Sendable () -> Int64
 
     private var syncing = false
-    private var moved = SyncTally()
+    /// The run in course; its progress also reaches the screens when the system started it.
+    private var tracker: SyncTracker?
+    private var progressObserver: @Sendable (SyncProgress) -> Void = { _ in }
     private var observer: (@Sendable (ConnectionState) -> Void)?
     private var busy = false
     private var waiters: [CheckedContinuation<Void, Never>] = []
@@ -125,9 +125,8 @@ public actor Connection {
         state.online = network.online
         state.lastSync = text(Key.lastSync).flatMap { Int64($0) }
         state.problem = text(Key.problem).flatMap(Problem.init)
-        if kind != .local { state.backlog = (try? engine(InMemoryTransport()).backlog()) ?? SyncTally() }
-        state.pending = state.backlog.pending
-        state.moved = moved
+        state.pending = kind == .local ? 0 : (try? engine(InMemoryTransport()).pending()) ?? 0
+        state.metered = !network.unmetered
         state.used = text(Key.used).flatMap { Int64($0) }
         state.quota = text(Key.quota).flatMap { Int64($0) }
         state.needsUpdate = text(Key.update) == "1"
@@ -140,7 +139,25 @@ public actor Connection {
         publish()
     }
 
-    private func publish() { observer?(state()) }
+    /// The run in course, or what is left for the next one.
+    public func observeProgress(_ observer: @escaping @Sendable (SyncProgress) -> Void) {
+        progressObserver = observer
+        publish()
+    }
+
+    private func publish() {
+        let items = kind == .local ? [] : (try? engine(InMemoryTransport()).remaining()) ?? []
+        // What was added during a run joins its totals.
+        if let tracker {
+            tracker.include(items)
+        } else {
+            progressObserver(SyncTracker.waiting(items))
+        }
+        observer?(state())
+    }
+
+    /// The network or something else outside changed.
+    public func refresh() { publish() }
 
     /// Something was saved on this phone.
     public func localChanged() {
@@ -184,24 +201,11 @@ public actor Connection {
         }
     }
 
-    private func engine(_ transport: any SyncTransport) -> SyncEngine {
+    private func engine(_ transport: any SyncTransport, _ counter: SyncTracker = SyncTracker()) -> SyncEngine {
         let files = files
         return SyncEngine(
             store: store, transport: transport, mediaURL: { files.reduced($0) },
-            originalURL: { files.original($0, ext: $1) }, destination: destination,
-            onStep: { [weak self] in await self?.step($0) })
-    }
-
-    private func step(_ step: SyncStep) {
-        switch step {
-        case .changes(let count): moved.changes += count
-        case .photo(let bytes): moved.photos = SyncAmount(count: moved.photos.count + 1, bytes: moved.photos.bytes + bytes)
-        case .original(let bytes):
-            moved.originals = SyncAmount(count: moved.originals.count + 1, bytes: moved.originals.bytes + bytes)
-        case .download(let bytes):
-            moved.downloads = SyncAmount(count: moved.downloads.count + 1, bytes: moved.downloads.bytes + bytes)
-        }
-        publish()
+            originalURL: { files.original($0, ext: $1) }, destination: destination, tracker: counter)
     }
 
     private var originalsAllowed: Bool { !wifiOnly || network.unmetered }
@@ -241,11 +245,12 @@ public actor Connection {
         defer { unlock() }
         if kind == .local { return }
         syncing = true
-        moved = SyncTally()
         publish()
         do {
             if let transport = try transport() {
-                let report = try await engine(transport).sync(originals: originalsAllowed)
+                let counter = SyncTracker(publish: progressObserver)
+                tracker = counter
+                let report = try await engine(transport, counter).sync(originals: originalsAllowed)
                 set([
                     Key.lastSync: String(now()), Key.problem: report.problem?.rawValue,
                     Key.update: report.needsUpdate ? "1" : "0",
@@ -260,6 +265,7 @@ public actor Connection {
             set([Key.problem: problem(of: error).rawValue])
         }
         syncing = false
+        tracker = nil
         if wifiOnly && !network.unmetered && state().pending > 0 { scheduler.originalsWaiting() }
         publish()
     }

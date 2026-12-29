@@ -37,6 +37,7 @@ struct TripView: View {
                 Theme.paper
             }
         }
+        .modifier(SyncNotice())
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

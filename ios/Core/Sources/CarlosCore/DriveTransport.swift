@@ -390,6 +390,7 @@ public actor DriveTransport: SyncTransport {
             while case .offset(let value) = state {
                 if !mayContinue() { throw SyncError(.waitingWifi) }
                 let offset = min(max(value, 0), size)
+                SentBytes.at?(offset)
                 let length = Int(min(Int64(chunkBytes), size - offset))
                 if length == 0 {
                     state = .expired

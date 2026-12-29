@@ -41,7 +41,7 @@ Permiso `drive.file`. No se usa ninguna clave de API ni secreto de cliente.
 
 - Android: se autoriza con el proyecto de Google Cloud en el que se han registrado el nombre del paquete y el SHA-1 de la firma. La app muestra ambos datos con un botón para copiarlos.
 - iOS: se introduce el **ID de cliente de iOS**, que no es secreto. Se inicia sesión en el navegador del sistema con PKCE. La app muestra su identificador de paquete real, que puede cambiar al firmarla con una cuenta gratuita.
-- El ID de cliente de iOS viajará en la invitación para no tener que escribirlo en cada iPhone (parámetro `i`, propuesto en `docs/arquitectura.md`).
+- El ID de cliente de iOS viajará en la invitación para no tener que escribirlo en cada iPhone (parámetro `i`, ver `docs/arquitectura.md`).
 - La guía paso a paso para hacerlo desde un ordenador está en `docs/google-drive.md`.
 
 ## Servidor propio
@@ -66,4 +66,10 @@ La instalación del servidor se explica en `docs/servidor.md`.
 
 - La pantalla «Sincronización» lee `ConnectionManager.progress` (también cuando sincroniza WorkManager). Los totales no bajan durante una pasada y un archivo reanudado empieza donde el destino dijo.
 
-iOS todavía no lo tiene.
+## Cómo sincroniza iPhone
+
+- Al abrir la app, cuando vuelve la red o el wifi con la app abierta, unos segundos después de cada cambio, con «Sincronizar ahora» y en el rato que iOS concede al salir de la app.
+- Con la app cerrada solo cuando iOS decide despertarla (`BGAppRefreshTask`, unos 30 segundos). **iOS no garantiza cuándo ni si lo hará**: no lo hace con la «Actualización en segundo plano» desactivada, en modo de bajo consumo ni si se cierra la app desde el selector. No se usa `URLSession` en segundo plano.
+- Lo cortado continúa donde iba la siguiente vez, también los originales grandes.
+- Los permisos se guardan en el llavero, solo en ese dispositivo.
+- La pantalla «Sincronización», el aviso pequeño y sus frases son los mismos que en Android.

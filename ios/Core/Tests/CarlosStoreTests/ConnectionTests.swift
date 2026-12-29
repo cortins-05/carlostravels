@@ -6,6 +6,14 @@ import Testing
 import FoundationNetworking
 #endif
 
+private final class Seen: @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: [SyncProgress] = []
+    func add(_ value: SyncProgress) { lock.withLock { values.append(value) } }
+    var all: [SyncProgress] { lock.withLock { values } }
+    var last: SyncProgress { all.last ?? SyncProgress() }
+}
+
 private struct OAuthAndDrive: HTTPClient {
     let drive: FakeDrive
 
@@ -56,13 +64,15 @@ private struct OAuthAndDrive: HTTPClient {
 
         // On mobile data everything goes but the original.
         a.network.unmetered = false
-        let before = await a.connection.state().backlog
-        #expect(before.photos.count == 1 && before.originals == SyncAmount(count: 1, bytes: 1000))
+        let seen = Seen()
+        await a.connection.observeProgress { seen.add($0) }
+        let before = seen.last
+        #expect(!before.running && before.up(.photos).total == 1 && before.up(.originals) == SyncAmount(0, 1, 0, 1000))
         await a.connection.sync()
         state = await a.connection.state()
-        // What was moved and what is left add up to what there was.
-        #expect(state.moved.changes == before.changes && state.moved.photos == before.photos)
-        #expect(state.backlog.originals == before.originals && state.backlog.changes == 0)
+        // The run counted up to its totals; only the original is left.
+        #expect(seen.all.contains { $0.running && $0.up(.photos).total == 1 })
+        #expect(seen.last.up(.originals) == before.up(.originals) && seen.last.up(.changes).total == 0)
         #expect(state.problem == nil && state.pending == 1 && state.lastSync != nil)
         #expect(a.scheduler.asked.contains("originalsWaiting"))
         a.network.unmetered = true

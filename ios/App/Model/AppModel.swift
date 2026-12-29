@@ -30,6 +30,8 @@ final class AppModel {
     private(set) var invitationPrompt: InvitationPrompt?
     /// Where the trips are shared and how that is going.
     private(set) var sharing = ConnectionState()
+    /// The run in course, or what is left for the next one.
+    private(set) var progress = SyncProgress()
     /// State of the open trip.
     private(set) var tripState: TripState?
     private(set) var openTripId: String?
@@ -68,10 +70,17 @@ final class AppModel {
     private func startSharing() {
         let connection = connection
         scheduler.onChange { await connection.sync() }
-        network.start { [weak self] in
+        network.start { [weak self] better in
             Task { @MainActor in
-                if self?.foreground == true { await connection.sync() }
+                await connection.refresh()
+                if better, self?.foreground == true { await connection.sync() }
             }
+        }
+        let (runs, progressContinuation) = AsyncStream.makeStream(
+            of: SyncProgress.self, bufferingPolicy: .bufferingNewest(1))
+        Task { await connection.observeProgress { progressContinuation.yield($0) } }
+        Task { [weak self] in
+            for await value in runs { self?.progress = value }
         }
         let (states, continuation) = AsyncStream.makeStream(
             of: ConnectionState.self, bufferingPolicy: .bufferingNewest(1))
