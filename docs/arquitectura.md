@@ -22,7 +22,8 @@ Estructura:
 CarlosTravels/
   trips/<tripId>/
     events/<deviceId>-<seq de 8 cifras>.json   lote inmutable de eventos
-    media/<mediaId>.jpg                        foto o ticket
+    media/<mediaId>.jpg                        foto o ticket, versión reducida
+    originals/<mediaId>.<ext>                  foto original, sin recomprimir
 ```
 
 - Cada dispositivo escribe solo sus propios lotes y nunca modifica uno ya subido. Así no hay conflictos de escritura.
@@ -64,12 +65,28 @@ Instantes en milisegundos UTC. Fechas de calendario como `AAAA-MM-DD`. Los ident
 |---|---|
 | `trip` | `name`, `startDate`, `endDate`, `baseCurrency`, `closedAt?` |
 | `member` | `name`, `color` |
-| `photo` | `mediaId`, `authorId`, `takenAt`, `day`, `lat?`, `lng?`, `caption?`, `width`, `height` |
+| `photo` | `mediaId`, `authorId`, `takenAt`, `day`, `lat?`, `lng?`, `caption?`, `width`, `height`, `original?` |
 | `note` | `authorId`, `text`, `createdAt`, `day` |
 | `place` | `authorId`, `name`, `lat`, `lng`, `visitedAt`, `day`, `comment?` |
 | `expense` | `authorId`, `payerId`, `title`, `amountMinor`, `currency`, `rateToBase`, `category`, `day`, `participantIds`, `receiptMediaId?` |
 | `receipt` | `mediaId`, `authorId`, `createdAt`, `day` |
 | `receiptReading` | `receiptId`, `readerDeviceId`, `readAt`, `ok`, `merchant?`, `date?`, `amountMinor?`, `currency?`, `category?` |
+
+## Fotos
+
+Cada foto tiene dos versiones:
+
+- **Reducida:** JPEG de 2560 px de lado máximo como mucho. Es la que se ve en la app y la que descargan todos los móviles.
+- **Original:** los bytes exactos que entrega el sistema, en su formato (JPEG, HEIC...), sin recomprimir ni girar. `original` es `{ "ext", "mime", "bytes", "sha256" }`.
+
+Reglas:
+
+- El original se copia al almacenamiento privado al añadir la foto y se conserva **hasta confirmar que está subido** y que su tamaño y su resumen coinciden. Después se puede liberar.
+- Primero se suben los eventos y las versiones reducidas; los originales van después y, por defecto, solo por wifi.
+- Los demás móviles descargan el original solo cuando alguien pulsa "Ver en calidad original" o "Guardar original". Se comprueba `sha256` al descargar.
+- Si no hay original (o aún no se ha subido), la app lo dice; nunca presenta la reducida como si fuera el original.
+- Las fotos hechas con la cámara de la app se guardan además en la galería del móvil.
+- Los tickets solo guardan la versión reducida.
 
 ## Dinero
 
