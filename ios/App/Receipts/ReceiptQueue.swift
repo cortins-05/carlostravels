@@ -50,36 +50,50 @@ final class ReceiptQueue {
         return nil
     }
 
+    /// "Volver a leer": the ticket is read again, by the person's choice.
+    func reread(tripId: String, receiptId: String) {
+        guard active, task == nil, ReceiptReader.isAvailable else { return }
+        task = Task {
+            if let state = try? model.store.tripState(tripId),
+               let item = state.pending.first(where: { $0.id == receiptId }) {
+                _ = await read(state, item)
+            }
+            if !Task.isCancelled { await drain() }
+        }
+    }
+
     private func drain() async {
         while !Task.isCancelled, let found = next() {
-            let (state, item) = found
-            model.readingReceiptId = item.id
-            let result = await ReceiptReader.read(
-                model.files.reduced(item.receipt.value.mediaId), baseCurrency: state.trip.value.baseCurrency,
-                categories: state.categories)
-            // Cancelled means a newer task may already be running: leave `task` alone.
-            if Task.isCancelled { return }
-            model.readingReceiptId = nil
-            let proposal: ReceiptProposal?
-            let ok: Bool
-            switch result {
-            case .read(let value): (proposal, ok) = (value, true)
-            case .failed(let value): (proposal, ok) = (value, false)
-            case .deferred:
-                task = nil
-                return
-            }
-            attempted.insert(item.id)
-            let reading = ReceiptReading(
-                receiptId: item.id, readerDeviceId: model.store.deviceId, readAt: Store.systemNow(), ok: ok,
-                merchant: proposal?.merchant, date: proposal?.date, amountMinor: proposal?.amountMinor,
-                currency: proposal?.currency, category: proposal?.category,
-                suggestedCategory: proposal?.suggestedCategory, items: proposal?.items)
-            let saved = model.save {
-                [try .put(EntityType.receiptReading, tripId: state.trip.id, id: newID(), reading)]
-            }
-            if !saved { break }
+            if await !read(found.0, found.1) { break }
         }
+        // Cancelled means a newer task may already be running: leave `task` alone.
         if !Task.isCancelled { task = nil }
+    }
+
+    /// False when reading has to stop for now.
+    private func read(_ state: TripState, _ item: PendingReceipt) async -> Bool {
+        model.readingReceiptId = item.id
+        let result = await ReceiptReader.read(
+            model.files.reduced(item.receipt.value.mediaId), baseCurrency: state.trip.value.baseCurrency,
+            categories: state.categories)
+        if Task.isCancelled { return false }
+        model.readingReceiptId = nil
+        model.noteReading(item.id, result)
+        let proposal: ReceiptProposal?
+        let ok: Bool
+        switch result {
+        case .read(let value, _): (proposal, ok) = (value, true)
+        case .failed(let value, _): (proposal, ok) = (value, false)
+        case .deferred: return false
+        }
+        attempted.insert(item.id)
+        let reading = ReceiptReading(
+            receiptId: item.id, readerDeviceId: model.store.deviceId, readAt: Store.systemNow(), ok: ok,
+            merchant: proposal?.merchant, date: proposal?.date, amountMinor: proposal?.amountMinor,
+            currency: proposal?.currency, category: proposal?.category,
+            suggestedCategory: proposal?.suggestedCategory, items: proposal?.items)
+        return model.save {
+            [try .put(EntityType.receiptReading, tripId: state.trip.id, id: newID(), reading)]
+        }
     }
 }

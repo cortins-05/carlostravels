@@ -169,7 +169,7 @@ Reglas:
 `ReceiptReader` devuelve comercio, fecha, importe, moneda y categoría, todos opcionales.
 
 - Android: Gemini Nano mediante ML Kit GenAI Prompt si está disponible. El OCR con reglas queda como ayuda cuando ningún móvil del grupo tiene IA.
-- iOS: OCR de Vision y Foundation Models si el dispositivo lo admite.
+- iOS: texto con Vision (chino, japonés y latino) y, si el dispositivo lo admite, Foundation Models sobre ese texto. Sin IA, el formulario se rellena con el texto y el ticket queda pendiente para otro móvil.
 - Dispositivos sin IA (por ejemplo, iPhone 14): no leen el ticket, lo delegan en otro móvil del grupo.
 - Los datos dudosos quedan vacíos; no se inventan.
 
@@ -214,4 +214,4 @@ Trabajo directo en `main` con Conventional Commits. Ningún secreto, clave de fi
 
 ## Tipos de cambio
 
-Cuando un gasto está en otra moneda que la del viaje, la app de Android pide `GET https://api.frankfurter.dev/v2/rates?date=AAAA-MM-DD&base=CNY&quotes=EUR` (sin clave; una lista de `{date, base, quote, rate}`, y una fecha anterior a la pedida es normal). Solo se envían las dos monedas y el día. El cambio se guarda en `rateToBase` del gasto, así que las cuentas no cambian solas después; el que escribe una persona nunca se sustituye. Sin red se propone el último conocido del par, con su fecha, o se deja para escribirlo.
+Cuando un gasto está en otra moneda que la del viaje, las apps piden `GET https://api.frankfurter.dev/v2/rates?date=AAAA-MM-DD&base=CNY&quotes=EUR` (sin clave; una lista de `{date, base, quote, rate}`, y una fecha anterior a la pedida es normal). Solo se envían las dos monedas y el día. El cambio se guarda en `rateToBase` del gasto, así que las cuentas no cambian solas después; el que escribe una persona nunca se sustituye. Sin red se propone el último conocido del par, con su fecha, o se deja para escribirlo.

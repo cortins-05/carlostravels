@@ -69,9 +69,15 @@ final class AppModel {
     @ObservationIgnored var motion = MotionMemory()
     /// The ticket being read right now.
     var readingReceiptId: String?
+    /// Who read each ticket and why not, to tell the person. Kept on this iPhone only.
+    private(set) var readingNotes =
+        UserDefaults.standard.dictionary(forKey: "readingNotes") as? [String: String] ?? [:]
     /// Changes each time a ticket is confirmed, to stamp it.
     private(set) var stamp: Int?
 
+    @ObservationIgnored let exchangeRates = ExchangeRates(
+        load: { UserDefaults.standard.string(forKey: "rate:" + $0) },
+        store: { UserDefaults.standard.set($1, forKey: "rate:" + $0) })
     @ObservationIgnored private lazy var receiptQueue = ReceiptQueue(model: self)
     @ObservationIgnored private var importTask: Task<Void, Never>?
     @ObservationIgnored private let network = PathNetwork()
@@ -476,6 +482,20 @@ final class AppModel {
     }
 
     // MARK: Tickets
+
+    func noteReading(_ receiptId: String, _ result: ReadResult) {
+        guard let note = ReadingNote.after(result, before: readingNotes[receiptId]) else { return }
+        readingNotes[receiptId] = note
+        UserDefaults.standard.set(readingNotes, forKey: "readingNotes")
+    }
+
+    func readingNote(_ receiptId: String) -> (note: ReadingNote, doubtfulTotal: Bool)? {
+        readingNotes[receiptId].flatMap(ReadingNote.decode)
+    }
+
+    func rereadTicket(tripId: String, receiptId: String) {
+        receiptQueue.reread(tripId: tripId, receiptId: receiptId)
+    }
 
     /// Creates a `receipt` from a picture; only the reduced version is kept.
     /// False when nothing was saved: the caller must keep the picture.

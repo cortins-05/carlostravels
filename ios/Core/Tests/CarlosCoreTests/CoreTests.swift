@@ -38,37 +38,6 @@ import Testing
     }
 }
 
-@Suite struct ProposalTests {
-    private func proposal(total: String, text: String, currency: String? = "EUR") -> ReceiptProposal {
-        .validated(
-            merchant: " Casa ", date: "2026-10-10", total: total, currency: currency, category: "FOOD",
-            recognizedText: text, baseCurrency: "EUR")
-    }
-
-    @Test func keepsWhatIsInTheText() {
-        let result = proposal(total: "72.80", text: "CASA\nTOTAL 72,80 €\n10/10/2026")
-        #expect(result.amountMinor == 7280)
-        #expect(result.merchant == "Casa")
-        #expect(result.category == "food")
-        #expect(result.ok)
-    }
-
-    @Test func dropsInventedOrDoubtfulValues() {
-        #expect(proposal(total: "72.80", text: "TOTAL 12,80").amountMinor == nil)
-        #expect(proposal(total: "0", text: "0").amountMinor == nil)
-        #expect(proposal(total: "null", text: "TOTAL 1,00").amountMinor == nil)
-        let bad = ReceiptProposal.validated(
-            merchant: "null", date: "10/10/2026", total: nil, currency: "XXQ", category: "bebidas",
-            recognizedText: "", baseCurrency: "EUR")
-        #expect(bad == ReceiptProposal())
-        #expect(!bad.ok)
-    }
-
-    @Test func groupedAmountInText() {
-        #expect(proposal(total: "1234.50", text: "Importe: 1.234,50.").amountMinor == 123450)
-    }
-}
-
 @Suite struct StateTests {
     @Test func daysStopsAndDecoding() {
         let trip = Record(

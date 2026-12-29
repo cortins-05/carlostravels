@@ -1,0 +1,384 @@
+{
+  "cases": [
+    {
+      "name": "comprobante chino de tarjeta",
+      "text": [
+        "富友支付",
+        "Fuiou Pay",
+        "POS签购单",
+        "持卡人存根",
+        "商户名称:上海日泊酒店管理有限公",
+        "司",
+        "商户编号:100000000000001",
+        "终端编号:00000001",
+        "发卡行:00000000",
+        "卡号:4000 00** **** 1111",
+        "交易类型:消费",
+        "批次号:000012",
+        "凭证号:000345",
+        "参考号:000000123456",
+        "授权码:123456",
+        "日期/时间:2026/12/29 09:53:43",
+        "金额:RMB 380.00",
+        "国际卡组织:MCC",
+        "AID:A0000000041010",
+        "TC:9F3A27C1B04D55E8",
+        "TVR:0000008000 TSI:E800",
+        "DEBIT MASTERCARD"
+      ],
+      "base": "EUR",
+      "expected": {
+        "totalByWord": true,
+        "merchant": "上海日泊酒店管理有限公司",
+        "amountMinor": 38000,
+        "currency": "CNY",
+        "date": "2026-12-29",
+        "category": "lodging"
+      }
+    },
+    {
+      "name": "el importe en la línea de abajo",
+      "text": [
+        "富友支付",
+        "Fuiou Pay",
+        "POS签购单",
+        "持卡人存根",
+        "商户名称:上海日泊酒店管理有限公",
+        "司",
+        "商户编号:100000000000001",
+        "终端编号:00000001",
+        "发卡行:00000000",
+        "卡号:4000 00** **** 1111",
+        "交易类型:消费",
+        "批次号:000012",
+        "凭证号:000345",
+        "参考号:000000123456",
+        "授权码:123456",
+        "日期/时间:2026/12/29 09:53:43",
+        "金额:",
+        "RMB 380.00",
+        "国际卡组织:MCC",
+        "AID:A0000000041010",
+        "TC:9F3A27C1B04D55E8",
+        "TVR:0000008000 TSI:E800",
+        "DEBIT MASTERCARD"
+      ],
+      "base": "EUR",
+      "expected": {
+        "merchant": "上海日泊酒店管理有限公司",
+        "amountMinor": 38000,
+        "currency": "CNY",
+        "date": "2026-12-29",
+        "category": "lodging"
+      }
+    },
+    {
+      "name": "restaurante chino con líneas y total",
+      "text": [
+        "老张面馆",
+        "发票",
+        "日期:2026年12月28日",
+        "牛肉面 2 56.00",
+        "凉菜 1 18.00",
+        "小计 74.00",
+        "优惠 4.00",
+        "合计 ¥70.00",
+        "支付宝 70.00"
+      ],
+      "base": "EUR",
+      "expected": {
+        "merchant": "老张面馆",
+        "amountMinor": 7000,
+        "currency": "CNY",
+        "date": "2026-12-28",
+        "category": "food"
+      }
+    },
+    {
+      "name": "taxi en yuanes",
+      "text": [
+        "出租车发票",
+        "车号 A12345",
+        "日期 2026-12-27",
+        "单价 2.50元",
+        "里程 8.2",
+        "金额 35元"
+      ],
+      "base": "EUR",
+      "expected": {
+        "merchant": null,
+        "amountMinor": 3500,
+        "currency": "CNY",
+        "date": "2026-12-27",
+        "category": "transport"
+      }
+    },
+    {
+      "name": "signo detrás y sin palabra de total",
+      "text": [
+        "星光超市",
+        "2026/12/26 18:02",
+        "订单号 88421190023",
+        "28元"
+      ],
+      "base": "EUR",
+      "expected": {
+        "merchant": "星光超市",
+        "amountMinor": 2800,
+        "currency": "CNY",
+        "date": "2026-12-26",
+        "category": "shopping"
+      }
+    },
+    {
+      "name": "cifras y signos de ancho completo",
+      "text": [
+        "静安宾馆",
+        "合计：￥１，２８０．００",
+        "２０２６／１２／２５"
+      ],
+      "base": "EUR",
+      "expected": {
+        "merchant": "静安宾馆",
+        "amountMinor": 128000,
+        "currency": "CNY",
+        "date": "2026-12-25",
+        "category": "lodging"
+      }
+    },
+    {
+      "name": "yenes sin decimales",
+      "text": [
+        "喫茶さくら",
+        "2026年11月3日",
+        "コーヒー ¥450",
+        "合計 ¥1,100",
+        "税込"
+      ],
+      "base": "EUR",
+      "expected": {
+        "merchant": "喫茶さくら",
+        "amountMinor": 1100,
+        "currency": "JPY",
+        "date": "2026-11-03",
+        "category": null
+      }
+    },
+    {
+      "name": "un ¥ sin pistas no se decide",
+      "text": [
+        "CORNER SHOP",
+        "TOTAL ¥120.00"
+      ],
+      "base": "EUR",
+      "expected": {
+        "amountMinor": 12000,
+        "currency": null
+      }
+    },
+    {
+      "name": "ticket español",
+      "text": [
+        "MERCADONA S.A.",
+        "24/12/2026 11:20",
+        "OP: 123456",
+        "TOTAL (€) 23,45",
+        "TARJETA **** 1111 23,45"
+      ],
+      "base": "EUR",
+      "expected": {
+        "merchant": "MERCADONA S.A.",
+        "amountMinor": 2345,
+        "currency": "EUR",
+        "date": "2026-12-24",
+        "category": "shopping"
+      }
+    },
+    {
+      "name": "inglés con impuesto y propina",
+      "text": [
+        "THE BLUE DOOR BISTRO",
+        "12/20/2026",
+        "Subtotal $40.00",
+        "Tax $3.20",
+        "Total $43.20",
+        "Tip $6.00",
+        "Grand Total USD 49.20"
+      ],
+      "base": "EUR",
+      "expected": {
+        "merchant": "THE BLUE DOOR BISTRO",
+        "amountMinor": 4920,
+        "currency": "USD",
+        "date": null,
+        "category": "food"
+      }
+    },
+    {
+      "name": "francés",
+      "text": [
+        "BRASSERIE DU PORT",
+        "Le 19/12/2026",
+        "SOUS-TOTAL 30,00",
+        "TVA 10% 2,73",
+        "TOTAL TTC 30,00 €"
+      ],
+      "base": "EUR",
+      "expected": {
+        "merchant": "BRASSERIE DU PORT",
+        "amountMinor": 3000,
+        "currency": "EUR",
+        "date": "2026-12-19",
+        "category": "food"
+      }
+    },
+    {
+      "name": "suizo",
+      "text": [
+        "Café Alpina",
+        "18.12.2026",
+        "2x Schoggi CHF 11.00",
+        "MwSt 2.6% 0.28",
+        "Total CHF 11.00"
+      ],
+      "base": "EUR",
+      "expected": {
+        "merchant": "Café Alpina",
+        "amountMinor": 1100,
+        "currency": "CHF",
+        "date": "2026-12-18",
+        "category": "food"
+      }
+    },
+    {
+      "name": "dos importes sin total quedan en blanco",
+      "text": [
+        "Tienda Sol",
+        "17/12/2026",
+        "Postal 1,50 €",
+        "Imán 4,00 €"
+      ],
+      "base": "EUR",
+      "expected": {
+        "merchant": "Tienda Sol",
+        "amountMinor": null,
+        "currency": "EUR",
+        "date": "2026-12-17",
+        "category": "shopping"
+      }
+    },
+    {
+      "name": "códigos, tarjetas y referencias nunca son importes",
+      "text": [
+        "UnionPay",
+        "卡号:4000 00** **** 1111",
+        "参考号:000000123456",
+        "授权码:123456",
+        "终端编号:00000001",
+        "TC:9F3A27C1B04D55E8",
+        "A0000000041010",
+        "RMB"
+      ],
+      "base": "EUR",
+      "expected": {
+        "amountMinor": null,
+        "merchant": null
+      }
+    },
+    {
+      "name": "moneda HKD",
+      "text": [
+        "TOTAL HK$ 88.00"
+      ],
+      "base": "EUR",
+      "expected": {
+        "currency": "HKD"
+      }
+    },
+    {
+      "name": "moneda KRW",
+      "text": [
+        "TOTAL ₩ 12,000"
+      ],
+      "base": "EUR",
+      "expected": {
+        "currency": "KRW"
+      }
+    },
+    {
+      "name": "moneda THB",
+      "text": [
+        "TOTAL 350.00 THB"
+      ],
+      "base": "EUR",
+      "expected": {
+        "currency": "THB"
+      }
+    },
+    {
+      "name": "moneda GBP",
+      "text": [
+        "TOTAL £9.99"
+      ],
+      "base": "EUR",
+      "expected": {
+        "currency": "GBP"
+      }
+    },
+    {
+      "name": "miles con apóstrofo",
+      "text": [
+        "Hotel Alpina",
+        "Total CHF 1'234.50"
+      ],
+      "base": "EUR",
+      "expected": {
+        "amountMinor": 123450
+      }
+    },
+    {
+      "name": "miles con apóstrofo tipográfico",
+      "text": [
+        "Hotel Alpina",
+        "Total CHF 1’234.50"
+      ],
+      "base": "EUR",
+      "expected": {
+        "amountMinor": 123450
+      }
+    },
+    {
+      "name": "número de comprobante junto a sale",
+      "text": [
+        "SALE 000123",
+        "USD"
+      ],
+      "base": "EUR",
+      "expected": {
+        "amountMinor": null
+      }
+    },
+    {
+      "name": "número de factura junto a sale",
+      "text": [
+        "SALE INVOICE 004512"
+      ],
+      "base": "EUR",
+      "expected": {
+        "amountMinor": null
+      }
+    },
+    {
+      "name": "una letra japonesa en una tienda china no la hace yenes",
+      "text": [
+        "优の良品",
+        "合计 ¥35.00"
+      ],
+      "base": "EUR",
+      "expected": {
+        "currency": "CNY",
+        "amountMinor": 3500
+      }
+    }
+  ]
+}

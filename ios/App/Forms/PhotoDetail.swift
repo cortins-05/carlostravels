@@ -119,7 +119,7 @@ private struct FittedImage: View {
 }
 
 /// The original file at full resolution, with pinch to zoom.
-private struct OriginalViewer: View {
+struct OriginalViewer: View {
     let url: URL
     @Environment(\.dismiss) var dismiss
     @State var image: UIImage?
