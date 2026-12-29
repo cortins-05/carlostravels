@@ -131,6 +131,96 @@
       "text": "1.2.3",
       "currency": "EUR",
       "minor": null
+    },
+    {
+      "text": "12,5",
+      "currency": "EUR",
+      "minor": 1250
+    },
+    {
+      "text": "0,5",
+      "currency": "EUR",
+      "minor": 50
+    },
+    {
+      "text": "0.5",
+      "currency": "EUR",
+      "minor": 50
+    },
+    {
+      "text": "5,",
+      "currency": "EUR",
+      "minor": 500
+    },
+    {
+      "text": "1.234.567,89",
+      "currency": "EUR",
+      "minor": 123456789
+    },
+    {
+      "text": "1,234,567.89",
+      "currency": "USD",
+      "minor": 123456789
+    },
+    {
+      "text": "1 234,56",
+      "currency": "EUR",
+      "minor": 123456
+    },
+    {
+      "text": "1 234,56",
+      "currency": "EUR",
+      "minor": 123456
+    },
+    {
+      "text": "1.234,5",
+      "currency": "KWD",
+      "minor": 1234500
+    },
+    {
+      "text": "1,234",
+      "currency": "KWD",
+      "minor": 1234
+    },
+    {
+      "text": "1.234.567",
+      "currency": "JPY",
+      "minor": 1234567
+    },
+    {
+      "text": ",",
+      "currency": "EUR",
+      "minor": null
+    },
+    {
+      "text": ".",
+      "currency": "EUR",
+      "minor": null
+    },
+    {
+      "text": "1e3",
+      "currency": "EUR",
+      "minor": null
+    },
+    {
+      "text": "+5",
+      "currency": "EUR",
+      "minor": null
+    },
+    {
+      "text": "12,50 €",
+      "currency": "EUR",
+      "minor": null
+    },
+    {
+      "text": "10000000000000,00",
+      "currency": "EUR",
+      "minor": 1000000000000000
+    },
+    {
+      "text": "10000000000000,01",
+      "currency": "EUR",
+      "minor": null
     }
   ],
   "rate": [
@@ -160,6 +250,34 @@
     },
     {
       "text": "0.0000000000001",
+      "value": null
+    },
+    {
+      "text": " 0,92 ",
+      "value": "0.92"
+    },
+    {
+      "text": "163,450",
+      "value": "163.45"
+    },
+    {
+      "text": "0,9200000000000",
+      "value": "0.92"
+    },
+    {
+      "text": "1e3",
+      "value": null
+    },
+    {
+      "text": "+2",
+      "value": null
+    },
+    {
+      "text": "",
+      "value": null
+    },
+    {
+      "text": "1.234,5",
       "value": null
     }
   ],
@@ -240,6 +358,62 @@
       "rateToBase": "0.920001",
       "baseCurrency": "EUR",
       "expected": 920000999999
+    },
+    {
+      "amountMinor": 5,
+      "currency": "KWD",
+      "rateToBase": "1",
+      "baseCurrency": "EUR",
+      "expected": 1
+    },
+    {
+      "amountMinor": 4,
+      "currency": "KWD",
+      "rateToBase": "1",
+      "baseCurrency": "EUR",
+      "expected": 0
+    },
+    {
+      "amountMinor": 15,
+      "currency": "KWD",
+      "rateToBase": "1",
+      "baseCurrency": "EUR",
+      "expected": 2
+    },
+    {
+      "amountMinor": 50,
+      "currency": "EUR",
+      "rateToBase": "1",
+      "baseCurrency": "JPY",
+      "expected": 1
+    },
+    {
+      "amountMinor": 49,
+      "currency": "EUR",
+      "rateToBase": "1",
+      "baseCurrency": "JPY",
+      "expected": 0
+    },
+    {
+      "amountMinor": 1,
+      "currency": "JPY",
+      "rateToBase": "0.005",
+      "baseCurrency": "EUR",
+      "expected": 1
+    },
+    {
+      "amountMinor": 1,
+      "currency": "JPY",
+      "rateToBase": "0.0049999",
+      "baseCurrency": "EUR",
+      "expected": 0
+    },
+    {
+      "amountMinor": 1000000000000000,
+      "currency": "EUR",
+      "rateToBase": "1.000001",
+      "baseCurrency": "USD",
+      "expected": 1000001000000000
     }
   ],
   "split": [
