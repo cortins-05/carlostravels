@@ -50,6 +50,9 @@ interface AppDao {
     @Query("UPDATE events SET outbox = 0 WHERE id IN (:ids)")
     suspend fun markSent(ids: List<String>)
 
+    @Query("UPDATE events SET outbox = 1")
+    suspend fun requeueAll()
+
     @Query("SELECT MAX(hlc) FROM events")
     suspend fun maxHlc(): String?
 

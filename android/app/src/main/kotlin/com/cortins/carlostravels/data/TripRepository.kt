@@ -120,6 +120,9 @@ class TripRepository(
         ids.chunked(500).forEach { dao.markSent(it) }
     }
 
+    /** Queues everything this phone knows, other people's changes included, to be uploaded again. */
+    suspend fun requeueAll() = dao.requeueAll()
+
     suspend fun meta(key: String): String? = dao.meta(key)
 
     suspend fun setMeta(key: String, value: String) =

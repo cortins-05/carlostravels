@@ -79,6 +79,8 @@ tasks.withType<Test>().configureEach {
             .getOrElse(layout.buildDirectory.dir("outputs/screenshots").get().asFile.absolutePath),
     )
     systemProperty("schemasDir", file("schemas").absolutePath)
+    // The family server built from server/, for the end to end tests; without it they are skipped.
+    providers.gradleProperty("carlosServer").orNull?.let { systemProperty("carlosServer", it) }
     maxHeapSize = "2g"
 }
 
@@ -105,6 +107,9 @@ dependencies {
     implementation(libs.maplibre)
     implementation(libs.mlkit.genai.prompt)
     implementation(libs.mlkit.text.recognition)
+    implementation(libs.okhttp)
+    implementation(libs.work.runtime)
+    implementation(libs.play.services.auth)
 
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
@@ -117,4 +122,7 @@ dependencies {
     testImplementation(libs.test.core)
     testImplementation(libs.test.ext.junit)
     testImplementation(libs.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.okhttp.tls)
+    testImplementation(libs.work.testing)
 }
