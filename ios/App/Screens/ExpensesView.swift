@@ -14,6 +14,8 @@ struct ExpensesView: View {
         return "Cada gasto entre quienes participan"
     }
 
+    @State var showingCategories = false
+
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
@@ -29,7 +31,7 @@ struct ExpensesView: View {
                 }
                 bill
                 if !state.totals.transfers.isEmpty { settlement }
-                if !state.totals.byCategory.isEmpty { byCategory }
+                byCategory
                 if !state.totals.consumedByMember.isEmpty { byPerson }
                 PendingReceiptsSection(state: state, sheet: $sheet)
                 Button {
@@ -48,6 +50,7 @@ struct ExpensesView: View {
             .padding(20)
         }
         .background(Theme.paper)
+        .sheet(isPresented: $showingCategories) { CategoriesView() }
     }
 
     private var bill: some View {
@@ -118,8 +121,18 @@ struct ExpensesView: View {
                 $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key
             }
             ForEach(entries, id: \.key) { entry in
-                totalRow(ExpenseCategory(rawValue: entry.key)?.spanishName ?? "Otros", entry.value)
+                let category = state.categories.category(entry.key)
+                totalRow(category.name, entry.value, category: category)
             }
+            Button {
+                showingCategories = true
+            } label: {
+                Label("Categorías", systemImage: "tag").appFont(.bold, 15).foregroundStyle(Theme.tealAccent)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.pressable)
+            .accessibilityIdentifier("categories")
         }
     }
 
@@ -146,10 +159,13 @@ struct ExpensesView: View {
         .shadow(color: Theme.shadow.opacity(0.14), radius: 8, y: 6)
     }
 
-    private func totalRow(_ name: String, _ amount: Int64, member: Member? = nil) -> some View {
+    private func totalRow(
+        _ name: String, _ amount: Int64, member: Member? = nil, category: TripCategory? = nil
+    ) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 if let member { MemberDot(member: member, size: 24).accessibilityHidden(true) }
+                if let category { CategoryBadge(category: category, size: 26) }
                 Text(name).appFont(.body, 15)
                 Spacer()
                 Text(Money.format(amount, currency: base)).appFont(.bold, 15).monospacedDigit()

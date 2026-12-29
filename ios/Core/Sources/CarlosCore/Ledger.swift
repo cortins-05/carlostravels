@@ -67,12 +67,14 @@ public enum Ledger {
     }
 
     /// The same total by category. "Sin desglosar" belongs to the category of the expense.
-    private static func categories(_ expense: Expense, total: Int64) -> [String: Int64] {
-        let own = Itemization.category(expense.category)
+    private static func parts(
+        _ expense: Expense, total: Int64, categories: Categories
+    ) -> [String: Int64] {
+        let own = categories.resolve(expense.category)
         guard let items = Itemization.lines(of: expense) else { return [own: total] }
         var weights: [String: Int64] = [:]
         for item in items {
-            weights[Itemization.category(item.category ?? expense.category), default: 0] += item.amountMinor
+            weights[item.category.map(categories.resolve) ?? own, default: 0] += item.amountMinor
         }
         weights[own, default: 0] += Itemization.unitemized(expense) ?? 0
         return Itemization.apportion(total, weights: weights.mapValues { Wide($0) }) ?? [own: total]
@@ -115,7 +117,9 @@ public enum Ledger {
         return transfers
     }
 
-    public static func totals(_ expenses: [Expense], baseCurrency: String, memberIds: [String]) -> Totals {
+    public static func totals(
+        _ expenses: [Expense], baseCurrency: String, memberIds: [String], categories: Categories = Categories()
+    ) -> Totals {
         var total: Int64 = 0
         var paid: [String: Int64] = [:]
         var counted: [Expense] = []
@@ -127,7 +131,9 @@ public enum Ledger {
             total += amount
             paid[expense.payerId, default: 0] += amount
             for (id, share) in shares(expense, baseCurrency: baseCurrency) ?? [:] { consumed[id, default: 0] += share }
-            for (category, part) in categories(expense, total: amount) { byCategory[category, default: 0] += part }
+            for (category, part) in parts(expense, total: amount, categories: categories) {
+                byCategory[category, default: 0] += part
+            }
         }
         let balances = balances(counted, baseCurrency: baseCurrency)
         let everyone = Set(memberIds)

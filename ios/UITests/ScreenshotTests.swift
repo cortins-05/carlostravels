@@ -50,6 +50,37 @@ final class ScreenshotTests: XCTestCase {
         keep(app, "familia-movil" + suffix)
     }
 
+    @MainActor func testCategorias() { categories(dark: false) }
+    @MainActor func testCategoriasOscuro() { categories(dark: true) }
+
+    /// The screen of categories, the editor of a new one and a ticket that proposes one.
+    @MainActor private func categories(dark: Bool) {
+        let app = launch("gastos", dark: dark, extra: ["-categories"])
+        let suffix = dark ? "-oscuro" : ""
+        let open = app.buttons["categories"]
+        XCTAssertTrue(app.buttons["tab-gastos"].waitForExistence(timeout: 60), "no se abre gastos")
+        for _ in 0..<4 where !open.isHittable { app.swipeUp() }
+        open.tap()
+        let new = app.buttons["new-category"]
+        XCTAssertTrue(new.waitForExistence(timeout: 10), "no se abre Categorías")
+        keep(app, "categorias" + suffix)
+        for _ in 0..<4 where !new.isHittable { app.swipeUp() }
+        new.tap()
+        XCTAssertTrue(app.textFields["category-name"].waitForExistence(timeout: 10), "no se abre el editor")
+        keep(app, "categoria-nueva" + suffix)
+        app.terminate()
+
+        app.launch()
+        let review = app.buttons["Revisar y confirmar"]
+        XCTAssertTrue(app.buttons["tab-gastos"].waitForExistence(timeout: 60), "no se abre gastos")
+        for _ in 0..<4 where !review.isHittable { app.swipeUp() }
+        review.tap()
+        let menu = app.buttons["category-menu"]
+        for _ in 0..<3 where !menu.isHittable { app.swipeUp() }
+        XCTAssertTrue(menu.waitForExistence(timeout: 10), "no se abre el ticket")
+        keep(app, "ticket-categoria-nueva" + suffix)
+    }
+
     /// The theme goes in the arguments, which `UserDefaults` reads before what is stored.
     @MainActor private func launch(_ screen: String, dark: Bool, extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()

@@ -21,8 +21,10 @@ struct GeneratedReceipt {
     var total: String?
     @Guide(description: "ISO 4217 currency code, or nil")
     var currency: String?
-    @Guide(description: "One of food, transport, lodging, activities, shopping, other; or nil")
+    @Guide(description: "Exactly one of the listed categories, or nil")
     var category: String?
+    @Guide(description: "Only when no listed category fits: a short new category name in Spanish; otherwise nil")
+    var suggestedCategory: String?
 }
 
 @Generable
@@ -33,8 +35,10 @@ struct GeneratedLine {
     var quantity: String?
     @Guide(description: "Total of the line with a dot for decimals, negative for discounts, or nil")
     var amount: String?
-    @Guide(description: "One of food, transport, lodging, activities, shopping, other; or nil")
+    @Guide(description: "Exactly one of the listed categories, or nil")
     var category: String?
+    @Guide(description: "Only when no listed category fits: a short new category name in Spanish; otherwise nil")
+    var suggestedCategory: String?
 }
 
 @Generable
@@ -48,7 +52,7 @@ struct GeneratedLines {
 enum ReceiptReader {
     static var isAvailable: Bool { SystemLanguageModel.default.isAvailable }
 
-    static func read(_ image: URL, baseCurrency: String) async -> ReadResult {
+    static func read(_ image: URL, baseCurrency: String, categories: Categories) async -> ReadResult {
         guard isAvailable else { return .deferred }
         do {
             let observations = try await RecognizeDocumentsRequest().perform(on: image)
@@ -60,16 +64,20 @@ enum ReceiptReader {
                 """)
             // The on-device context is small: the header and the totals are what matter.
             let excerpt = text.count > 3500 ? String(text.prefix(1500)) + "\n" + String(text.suffix(2000)) : text
+            // Names, not ids: the ids of the own categories mean nothing to the model.
+            let names = categories.active.map(\.value.name).joined(separator: ", ")
             let answer = try await session.respond(
-                to: "Receipt text:\n\(excerpt)", generating: GeneratedReceipt.self,
+                to: "Categories: \(names)\nReceipt text:\n\(excerpt)", generating: GeneratedReceipt.self,
                 options: GenerationOptions(temperature: 0)
             ).content
             var proposal = ReceiptProposal.validated(
                 merchant: answer.merchant, date: answer.date, total: answer.total,
                 currency: answer.currency, category: answer.category,
-                recognizedText: text, baseCurrency: baseCurrency)
+                recognizedText: text, baseCurrency: baseCurrency,
+                suggestedCategory: answer.suggestedCategory, categories: categories)
             guard proposal.ok else { return .failed(proposal) }
-            proposal.items = await lines(text, currency: proposal.currency ?? baseCurrency)
+            proposal.items = await lines(
+                text, currency: proposal.currency ?? baseCurrency, categories: categories)
             return .read(proposal)
         } catch is CancellationError {
             return .deferred
@@ -85,23 +93,25 @@ enum ReceiptReader {
 
     /// Asked apart, with a fresh context and a bounded answer: whatever goes wrong here, the
     /// total already read is kept.
-    private static func lines(_ text: String, currency: String) async -> [ExpenseItem]? {
+    private static func lines(_ text: String, currency: String, categories: Categories) async -> [ExpenseItem]? {
         do {
             let session = LanguageModelSession(instructions: """
                 You list the items of a shop or restaurant receipt from its OCR text. Copy only what \
                 is written. Never add up amounts and never invent a line.
                 """)
             // The items follow the header; what does not fit stays in the total.
+            let names = categories.active.map(\.value.name).joined(separator: ", ")
             let answer = try await session.respond(
-                to: "Receipt text:\n\(text.prefix(3000))", generating: GeneratedLines.self,
+                to: "Categories: \(names)\nReceipt text:\n\(text.prefix(3000))", generating: GeneratedLines.self,
                 options: GenerationOptions(temperature: 0, maximumResponseTokens: 1800)
             ).content
             return ReceiptProposal.validatedLines(
                 answer.lines.map {
                     ReceiptProposal.ReadLine(
-                        name: $0.name, quantity: $0.quantity, amount: $0.amount, category: $0.category)
+                        name: $0.name, quantity: $0.quantity, amount: $0.amount, category: $0.category,
+                        suggestedCategory: $0.suggestedCategory)
                 },
-                recognizedText: text, currency: currency)
+                recognizedText: text, currency: currency, categories: categories)
         } catch {
             return nil
         }

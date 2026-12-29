@@ -9,6 +9,7 @@ public struct TripState: Sendable {
     public var receipts: [Record<Receipt>]
     public var readings: [Record<ReceiptReading>]
     public var myMemberId: String
+    public let categories: Categories
 
     public let membersById: [String: Member]
     /// The trip's calendar days plus any other day that has content.
@@ -20,7 +21,8 @@ public struct TripState: Sendable {
     public init(
         trip: Record<Trip>, members: [Record<Member>] = [], photos: [Record<Photo>] = [],
         notes: [Record<Note>] = [], places: [Record<Place>] = [], expenses: [Record<Expense>] = [],
-        receipts: [Record<Receipt>] = [], readings: [Record<ReceiptReading>] = [], myMemberId: String = ""
+        receipts: [Record<Receipt>] = [], readings: [Record<ReceiptReading>] = [], myMemberId: String = "",
+        categories: Categories = Categories()
     ) {
         self.trip = trip
         self.members = members
@@ -31,6 +33,7 @@ public struct TripState: Sendable {
         self.receipts = receipts
         self.readings = readings
         self.myMemberId = myMemberId
+        self.categories = categories
         membersById = Dictionary(members.map { ($0.id, $0.value) }, uniquingKeysWith: { first, _ in first })
         var content: Set<String> = Set(CalendarDay.days(from: trip.value.startDate, to: trip.value.endDate))
         content.formUnion(photos.map { $0.value.day })
@@ -42,7 +45,8 @@ public struct TripState: Sendable {
         pending = Receipts.pending(receipts: receipts, readings: readings, expenses: expenses)
         duplicatedReceipts = Receipts.duplicatedConfirmations(expenses)
         totals = Ledger.totals(
-            expenses.map { $0.value }, baseCurrency: trip.value.baseCurrency, memberIds: members.map { $0.id })
+            expenses.map { $0.value }, baseCurrency: trip.value.baseCurrency, memberIds: members.map { $0.id },
+            categories: categories)
     }
 
     public func name(of memberId: String) -> String { membersById[memberId]?.name ?? "Alguien" }
