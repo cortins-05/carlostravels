@@ -4,12 +4,12 @@ Cuaderno de viajes para una familia o un grupo: diario con fotos, notas y lugare
 
 ## Estado
 
-En desarrollo (versión 0.1.0). Conviene saberlo antes de usarla:
+En desarrollo (versión 0.2.0). Conviene saberlo antes de usarla:
 
-- **Los viajes todavía no se comparten entre móviles.** La sincronización está definida y probada en memoria, pero las apps no se conectan aún ni a Google Drive ni a un servidor. Cada móvil tiene sus propios datos.
-- La invitación por QR o enlace ya une un móvil a la familia, pero no le envía ningún viaje.
-- La lectura de tickets depende del móvil. En los que no pueden, se rellenan a mano.
-- La app de iPhone está escrita, pero todavía no se ha probado en ningún iPhone.
+- **Los viajes se comparten entre móviles si la familia elige dónde:** su Google Drive o un servidor propio, en *Mi familia → Conexión*. Sin elegirlo, cada móvil tiene sus propios datos. La app funciona sin red y sincroniza después.
+- La sincronización está probada con el servidor de `server/` y con un Drive simulado. Con cuentas reales de Google todavía no.
+- La lectura de tickets depende del móvil: con IA en los que la tienen y con un lector de texto en los demás. Hay que revisar siempre lo leído.
+- La app de iPhone compila y pasa sus pruebas en el simulador, pero todavía no se ha probado en ningún iPhone.
 
 ## Qué hay en el repositorio
 
@@ -18,7 +18,7 @@ En desarrollo (versión 0.1.0). Conviene saberlo antes de usarla:
 | `android/` | App de Android |
 | `ios/` | App de iPhone; `ios/Core` es un paquete Swift sin interfaz |
 | `web/` | Página a la que llevan los enlaces de invitación |
-| `docs/` | [Arquitectura y formato de sincronización](docs/arquitectura.md), [conexión](docs/conexion.md), [animaciones](docs/animaciones.md), diseño y [vectores de prueba compartidos](docs/vectores/README.md) |
+| `docs/` | [Arquitectura y formato de sincronización](docs/arquitectura.md), [conexión](docs/conexion.md), [guía de Google Drive](docs/google-drive.md), [animaciones](docs/animaciones.md), diseño y [vectores de prueba compartidos](docs/vectores/README.md) |
 
 ## Compilar Android
 
@@ -69,10 +69,12 @@ Sin Mac, el flujo manual **iOS** de GitHub Actions compila, prueba y deja un IPA
 - Las fotos hechas con la cámara de la app se copian también a la galería o fototeca del móvil, que puede tener su propia copia en la nube.
 - **Android usa ML Kit** (lectura de tickets) y servicios de Google Play (lector de QR). Los tickets se leen en el móvil, pero ML Kit envía a Google métricas de uso y no ofrece una forma documentada de desactivarlo.
 - La ubicación del móvil se pide solo al añadir un lugar, para proponer el punto; nunca en segundo plano. Se guarda como el punto de ese lugar y se comparte solo con la familia.
+- Al compartir, los datos y las fotos van al Drive o al servidor que elija la familia.
+- El cambio de moneda se consulta en [Frankfurter](https://frankfurter.dev), que recibe solo las monedas y la fecha.
 - El mapa se descarga de [OpenFreeMap](https://openfreemap.org), que ve qué zonas se consultan.
 - Los botones para abrir un sitio en Google Maps o Apple Maps envían sus coordenadas a ese servicio.
 - El enlace de invitación contiene el nombre de la familia. Compártelo solo con quien deba unirse.
 
 ## Servidor propio (opcional)
 
-En `server/` hay un servicio pequeño con Docker para sincronizar sin depender de Google Drive. Las apps todavía no se conectan a él. Instalación paso a paso en [docs/servidor.md](docs/servidor.md).
+En `server/` hay un servicio pequeño con Docker para sincronizar sin depender de Google Drive. Instalación paso a paso en [docs/servidor.md](docs/servidor.md).
