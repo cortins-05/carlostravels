@@ -29,6 +29,11 @@ data class MapContent(
     val start: GeoPoint? = null,
     val onStopClick: (Stop) -> Unit = {},
     val onPick: ((GeoPoint) -> Unit)? = null,
+    /** The night version of the map. */
+    val dark: Boolean = false,
+    /** Draw the route and drop the stickers in order: the first time of each visit. */
+    val reveal: Boolean = false,
+    val onRevealed: () -> Unit = {},
 )
 
 /** The map widget, swappable so that screens can be drawn without the native library. */

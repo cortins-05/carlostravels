@@ -53,6 +53,7 @@ object Motion {
     const val TICKET = 400
     const val CARD = 400
     const val MAP_FLIGHT = 700
+    const val MAP_ROUTE = 1200
     const val COLLAGE = 900
     const val COLLAGE_DROP = 350
     const val FIELD_STEP = 120

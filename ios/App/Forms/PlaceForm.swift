@@ -5,6 +5,7 @@ import SwiftUI
 
 struct PlaceForm: View {
     let record: CarlosCore.Record<Place>?
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(AppModel.self) var model
     @State var name: String
     @State var comment: String
@@ -58,7 +59,8 @@ struct PlaceForm: View {
                 DayPicker(title: "Día", day: $day)
             }
             Section {
-                PointPickerMap(coordinate: $coordinate, start: startPoint, recentre: recentre)
+                PointPickerMap(
+                    coordinate: $coordinate, start: startPoint, recentre: recentre, dark: colorScheme == .dark)
                     .frame(height: 280)
                     .listRowInsets(EdgeInsets())
                 Button(locating ? "Buscando..." : "Usar mi ubicación", action: locate).disabled(locating)
