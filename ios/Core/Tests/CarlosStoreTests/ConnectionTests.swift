@@ -14,7 +14,7 @@ private final class Seen: @unchecked Sendable {
     var last: SyncProgress { all.last ?? SyncProgress() }
 }
 
-private struct OAuthAndDrive: HTTPClient {
+struct OAuthAndDrive: HTTPClient {
     let drive: FakeDrive
 
     func send(_ request: URLRequest, download: URL?, followRedirects: Bool) async throws -> HTTPResponse {

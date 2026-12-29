@@ -1,7 +1,7 @@
 import Foundation
 
 /// A regular expression of ICU, which has the look-behind that the Swift ones lack.
-struct Pattern: Sendable {
+struct Pattern: @unchecked Sendable {
     let regex: NSRegularExpression
 
     init(_ pattern: String) {

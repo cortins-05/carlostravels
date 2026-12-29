@@ -71,7 +71,7 @@ final class FakeDrive: HTTPClient, @unchecked Sendable {
     private func describe(_ item: Item) -> [String: Any] {
         var result: [String: Any] = [
             "id": item.id, "name": item.name, "createdTime": String(format: "2026-10-09T00:00:%09d", item.created),
-            "trashed": item.trashed, "appProperties": item.properties,
+            "trashed": gone(item), "appProperties": item.properties,
         ]
         if let description = item.description { result["description"] = description }
         if !item.folder {
@@ -80,6 +80,9 @@ final class FakeDrive: HTTPClient, @unchecked Sendable {
         }
         return result
     }
+
+    /// What is inside a folder in the bin is in the bin too.
+    func gone(_ item: Item) -> Bool { item.trashed || item.parents.contains { items[$0].map(gone) == true } }
 
     private func create(_ metadata: [String: Any], _ content: Data) -> Item {
         counter += 1
@@ -151,7 +154,7 @@ final class FakeDrive: HTTPClient, @unchecked Sendable {
             let value = part.components(separatedBy: "value='")[1].components(separatedBy: "'")[0]
             return (key, value)
         }
-        let found = items.values.filter { item in !item.trashed && wanted.allSatisfy { item.properties[$0.0] == $0.1 } }
+        let found = items.values.filter { item in !gone(item) && wanted.allSatisfy { item.properties[$0.0] == $0.1 } }
             .sorted { $0.created < $1.created }
         let from = Int(query["pageToken"] ?? "") ?? 0
         let page = found.dropFirst(from).prefix(pageSize)

@@ -266,6 +266,8 @@ public actor Connection {
         }
         syncing = false
         tracker = nil
+        // Usually the app has just been left: the system does the rest.
+        if Task.isCancelled && kind != .local { scheduler.changed() }
         if wifiOnly && !network.unmetered && state().pending > 0 { scheduler.originalsWaiting() }
         publish()
     }
@@ -281,17 +283,25 @@ public actor Connection {
 
     /// The family changed on this phone.
     public func familyChanged() async {
-        guard let family = try? store.family(), kind != .local, familyId != family.id else { return }
+        guard kind != .local else { return }
         await lock()
         defer { unlock() }
-        switch kind {
-        // The new family's things go to its own space in the same Drive.
-        case .drive: use(.drive, family: family.id)
-        // The server's key belongs to the family that was left.
-        case .server: await forget()
-        case .local: break
+        // Read again: connecting, which also holds the lock, may have changed it meanwhile.
+        guard let family = try? store.family(), kind != .local else { return }
+        let moved = familyId != family.id
+        if moved {
+            switch kind {
+            // The new family's things go to its own space in the same Drive.
+            case .drive: use(.drive, family: family.id)
+            // The server's key belongs to the family that was left.
+            case .server: await forget()
+            case .local: break
+            }
         }
+        // Queued at once, and also here: a change of place may have been cut before this.
+        try? engine(InMemoryTransport()).prepare()
         publish()
+        if moved && kind != .local { scheduler.changed() }
     }
 
     private func use(_ kind: ConnectionKind, family: String?, server: String? = nil) {

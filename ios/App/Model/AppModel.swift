@@ -77,7 +77,7 @@ final class AppModel {
     /// The ticket being read right now.
     var readingReceiptId: String?
     /// Who read each ticket and why not, to tell the person. Kept on this iPhone only.
-    private(set) var readingNotes =
+    private(set) var readingNotes: [String: String] =
         UserDefaults.standard.dictionary(forKey: "readingNotes") as? [String: String] ?? [:]
     /// Changes each time a ticket is confirmed, to stamp it.
     private(set) var stamp: Int?
