@@ -62,7 +62,8 @@ public enum Ledger {
         guard let items = Itemization.lines(of: expense) else { return split(total, among: expense.participantIds) }
         let weights = Itemization.weights(
             total: expense.amountMinor, items: items, participantIds: expense.participantIds)
-        return Itemization.apportion(total, weights: weights)
+        // Absurd figures from another phone: as if there were no breakdown.
+        return Itemization.apportion(total, weights: weights) ?? split(total, among: expense.participantIds)
     }
 
     /// The same total by category. "Sin desglosar" belongs to the category of the expense.
@@ -74,7 +75,7 @@ public enum Ledger {
             weights[Itemization.category(item.category ?? expense.category), default: 0] += item.amountMinor
         }
         weights[own, default: 0] += Itemization.unitemized(expense) ?? 0
-        return Itemization.apportion(total, weights: weights)
+        return Itemization.apportion(total, weights: weights.mapValues { Wide($0) }) ?? [own: total]
     }
 
     /// Positive means the group owes this member; the balances always add up to zero.

@@ -109,3 +109,37 @@ private func nonZero(_ values: [String: Int64]) -> [String: Int64] { values.filt
         #expect(ReceiptProposal.validatedLines([], recognizedText: text, currency: "EUR") == nil)
     }
 }
+
+@Suite struct WideIntegers {
+    @Test func agreesWithSystemIntegers() {
+        for seed in 0..<5_000 {
+            var random = Seeded(seed)
+            let a = Int64.random(in: -(1 << 62)..<(1 << 62), using: &random) >> Int.random(in: 0..<60, using: &random)
+            let b = Int64.random(in: -(1 << 62)..<(1 << 62), using: &random) >> Int.random(in: 0..<60, using: &random)
+            #expect((Wide(a) + Wide(b)).int64 == a + b, "seed \(seed)")
+            #expect((Wide(a) - Wide(b)).int64 == a - b, "seed \(seed)")
+            #expect((Wide(a) < Wide(b)) == (a < b), "seed \(seed)")
+            let divisor = Int64.random(in: 1..<(1 << 40), using: &random)
+            // A product far beyond 64 bits divides back to where it came from.
+            let big = Wide(a) * Wide(b) * Wide(divisor) + Wide(divisor - 1)
+            let (quotient, remainder) = big.floorDivided(by: Wide(divisor))
+            #expect(quotient == Wide(a) * Wide(b), "seed \(seed)")
+            #expect(remainder == Wide(divisor - 1), "seed \(seed)")
+        }
+    }
+
+    @Test func manyPeopleDoNotOverflow() {
+        let people = (100..<164).map { "p\($0)" }
+        let items = (1...200).map { index in
+            ExpenseItem(
+                id: "\(index)", name: "x", amountMinor: Money.maxMinor / 200,
+                participantIds: Array(people.prefix(index % 64 + 1)))
+        }
+        let expense = Expense(
+            authorId: "p100", payerId: "p100", title: "x", amountMinor: Money.maxMinor, currency: "EUR",
+            day: "2026-10-09", participantIds: people, items: items)
+        let shares = Ledger.shares(expense, baseCurrency: "EUR")
+        #expect(shares?.values.reduce(0, +) == Money.maxMinor)
+        #expect(shares?.values.allSatisfy { $0 > 0 } == true)
+    }
+}

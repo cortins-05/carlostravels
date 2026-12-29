@@ -46,7 +46,8 @@ struct BreakdownView: View {
                         .rotationEffect(.degrees(-2))
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                if !shares.isEmpty { eachOne }
+                let parts = shares
+                if !parts.isEmpty { eachOne(parts) }
             }
             .padding(20)
         }
@@ -148,7 +149,7 @@ struct BreakdownView: View {
         }
     }
 
-    private var eachOne: some View {
+    private func eachOne(_ shares: [String: Int64]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("A cada uno").appFont(.title, 19).accessibilityAddTraits(.isHeader)
             ForEach(people) { person in
