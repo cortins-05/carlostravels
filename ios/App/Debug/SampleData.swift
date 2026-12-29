@@ -4,7 +4,7 @@ import CarlosStore
 import UIKit
 
 /// The design's example trip, for previews and CI screenshots. Not compiled in release builds.
-/// Launch arguments: `-sampleData -screen diario|mapa|gastos|recuerdo`.
+/// Launch arguments: `-sampleData -screen viajes|diario|mapa|gastos|recuerdo`.
 @MainActor
 enum SampleData {
     static func model() throws -> AppModel {
@@ -21,8 +21,11 @@ enum SampleData {
            let tab = TripTab(rawValue: arguments[index + 1]) {
             model.tab = tab
         }
-        model.path = [tripId]
-        model.open(tripId)
+        // "viajes" stays on the list of trips.
+        if !arguments.contains("viajes") {
+            model.path = [tripId]
+            model.open(tripId)
+        }
         return model
     }
 

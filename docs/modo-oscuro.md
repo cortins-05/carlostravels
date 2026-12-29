@@ -27,6 +27,10 @@ Las pantallas usan nombres con significado, nunca un color suelto. "Blanco de ta
 | `berryAccent` (texto, líneas, ruta) | `#B01E52` | `#FF8FB3` |
 | `sun` (notas y cinta) | `#F4D35E` | `#E3C04A` |
 | `onSun` | `#16302B` | `#16302B` |
+| `onSunMuted` (secundario sobre notas) | `#455F59` | `#35504A` |
+| `sunOnTeal` (letra a mano sobre verde) | `#F4D35E` | `#F4D35E` |
+| `tabIdle` | `#CFE0D9` | `#1B302C` |
+| `dotted` | `#B9CCC5` | `#3F5C55` |
 | `sky` (gastos) | `#CDE5F0` | `#1D3D4C` |
 | `photoFrame` | `#FFFFFF` | `#E6E9E4` |
 | `onPhotoFrame` | `#16302B` | `#16302B` |
@@ -37,7 +41,8 @@ Las pantallas usan nombres con significado, nunca un color suelto. "Blanco de ta
 
 - Las fotos no se oscurecen ni se tiñen. Las polaroids, las notas amarillas y la cinta siguen siendo de papel, con texto oscuro encima.
 - Las sombras casi no se ven en oscuro: la profundidad la dan `card` y `cardRaised`.
-- Los colores de las personas se mantienen. Si se usan como texto o punto sobre fondo oscuro, llevan borde claro o su inicial en blanco.
+- Los colores de las personas se mantienen. Si se usan como texto o punto sobre fondo oscuro, llevan borde claro o su inicial en blanco. Los círculos con inicial usan blanco puro.
+- Los rellenos `teal` y `berry` se distinguen poco del fondo oscuro: la pestaña elegida lleva un borde claro y las líneas finas usan el color de acento.
 - Contraste mínimo 4,5:1 en texto y 3:1 en iconos y bordes de controles. Hay una prueba que lo calcula.
 - El mapa tiene su versión de noche: tierra verde muy oscura, agua azul profunda, calles gris verdoso claras y nombres legibles.
 - El PDF del recuerdo sale siempre en claro, porque es para imprimir y compartir.

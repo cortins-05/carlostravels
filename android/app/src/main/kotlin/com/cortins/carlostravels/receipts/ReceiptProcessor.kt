@@ -32,6 +32,7 @@ fun readingOf(
     amountMinor = proposal?.amountMinor,
     currency = proposal?.currency,
     category = proposal?.category,
+    items = proposal?.items?.ifEmpty { null },
 )
 
 /**
@@ -86,15 +87,16 @@ class ReceiptProcessor(
                 is ReadResult.Failed -> result.partial
                 ReadResult.Deferred -> null
             }
-            repository.put(
-                EntityType.RECEIPT_READING,
-                state.trip.id,
-                newId(),
-                readingOf(
-                    item.receipt.id, repository.deviceId, now(),
-                    ok = result is ReadResult.Read && result.proposal.ok, proposal = proposal,
-                ),
-            )
+            val ok = result is ReadResult.Read && result.proposal.ok
+            val readingId = newId()
+            val reading = readingOf(item.receipt.id, repository.deviceId, now(), ok, proposal)
+            repository.put(EntityType.RECEIPT_READING, state.trip.id, readingId, reading)
+            if (!ok) continue
+            // The lines come second and are added to the same reading, so the total never waits.
+            val lines = reader.linesOf(image, proposal?.currency ?: state.trip.value.baseCurrency)
+            if (lines.isNotEmpty()) {
+                repository.put(EntityType.RECEIPT_READING, state.trip.id, readingId, reading.copy(items = lines))
+            }
         }
     }
 

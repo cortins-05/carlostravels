@@ -60,6 +60,10 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.cortins.carlostravels.domain.Member
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.RectangleShape
@@ -319,6 +323,7 @@ fun <T> Chips(
     selected: (T) -> Boolean,
     text: @Composable (T) -> String,
     onClick: (T) -> Unit,
+    leading: (@Composable (T) -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxWidth()) {
         Text(label, style = Type.small, color = Palette.Muted)
@@ -328,6 +333,7 @@ fun <T> Chips(
                     selected = selected(option),
                     onClick = { onClick(option) },
                     label = { Text(text(option), style = Type.small) },
+                    leadingIcon = leading?.let { { it(option) } },
                     modifier = Modifier.heightIn(min = 48.dp),
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = Palette.Teal,
@@ -417,4 +423,33 @@ fun Modifier.atMostShare(share: Float): Modifier = layout { measurable, constrai
     val limit = if (constraints.hasBoundedWidth) (constraints.maxWidth * share).toInt() else constraints.maxWidth
     val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = limit.coerceAtLeast(0)))
     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+}
+
+/** A person as a dot of their colour with their initial. Decorative: say the name next to it. */
+@Composable
+fun MemberDot(member: Member?, size: Dp = 22.dp) {
+    Box(
+        Modifier.size(size).background(member?.let { Palette.parse(it.color) } ?: Palette.Muted, CircleShape)
+            .border(1.dp, Palette.White, CircleShape).clearAndSetSemantics {},
+        contentAlignment = Alignment.Center,
+    ) {
+        val initial = member?.name?.trim().orEmpty()
+        // Sized with the dot, not with the system's letter size, so that it stays inside.
+        val letter = with(LocalDensity.current) { (size * 0.55f).toSp() }
+        Text(
+            if (initial.isEmpty()) "?" else initial.substring(0, initial.offsetByCodePoints(0, 1)).uppercase(),
+            style = Type.small.copy(fontSize = letter, lineHeight = letter), color = Palette.White,
+        )
+    }
+}
+
+/** The dotted rule between the lines of a paper ticket. */
+fun Modifier.dottedLineBelow(): Modifier = drawBehind {
+    drawLine(
+        Palette.Dotted,
+        Offset(0f, size.height),
+        Offset(size.width, size.height),
+        strokeWidth = 1.5.dp.toPx(),
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 3.dp.toPx())),
+    )
 }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,11 +30,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -62,6 +60,11 @@ import com.cortins.carlostravels.ui.components.PrimaryButton
 import com.cortins.carlostravels.ui.components.ScreenTitle
 import com.cortins.carlostravels.ui.components.SecondaryButton
 import com.cortins.carlostravels.ui.components.atMostShare
+import com.cortins.carlostravels.ui.components.MemberDot
+import com.cortins.carlostravels.ui.components.dottedLineBelow
+import com.cortins.carlostravels.ui.edit.categoryLabel
+import com.cortins.carlostravels.ui.theme.Tabular
+import com.cortins.carlostravels.domain.Category
 import com.cortins.carlostravels.ui.motion.CountingAmount
 import com.cortins.carlostravels.ui.motion.Entrance
 import com.cortins.carlostravels.ui.motion.LocalReducedMotion
@@ -76,6 +79,8 @@ data class ReaderUi(
     val downloadedBytes: Long? = null,
     /** Ticket being read right now because this phone just photographed it. */
     val reading: String? = null,
+    /** Ticket whose total is read and whose lines are still being looked for. */
+    val readingLines: String? = null,
 )
 
 class ExpensesActions(
@@ -148,6 +153,9 @@ fun ExpensesScreen(state: TripState, reader: ReaderUi, actions: ExpensesActions,
                     }
                 }
             }
+            if (totals.totalMinor != 0L) {
+                item(key = "breakdown") { Column { Breakdown(state, ::name) } }
+            }
             // Above the tickets: it is what unblocks reading them.
             if (reader.status == ModelStatus.DOWNLOADABLE || reader.status == ModelStatus.DOWNLOADING) {
                 item(key = "model") { ModelCard(reader, actions.downloadModel) }
@@ -196,16 +204,6 @@ private fun transferText(from: String, gives: String, to: String): AnnotatedStri
     withStyle(strong) { append(from) }
     append(" $gives ")
     withStyle(strong) { append(to) }
-}
-
-private fun Modifier.dottedLineBelow(): Modifier = drawBehind {
-    drawLine(
-        Palette.Dotted,
-        Offset(0f, size.height),
-        Offset(size.width, size.height),
-        strokeWidth = 1.5.dp.toPx(),
-        pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 3.dp.toPx())),
-    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -269,6 +267,60 @@ private fun Bill(state: TripState, name: (String) -> String, onOpen: (String) ->
                 }
             }
         }
+    }
+}
+
+/** Where the money went and what falls to each person, on the same paper as the bill. */
+@Composable
+private fun Breakdown(state: TripState, name: (String) -> String) {
+    val base = state.trip.value.baseCurrency
+    val totals = state.totals
+    Card(R.string.by_category) {
+        val order = compareByDescending<Map.Entry<String, Long>> { it.value }.thenBy { Category.all.indexOf(it.key) }
+        totals.byCategory.entries.filter { it.value != 0L }.sortedWith(order).forEach { (category, amount) ->
+            Figure(stringResource(categoryLabel(category)), Money.formatNumber(amount, base))
+        }
+    }
+    Card(R.string.by_person, Modifier.padding(top = 12.dp)) {
+        // Someone removed from the trip still has their part.
+        val people = (state.members.map { it.id } + totals.consumedByMember.keys.sorted()).distinct()
+        people.forEach { id ->
+            val amount = totals.consumedByMember[id] ?: 0L
+            if (id in state.membersById || amount != 0L) {
+                Figure(name(id), Money.formatNumber(amount, base)) { MemberDot(state.membersById[id]) }
+            }
+        }
+    }
+}
+
+/** A sheet of paper with a title, like the bill. */
+@Composable
+private fun Card(title: Int, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier.fillMaxWidth().shadow(6.dp, RectangleShape).background(Palette.White)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Text(
+            stringResource(title), style = Type.heading(19),
+            modifier = Modifier.padding(bottom = 4.dp).semantics { heading() },
+        )
+        content()
+    }
+}
+
+@Composable
+private fun Figure(label: String, amount: String, leading: (@Composable () -> Unit)? = null) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 40.dp).dottedLineBelow().semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        leading?.invoke()
+        Text(label, style = Type.body.copy(fontSize = 14.sp), modifier = Modifier.weight(1f))
+        Text(
+            amount, style = Type.bold.copy(fontSize = 14.sp).merge(Tabular), textAlign = TextAlign.End,
+            modifier = Modifier.atMostShare(0.6f),
+        )
     }
 }
 

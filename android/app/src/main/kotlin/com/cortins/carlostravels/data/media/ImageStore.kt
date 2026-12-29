@@ -69,7 +69,13 @@ object ImageMath {
         val options = BitmapFactory.Options().apply {
             inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, maxSide)
         }
-        return BitmapFactory.decodeFile(file.path, options)
+        return try {
+            BitmapFactory.decodeFile(file.path, options)
+        } catch (_: OutOfMemoryError) {
+            // A picture too large for this phone right now is a picture that cannot be shown,
+            // not a reason to close the app.
+            null
+        }
     }
 }
 
@@ -167,6 +173,9 @@ class ImageStore(
         } catch (_: IOException) {
             return null
         } catch (_: SecurityException) {
+            return null
+        } catch (_: OutOfMemoryError) {
+            // Too large to reduce on this phone right now: it counts as a photo that failed.
             return null
         } finally {
             if (!done) written.forEach { it.delete() } else part.delete()

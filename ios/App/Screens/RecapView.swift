@@ -42,7 +42,7 @@ struct RecapView: View {
                     Button(state.photos.count == 1 ? "Ver la foto" : "Ver las \(state.photos.count) fotos") {
                         showingAll = true
                     }
-                    .buttonStyle(ActionButtonStyle(fill: Theme.sun, text: Theme.ink))
+                    .buttonStyle(ActionButtonStyle(fill: Theme.sun, text: Theme.onSun))
                 }
                 stats
             }
@@ -59,21 +59,21 @@ struct RecapView: View {
     private var header: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading) {
-                Text("Nuestro recuerdo").appFont(.hand, 24).foregroundStyle(Theme.sun)
-                Text(state.trip.value.name).appFont(.title, 40).foregroundStyle(.white)
+                Text("Nuestro recuerdo").appFont(.hand, 24).foregroundStyle(Theme.sunOnTeal)
+                Text(state.trip.value.name).appFont(.title, 40).foregroundStyle(Theme.onFill)
                     .accessibilityAddTraits(.isHeader)
             }
             Spacer()
             Button(action: export) {
                 Group {
                     if exporting {
-                        ProgressView()
+                        ProgressView().tint(Theme.teal)
                     } else {
                         Image(systemName: "square.and.arrow.up").foregroundStyle(Theme.teal)
                     }
                 }
                 .frame(width: 48, height: 48)
-                .background(.white, in: Circle())
+                .background(Theme.onFill, in: Circle())
             }
             .disabled(exporting)
             .accessibilityLabel("Compartir el recuerdo en PDF")
@@ -138,7 +138,7 @@ struct RecapView: View {
         .foregroundStyle(Theme.ink)
         .padding(16)
         .frame(maxWidth: .infinity)
-        .background(.white, in: RoundedRectangle(cornerRadius: 14))
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
     }
 
     @ViewBuilder

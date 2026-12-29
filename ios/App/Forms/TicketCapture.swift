@@ -22,35 +22,39 @@ struct TicketCapture: View {
     var body: some View {
         NavigationStack {
             List {
-                if failed {
-                    Section {
-                        Text(shot == nil
-                            ? "No se ha podido guardar el ticket. Comprueba que queda espacio libre y vuelve a elegirlo."
-                            : "No se ha podido guardar el ticket. La foto sigue aquí: libera espacio y reintenta.")
-                            .foregroundStyle(Theme.berry)
-                        if let shot {
-                            Button("Reintentar") { save(shot) }.frame(minHeight: 44)
-                            Button("Guardar la foto en la fototeca") { copyToLibrary(shot) }.frame(minHeight: 44)
-                            if let libraryResult { Text(libraryResult) }
+                Group {
+                    if failed {
+                        Section {
+                            Text(shot == nil
+                                ? "No se ha podido guardar el ticket. Comprueba que queda espacio libre y vuelve a elegirlo."
+                                : "No se ha podido guardar el ticket. La foto sigue aquí: libera espacio y reintenta.")
+                                .foregroundStyle(Theme.berryAccent)
+                            if let shot {
+                                Button("Reintentar") { save(shot) }.frame(minHeight: 44)
+                                Button("Guardar la foto en la fototeca") { copyToLibrary(shot) }.frame(minHeight: 44)
+                                if let libraryResult { Text(libraryResult) }
+                            }
                         }
                     }
-                }
-                if shot == nil {
-                    Section {
-                        Button { camera = true } label: {
-                            Label("Hacer foto al ticket", systemImage: "camera").frame(minHeight: 44)
+                    if shot == nil {
+                        Section {
+                            Button { camera = true } label: {
+                                Label("Hacer foto al ticket", systemImage: "camera").frame(minHeight: 44)
+                            }
+                            PhotosPicker(selection: $item, matching: .images, preferredItemEncoding: .current) {
+                                Label("Elegir de la galería", systemImage: "photo").frame(minHeight: 44)
+                            }
+                        } footer: {
+                            Text(ReceiptReader.isAvailable
+                                ? "Se leerá en este iPhone y tú confirmarás el gasto."
+                                : "Este iPhone no lee tickets: quedará pendiente y puedes rellenarlo a mano.")
                         }
-                        PhotosPicker(selection: $item, matching: .images, preferredItemEncoding: .current) {
-                            Label("Elegir de la galería", systemImage: "photo").frame(minHeight: 44)
-                        }
-                    } footer: {
-                        Text(ReceiptReader.isAvailable
-                            ? "Se leerá en este iPhone y tú confirmarás el gasto."
-                            : "Este iPhone no lee tickets: quedará pendiente y puedes rellenarlo a mano.")
                     }
+                    if working { ProgressView("Guardando el ticket") }
                 }
-                if working { ProgressView("Guardando el ticket") }
+                .listRowBackground(Theme.cardRaised)
             }
+            .themedForm()
             .disabled(working)
             .navigationTitle("Ticket")
             .navigationBarTitleDisplayMode(.inline)

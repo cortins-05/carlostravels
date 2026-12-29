@@ -16,11 +16,12 @@ enum InvitationWindow {
         let content = InvitationView(prompt: prompt)
             .environment(model)
             .environment(\.locale, Locale(identifier: "es_ES"))
-            .tint(Theme.teal)
+            .tint(Theme.tealAccent)
         let host = UIHostingController(rootView: content)
         host.view.accessibilityViewIsModal = true
         let created = UIWindow(windowScene: scene)
         created.windowLevel = .alert
+        created.overrideUserInterfaceStyle = Appearance.stored.style
         created.rootViewController = host
         created.makeKeyAndVisible()
         window = created
@@ -38,11 +39,11 @@ private struct InvitationView: View {
                 case .joined(let family):
                     title("Ya sois familia")
                     Entrance(.stamp, fresh: model.motion.enabled) { _ in
-                        Text(verbatim: family.name).appFont(.title, 34).foregroundStyle(Theme.berry)
+                        Text(verbatim: family.name).appFont(.title, 34).foregroundStyle(Theme.berryAccent)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 20)
                             .padding(.vertical, 10)
-                            .overlay { RoundedRectangle(cornerRadius: 10).stroke(Theme.berry, lineWidth: 4) }
+                            .overlay { RoundedRectangle(cornerRadius: 10).stroke(Theme.berryAccent, lineWidth: 4) }
                             .rotationEffect(.degrees(-5))
                     }
                     Button("Vale") { model.dismissInvitation() }.buttonStyle(ActionButtonStyle())
@@ -56,7 +57,7 @@ private struct InvitationView: View {
                     Button("Vale") { model.dismissInvitation() }.buttonStyle(ActionButtonStyle())
                 case .confirm(let family, .join(let current, let sharesTrips)):
                     title("¿Unirte a esta familia?")
-                    Text(verbatim: family.name).appFont(.title, 30).foregroundStyle(Theme.teal)
+                    Text(verbatim: family.name).appFont(.title, 30).foregroundStyle(Theme.tealAccent)
                         .multilineTextAlignment(.center)
                     if let current {
                         text("Ahora estás en \"\(current.name)\" y pasarás a la nueva.")
@@ -67,7 +68,7 @@ private struct InvitationView: View {
                     text("Todavía no se comparte ningún viaje: falta conectar la sincronización.")
                     Button("Unirme") { model.join(family) }.buttonStyle(ActionButtonStyle())
                     Button("Cancelar") { model.dismissInvitation() }
-                        .buttonStyle(ActionButtonStyle(fill: .white, text: Theme.teal))
+                        .buttonStyle(ActionButtonStyle(fill: Theme.card, text: Theme.tealAccent))
                 }
             }
             .padding(28)

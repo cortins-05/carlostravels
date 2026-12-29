@@ -9,6 +9,10 @@ data class Totals(
     val transfers: List<Transfer>,
     /** Amount per person when every expense is shared by the whole group, otherwise null. */
     val perPersonMinor: Long?,
+    /** What falls to each person, which is not what they paid. */
+    val consumedByMember: Map<String, Long>,
+    /** Adds up to [totalMinor]; keys are [Category] codes. */
+    val byCategory: Map<String, Long>,
 )
 
 object Ledger {
@@ -23,6 +27,10 @@ object Ledger {
         return ids.withIndex().associate { (index, id) -> id to share + if (index < extra) step else 0L }
     }
 
+    /** What each participant consumed of [total], the expense's amount in any currency. */
+    fun shares(expense: Expense, total: Long): Map<String, Long> =
+        if (Breakdown.applies(expense)) Breakdown.shares(expense, total) else split(total, expense.participantIds)
+
     /** Positive means the group owes this member; the balances always add up to zero. */
     fun balances(expenses: List<Expense>, baseCurrency: String): Map<String, Long> {
         val result = mutableMapOf<String, Long>()
@@ -30,7 +38,7 @@ object Ledger {
             if (expense.participantIds.isEmpty()) continue
             val total = baseAmount(expense, baseCurrency) ?: continue
             result.merge(expense.payerId, total, Long::plus)
-            for ((id, share) in split(total, expense.participantIds)) result.merge(id, -share, Long::plus)
+            for ((id, share) in shares(expense, total)) result.merge(id, -share, Long::plus)
         }
         return result
     }
@@ -67,13 +75,22 @@ object Ledger {
             .mapValues { (_, list) -> list.sumOf { it.second } }
         val balances = balances(counted, baseCurrency)
         val everyone = memberIds.toSet()
-        val shared = everyone.isNotEmpty() && counted.all { it.participantIds.toSet() == everyone }
+        val shared = everyone.isNotEmpty() &&
+            counted.all { it.participantIds.toSet() == everyone && !Breakdown.restricts(it) }
+        val consumed = mutableMapOf<String, Long>()
+        val categories = mutableMapOf<String, Long>()
+        for ((expense, amount) in amounts) {
+            for ((id, share) in shares(expense, amount)) consumed.merge(id, share, Long::plus)
+            for ((category, part) in Breakdown.categories(expense, amount)) categories.merge(category, part, Long::plus)
+        }
         return Totals(
             totalMinor = total,
             paidByMember = paid,
             balances = balances,
             transfers = settle(balances),
             perPersonMinor = if (shared && counted.isNotEmpty()) total / everyone.size else null,
+            consumedByMember = consumed,
+            byCategory = categories,
         )
     }
 }

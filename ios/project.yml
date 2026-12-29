@@ -41,10 +41,13 @@ targets:
               - carlostravels
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        UILaunchScreen: {}
+        # Teal in both themes: the launch screen cannot follow the choice made in Settings.
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        # Silences the orientation warning; iPhone only, so it changes nothing on screen.
+        UIRequiresFullScreen: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-        UIUserInterfaceStyle: Light
         UIAppFonts:
           - BricolageGrotesque.ttf
           - NunitoSans.ttf

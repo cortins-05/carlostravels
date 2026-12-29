@@ -25,7 +25,7 @@ struct LocalImage: View {
     @State var image: UIImage?
 
     var body: some View {
-        Color(uiColor: Theme.tabIdle)
+        Theme.tabIdle
             .overlay {
                 if let image {
                     Image(uiImage: image).resizable().scaledToFill()

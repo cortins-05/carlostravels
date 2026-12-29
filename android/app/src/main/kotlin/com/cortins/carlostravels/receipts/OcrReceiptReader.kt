@@ -19,15 +19,20 @@ class OcrReceiptReader : ReceiptReader {
     private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
     override suspend fun read(image: File, baseCurrency: String): ReadResult = withContext(Dispatchers.Default) {
-        val bitmap = ImageMath.decode(image, OCR_SIDE) ?: return@withContext ReadResult.Failed()
-        val text = suspendCancellableCoroutine { continuation ->
+        val text = text(image)
+        if (text == null) ReadResult.Failed() else ReadResult.Read(OcrReceiptParser.parse(text, baseCurrency))
+    }
+
+    /** Everything written on the ticket, or null when it cannot be recognised. */
+    suspend fun text(image: File): String? = withContext(Dispatchers.Default) {
+        val bitmap = ImageMath.decode(image, OCR_SIDE) ?: return@withContext null
+        suspendCancellableCoroutine { continuation ->
             recognizer.process(InputImage.fromBitmap(bitmap, 0))
                 .addOnSuccessListener { continuation.resume(it.text) }
                 .addOnFailureListener { continuation.resume(null) }
                 .addOnCanceledListener { continuation.resume(null) }
         }
-        // Not recycled: the recogniser may still hold it if the coroutine was cancelled.
-        if (text == null) ReadResult.Failed() else ReadResult.Read(OcrReceiptParser.parse(text, baseCurrency))
+        // The bitmap is not recycled: the recogniser may still hold it after a cancellation.
     }
 
     private companion object {

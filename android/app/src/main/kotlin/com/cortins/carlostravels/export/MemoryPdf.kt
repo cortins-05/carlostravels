@@ -142,6 +142,13 @@ class MemoryPdf(private val context: Context, private val photoFile: (String) ->
             )
         }
         pages.paragraph(context.getString(R.string.pdf_total, Money.format(state.totals.totalMinor, base)), heading)
+        pages.paragraph(context.getString(R.string.by_person), bold)
+        (state.members.map { it.id } + state.totals.consumedByMember.keys.sorted()).distinct().forEach { id ->
+            val consumed = state.totals.consumedByMember[id] ?: 0L
+            if (id in state.membersById || consumed != 0L) {
+                pages.paragraph("${name(id)}: ${Money.format(consumed, base)}", body)
+            }
+        }
         pages.paragraph(context.getString(R.string.pdf_settlement), bold)
         if (state.totals.transfers.isEmpty()) pages.paragraph(context.getString(R.string.settle_nothing), body)
         state.totals.transfers.forEach {
