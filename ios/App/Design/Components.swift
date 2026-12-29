@@ -62,6 +62,7 @@ struct Polaroid<Content: View>: View {
     /// The tape goes on once the photo has landed.
     var landed = true
     @ViewBuilder var content: Content
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     var body: some View {
         VStack(spacing: 2) {
@@ -75,9 +76,9 @@ struct Polaroid<Content: View>: View {
         .overlay(alignment: .top) {
             if taped {
                 Tape().offset(y: -9)
-                    .scaleEffect(x: landed ? 1 : 0.4)
+                    .scaleEffect(x: landed || reduceMotion ? 1 : 0.4)
                     .opacity(landed ? 1 : 0)
-                    .animation(Motion.tape.delay(MotionTiming.photo), value: landed)
+                    .animation(Motion.tape.delay(MotionTiming.afterSheet + MotionTiming.photo), value: landed)
             }
         }
         .shadow(color: Theme.ink.opacity(0.18), radius: 7, y: 6)
