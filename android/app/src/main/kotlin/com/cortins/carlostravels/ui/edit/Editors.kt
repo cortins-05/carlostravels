@@ -141,11 +141,12 @@ fun PhotoEditor(
 ) {
     var caption by rememberSaveable { mutableStateOf(initial.caption.orEmpty()) }
     var day by rememberSaveable { mutableStateOf(initial.day) }
-    var position by rememberSaveable {
+    val startPosition = run {
         val lat = initial.lat
         val lng = initial.lng
-        mutableStateOf(if (lat != null && lng != null) coordinates(GeoPoint(lat, lng)) else "")
+        if (lat != null && lng != null) coordinates(GeoPoint(lat, lng)) else ""
     }
+    var position by rememberSaveable { mutableStateOf(startPosition) }
     var picking by rememberSaveable { mutableStateOf(false) }
     val point = GeoPoint.parse(position)
     val context = LocalContext.current
@@ -154,8 +155,12 @@ fun PhotoEditor(
         LocationPicker(point, near, { position = coordinates(it); picking = false }, { picking = false })
         return
     }
-    BackHandler(onBack = onClose)
-    EditorScreen(stringResource(R.string.photo), onClose, onDelete) {
+    val close = discardGuard(
+        caption != initial.caption.orEmpty() || day != initial.day || position != startPosition,
+        onClose,
+    )
+    BackHandler(onBack = close)
+    EditorScreen(stringResource(R.string.photo), close, onDelete) {
         val ratio = if (initial.width > 0 && initial.height > 0) initial.width.toFloat() / initial.height else 1f
         MediaImage(
             initial.mediaId,

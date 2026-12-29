@@ -86,6 +86,8 @@ fun AppRoot(container: AppContainer) {
             LocalFresh provides container.fresh,
             LocalReducedMotion provides systemReducedMotion(),
         ) {
+            val damaged by container.settings.databaseDamaged.collectAsStateWithLifecycle()
+            if (damaged) DamagedDataDialog { container.settings.setDatabaseDamaged(false) }
             val profile by container.settings.profile.collectAsStateWithLifecycle()
             var offerFamily by rememberSaveable { mutableStateOf(false) }
             if (profile == null) {
@@ -247,6 +249,18 @@ private fun Navigation(container: AppContainer, offerFamily: Boolean, onFamilyOf
         }
         SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp))
     }
+}
+
+/** Losing what was stored is never silent: the damaged file is kept, and the person is told. */
+@Composable
+private fun DamagedDataDialog(onRead: () -> Unit) {
+    AlertDialog(
+        // Only the button closes it: it must be read.
+        onDismissRequest = {},
+        title = { Text(stringResource(R.string.damaged_title)) },
+        text = { Text(stringResource(R.string.damaged_text)) },
+        confirmButton = { TextButton(onClick = onRead) { Text(stringResource(R.string.understood)) } },
+    )
 }
 
 /** A ticket shot that could not be saved: nothing happens to it without the person saying so. */

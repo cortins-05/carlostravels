@@ -4,12 +4,11 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import androidx.annotation.StringRes
-import androidx.room.Room
 import com.cortins.carlostravels.data.Change
 import com.cortins.carlostravels.data.Settings
 import com.cortins.carlostravels.data.TripRepository
 import com.cortins.carlostravels.data.UnsavedTicket
-import com.cortins.carlostravels.data.db.AppDatabase
+import com.cortins.carlostravels.data.db.KeepingOpenHelperFactory
 import com.cortins.carlostravels.data.media.Gallery
 import com.cortins.carlostravels.data.media.ImageStore
 import com.cortins.carlostravels.data.media.ImportedImage
@@ -65,7 +64,9 @@ sealed interface UiEvent {
 /** Manual dependency injection: one instance per process. */
 class AppContainer(private val context: Context) {
     val settings = Settings(context)
-    private val database = Room.databaseBuilder(context, AppDatabase::class.java, "carlos-travels.db").build()
+    private val database = KeepingOpenHelperFactory.open(context, "carlos-travels.db") {
+        settings.setDatabaseDamaged(true)
+    }
     val repository = TripRepository(database, settings.deviceId)
     val images = ImageStore(context)
     private val gallery = Gallery(context)
@@ -309,9 +310,13 @@ class AppContainer(private val context: Context) {
             val image = storeTicket(state, receiptId, day, open)
             if (image == null) {
                 if (shot != null) {
-                    val ticket = UnsavedTicket(tripId, day, shot.path)
+                    val kept = keepShot(shot)
+                    val ticket = UnsavedTicket(tripId, day, kept.path)
+                    if (kept.path != shot.path) settings.removeUnsavedTicket(shot.path)
                     settings.addUnsavedTicket(ticket)
-                    unsavedTicketState.update { list -> list.filter { it.path != shot.path } + ticket }
+                    unsavedTicketState.update { list ->
+                        list.filter { it.path != shot.path && it.path != kept.path } + ticket
+                    }
                 }
                 message(R.string.receipt_failed_save)
                 return@launch
@@ -384,6 +389,18 @@ class AppContainer(private val context: Context) {
         }
     }
 
+    /**
+     * Moves a shot out of the cache, which the system empties when the phone runs out of room:
+     * exactly when a ticket cannot be saved. Renaming takes no space.
+     */
+    private fun keepShot(shot: File): File {
+        val folder = File(context.filesDir, UNSAVED_FOLDER)
+        if (shot.parentFile == folder) return shot
+        folder.mkdirs()
+        val kept = File(folder, shot.name)
+        return if (shot.renameTo(kept)) kept else shot
+    }
+
     private fun forgetTicket(shot: File) {
         settings.removeUnsavedTicket(shot.path)
         unsavedTicketState.update { list -> list.filter { it.path != shot.path } }
@@ -449,5 +466,9 @@ class AppContainer(private val context: Context) {
                 exportState.value = null
             }
         }
+    }
+
+    private companion object {
+        const val UNSAVED_FOLDER = "unsaved"
     }
 }

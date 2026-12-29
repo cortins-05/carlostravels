@@ -68,6 +68,7 @@ import com.cortins.carlostravels.ui.components.IconAction
 import com.cortins.carlostravels.ui.components.Polaroid
 import com.cortins.carlostravels.ui.components.PrimaryButton
 import com.cortins.carlostravels.ui.components.ScreenTitle
+import com.cortins.carlostravels.ui.components.atMostShare
 import com.cortins.carlostravels.ui.components.dashedCircle
 import com.cortins.carlostravels.ui.motion.Entrance
 import com.cortins.carlostravels.ui.motion.LocalFresh
@@ -115,6 +116,7 @@ fun DiaryScreen(state: TripState, day: String, actions: DiaryActions, modifier: 
             listOf(Dates.range(state.trip.value.startDate, state.trip.value.endDate), travellers(state))
                 .filter { it.isNotEmpty() }.joinToString(" · "),
             size = 30,
+            maxLines = 2,
         ) {
             IconAction(AppIcons.Pencil, stringResource(R.string.edit_trip), actions.editTrip)
             IconAction(AppIcons.Back, stringResource(R.string.all_trips), actions.allTrips)
@@ -223,6 +225,8 @@ fun DiaryScreen(state: TripState, day: String, actions: DiaryActions, modifier: 
                         Ledger.baseAmount(expense.value, base)?.let { Money.format(it, base) }
                             ?: stringResource(R.string.amount_unconvertible),
                         style = Type.heading(23),
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.atMostShare(0.6f),
                     )
                 }
             }

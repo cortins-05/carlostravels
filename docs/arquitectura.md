@@ -9,6 +9,7 @@ Este documento es el contrato entre las dos apps: si cambia el formato de sincro
 2. **Sin servidor propio.** El buzón es Google Drive. `SyncTransport` es una interfaz para poder cambiarlo por un servidor pequeño sin tocar el resto.
 3. **La IA propone, la persona confirma.** Ningún gasto leído de una factura se guarda sin confirmación.
 4. **Nada se pierde.** Borrar es una marca, no una eliminación física.
+   Si el móvil encuentra dañada su base de datos, no la borra: la aparta con otro nombre, empieza una vacía y avisa a la persona.
 
 ## Sincronización con Google Drive
 

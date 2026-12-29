@@ -56,6 +56,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
@@ -73,6 +74,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cortins.carlostravels.R
@@ -90,12 +92,23 @@ fun ScreenTitle(
     subtitle: String?,
     modifier: Modifier = Modifier,
     size: Int = 32,
+    /** For text the person wrote: a long one must not push the screen's content out of sight. */
+    maxLines: Int = Int.MAX_VALUE,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 14.dp, bottom = 10.dp)) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = Type.heading(size), color = Palette.Ink, modifier = Modifier.semantics { heading() })
-            if (subtitle != null) Text(subtitle, style = Type.small.copy(fontSize = Type.bold.fontSize * 0.9f), color = Palette.Muted)
+            Text(
+                title, style = Type.heading(size), color = Palette.Ink,
+                maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
+            if (subtitle != null) {
+                Text(
+                    subtitle, style = Type.small.copy(fontSize = Type.bold.fontSize * 0.9f), color = Palette.Muted,
+                    maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         actions()
     }
@@ -393,4 +406,15 @@ fun Modifier.dashedCircle(color: Color): Modifier = drawBehind {
         radius = size.minDimension / 2 - 1.dp.toPx(),
         style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))),
     )
+}
+
+/**
+ * For the figure at the end of a row: it takes the room it needs, but never more than [share] of
+ * the row, so that a long name or a huge amount wraps instead of squeezing the text beside it
+ * into a column of single letters.
+ */
+fun Modifier.atMostShare(share: Float): Modifier = layout { measurable, constraints ->
+    val limit = if (constraints.hasBoundedWidth) (constraints.maxWidth * share).toInt() else constraints.maxWidth
+    val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = limit.coerceAtLeast(0)))
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
