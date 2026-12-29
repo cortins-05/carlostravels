@@ -30,6 +30,7 @@ import java.io.File
 import java.io.FileInputStream
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -166,18 +167,23 @@ class AppRegressionTest {
         val shot = File(compose.activity.cacheDir, "camera/x.jpg").apply { parentFile!!.mkdirs() }
         val bitmap = Bitmap.createBitmap(60, 40, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
         shot.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        val taken = shot.readBytes()
         // The pictures can be written; recording the ticket fails.
         breakStorage()
         container.addReceipt(state, "2026-01-01", { FileInputStream(shot) }, shot)
         await("Ticket sin guardar")
-        assertTrue(shot.exists())
-        assertEquals(listOf(shot.path), container.settings.unsavedTickets().map { it.path })
+        // Kept, and out of the cache: the system empties that when the phone is full.
+        val kept = File(container.settings.unsavedTickets().single().path)
+        assertTrue(kept.exists())
+        assertArrayEquals(taken, kept.readBytes())
+        assertTrue(kept.path.startsWith(compose.activity.filesDir.path))
+        assertTrue(!shot.exists())
         assertTrue(File(compose.activity.filesDir, "media").listFiles().orEmpty().isEmpty())
 
         val path = compose.activity.getDatabasePath("carlos-travels.db").path
         SQLiteDatabase.openDatabase(path, null, SQLiteDatabase.OPEN_READWRITE).use { it.execSQL("DROP TRIGGER broken") }
         tap("Reintentar")
-        compose.waitUntil(10_000) { !shot.exists() }
+        compose.waitUntil(10_000) { !kept.exists() }
         assertTrue(container.settings.unsavedTickets().isEmpty())
         assertEquals(1, runBlocking { container.repository.tripStateNow(id)!!.receipts.size })
     }

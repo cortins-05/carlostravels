@@ -310,9 +310,13 @@ class AppContainer(private val context: Context) {
             val image = storeTicket(state, receiptId, day, open)
             if (image == null) {
                 if (shot != null) {
-                    val ticket = UnsavedTicket(tripId, day, shot.path)
+                    val kept = keepShot(shot)
+                    val ticket = UnsavedTicket(tripId, day, kept.path)
+                    if (kept.path != shot.path) settings.removeUnsavedTicket(shot.path)
                     settings.addUnsavedTicket(ticket)
-                    unsavedTicketState.update { list -> list.filter { it.path != shot.path } + ticket }
+                    unsavedTicketState.update { list ->
+                        list.filter { it.path != shot.path && it.path != kept.path } + ticket
+                    }
                 }
                 message(R.string.receipt_failed_save)
                 return@launch
@@ -385,6 +389,18 @@ class AppContainer(private val context: Context) {
         }
     }
 
+    /**
+     * Moves a shot out of the cache, which the system empties when the phone runs out of room:
+     * exactly when a ticket cannot be saved. Renaming takes no space.
+     */
+    private fun keepShot(shot: File): File {
+        val folder = File(context.filesDir, UNSAVED_FOLDER)
+        if (shot.parentFile == folder) return shot
+        folder.mkdirs()
+        val kept = File(folder, shot.name)
+        return if (shot.renameTo(kept)) kept else shot
+    }
+
     private fun forgetTicket(shot: File) {
         settings.removeUnsavedTicket(shot.path)
         unsavedTicketState.update { list -> list.filter { it.path != shot.path } }
@@ -450,5 +466,9 @@ class AppContainer(private val context: Context) {
                 exportState.value = null
             }
         }
+    }
+
+    private companion object {
+        const val UNSAVED_FOLDER = "unsaved"
     }
 }
