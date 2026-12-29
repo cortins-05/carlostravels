@@ -52,7 +52,14 @@ object Dates {
     /** The same time of day as [millis], moved to [day]. */
     fun onDay(day: String, millis: Long, zone: ZoneId = ZoneId.systemDefault()): Long {
         val date = parse(day) ?: return millis
-        val time = Instant.ofEpochMilli(millis).atZone(zone).toLocalTime()
-        return LocalDateTime.of(date, time).atZone(zone).toInstant().toEpochMilli()
+        return try {
+            val time = Instant.ofEpochMilli(millis).atZone(zone).toLocalTime()
+            LocalDateTime.of(date, time).atZone(zone).toInstant().toEpochMilli()
+        } catch (_: DateTimeException) {
+            millis
+        } catch (_: ArithmeticException) {
+            // A year too far away to count in milliseconds.
+            millis
+        }
     }
 }
