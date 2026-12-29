@@ -271,6 +271,9 @@ class ConnectionManager(
     /** The families already kept in the Google account that has just agreed. */
     suspend fun driveFamilies(): List<Family> = DriveTransport.families(driveApi())
 
+    /** The Google account signed into, if the token says. */
+    suspend fun driveAccount(): String? = driveApi().account()
+
     suspend fun connectDrive(family: Family) = running.withLock {
         withContext(Dispatchers.IO) {
             val api = driveApi()

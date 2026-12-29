@@ -19,6 +19,9 @@ import com.cortins.carlostravels.data.db.KeepingOpenHelperFactory
 import com.cortins.carlostravels.data.media.Gallery
 import com.cortins.carlostravels.data.media.ImageStore
 import com.cortins.carlostravels.data.media.ImportedImage
+import com.cortins.carlostravels.data.sync.Problem
+import com.cortins.carlostravels.domain.Family
+import com.cortins.carlostravels.domain.ServerInvitation
 import com.cortins.carlostravels.data.newId
 import com.cortins.carlostravels.domain.Dates
 import com.cortins.carlostravels.domain.EntityType
@@ -130,6 +133,19 @@ class AppContainer(private val context: Context) {
         WorkScheduler(context), googleAuth, scope,
         deviceName = { android.os.Build.MODEL.orEmpty().take(40).ifBlank { "Android" } },
     )
+
+    /** In the container's scope: leaving the question does not cut the pairing in half. */
+    suspend fun joinServer(family: Family, server: ServerInvitation): Problem? = scope.async {
+        try {
+            connection.connectServer(server.url, server.code, family)
+            scope.launch { connection.sync() }
+            null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            connection.problemOf(e)
+        }
+    }.await()
 
     // Family
 
@@ -348,6 +364,26 @@ class AppContainer(private val context: Context) {
             message(if (saved) R.string.original_saved else R.string.original_save_failed)
         }
     }
+
+    /** The original of a photo from another phone, when someone asks for it. */
+    fun fetchOriginal(photo: Photo) {
+        scope.launch {
+            val fetched = try {
+                connection.fetchOriginal(photo.mediaId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                connection.problemOf(e)
+                false
+            }
+            if (fetched) fetchedState.value++ else message(R.string.original_fetch_failed)
+        }
+    }
+
+    private val fetchedState = MutableStateFlow(0)
+
+    /** Counts originals brought on demand, so that a screen looks for the file again. */
+    val fetched: StateFlow<Int> = fetchedState
 
     // Tickets
 

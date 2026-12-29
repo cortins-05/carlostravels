@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -38,6 +39,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.cortins.carlostravels.R
+import com.cortins.carlostravels.data.connection.Kind
+import com.cortins.carlostravels.data.sync.Problem
+import com.cortins.carlostravels.data.sync.SyncException
 import com.cortins.carlostravels.domain.Family
 import com.cortins.carlostravels.domain.Invitation
 import com.cortins.carlostravels.ui.components.AppIcons
@@ -45,6 +49,9 @@ import com.cortins.carlostravels.ui.components.Field
 import com.cortins.carlostravels.ui.components.IconAction
 import com.cortins.carlostravels.ui.components.PrimaryButton
 import com.cortins.carlostravels.ui.components.SecondaryButton
+import com.cortins.carlostravels.ui.connection.FamilySharing
+import com.cortins.carlostravels.ui.connection.ServerJoin
+import com.cortins.carlostravels.ui.connection.problemText
 import com.cortins.carlostravels.ui.motion.Entrance
 import com.cortins.carlostravels.ui.motion.FreshItems
 import com.cortins.carlostravels.ui.motion.Motion
@@ -53,6 +60,7 @@ import com.cortins.carlostravels.ui.motion.entrance
 import com.cortins.carlostravels.ui.motion.rememberPlay
 import com.cortins.carlostravels.ui.theme.Palette
 import com.cortins.carlostravels.ui.theme.Type
+import kotlin.coroutines.cancellation.CancellationException
 
 class FamilyActions(
     val create: (String) -> Unit = {},
@@ -75,6 +83,7 @@ fun FamilyScreen(
     invitation: String?,
     hasTrips: Boolean,
     actions: FamilyActions,
+    sharing: FamilySharing = FamilySharing(),
 ) {
     BackHandler(onBack = if (invitation != null) actions.dismiss else actions.close)
     Column(
@@ -95,21 +104,27 @@ fun FamilyScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (invitation != null) {
-                Question(family, invitation, hasTrips, actions)
+                Question(family, invitation, hasTrips, actions, sharing)
             } else {
-                Home(family, actions)
+                Home(family, actions, sharing)
             }
         }
     }
 }
 
 @Composable
-private fun Home(family: Family?, actions: FamilyActions) {
+private fun Home(family: Family?, actions: FamilyActions, sharing: FamilySharing) {
     var inviting by rememberSaveable { mutableStateOf(false) }
     var pasting by rememberSaveable { mutableStateOf(false) }
 
     Text(
-        stringResource(R.string.family_not_shared),
+        stringResource(
+            when (sharing.state.kind) {
+                Kind.LOCAL -> R.string.family_not_shared
+                Kind.DRIVE -> R.string.family_shared_drive
+                Kind.SERVER -> R.string.family_shared_server
+            },
+        ),
         style = Type.bold,
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Palette.Sun).padding(14.dp),
     )
@@ -132,21 +147,47 @@ private fun Home(family: Family?, actions: FamilyActions) {
         // Joining or creating stamps the name of the family.
         Text(family.name, style = Type.heading(32), modifier = Modifier.entrance(FreshItems.FAMILY, Entrance.STAMP))
         if (inviting) {
-            val link = Invitation.https(family)
+            // A server invitation works once: it is asked for when shown, and never stored.
+            var attempt by remember { mutableIntStateOf(0) }
+            val server = sharing.state.kind == Kind.SERVER
+            var invite by remember { mutableStateOf<Result<String>?>(null) }
+            if (server) {
+                LaunchedEffect(attempt) {
+                    invite = null
+                    invite = runCatching { sharing.serverInvite() }.onFailure { if (it is CancellationException) throw it }
+                }
+            }
+            val link = if (server) {
+                invite?.getOrNull()
+            } else {
+                Invitation.https(family, drive = sharing.state.kind == Kind.DRIVE)
+            }
             var seen by rememberSaveable { mutableStateOf(false) }
             val appear = rememberPlay(remember { !seen }, Motion.CARD)
             LaunchedEffect(Unit) { seen = true }
-            QrCode(
-                link, stringResource(R.string.family_qr, family.name),
-                Modifier.entering(appear, Entrance.CARD).widthIn(max = 360.dp).fillMaxWidth(),
-            )
-            Text(stringResource(R.string.family_invite_help), style = Type.body, color = Palette.Muted)
-            PrimaryButton(
-                stringResource(R.string.family_share),
-                onClick = { actions.share(link) },
-                icon = AppIcons.Share,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            if (link != null) {
+                QrCode(
+                    link, stringResource(R.string.family_qr, family.name),
+                    Modifier.entering(appear, Entrance.CARD).widthIn(max = 360.dp).fillMaxWidth(),
+                )
+                Text(stringResource(R.string.family_invite_help), style = Type.body, color = Palette.Muted)
+                if (server) Text(stringResource(R.string.invite_server_help), style = Type.body, color = Palette.Muted)
+                PrimaryButton(
+                    stringResource(R.string.family_share),
+                    onClick = { actions.share(link) },
+                    icon = AppIcons.Share,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                val failure = invite?.exceptionOrNull()
+                Text(
+                    if (failure == null) stringResource(R.string.working) else problemText(
+                        (failure as? SyncException)?.problem ?: Problem.UNKNOWN,
+                    ),
+                    style = Type.bold,
+                )
+            }
+            if (server) SecondaryButton(stringResource(R.string.invite_new), { attempt++ }, Modifier.fillMaxWidth())
         } else {
             PrimaryButton(
                 stringResource(R.string.family_invite),
@@ -155,6 +196,7 @@ private fun Home(family: Family?, actions: FamilyActions) {
             )
         }
     }
+    sharing.entry()
     Text(
         stringResource(if (family == null) R.string.family_join else R.string.family_join_other),
         style = Type.heading(20),
@@ -165,6 +207,7 @@ private fun Home(family: Family?, actions: FamilyActions) {
         Modifier.fillMaxWidth(), icon = AppIcons.Camera,
     )
     SecondaryButton(stringResource(R.string.family_paste), { pasting = true }, Modifier.fillMaxWidth())
+    sharing.phone()
     TextButton(onClick = actions.close) {
         Text(stringResource(if (family == null) R.string.family_later else R.string.family_done), style = Type.bold)
     }
@@ -213,7 +256,13 @@ private fun PasteDialog(onDone: (String) -> Unit, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun Question(family: Family?, invitation: String, hasTrips: Boolean, actions: FamilyActions) {
+private fun Question(
+    family: Family?,
+    invitation: String,
+    hasTrips: Boolean,
+    actions: FamilyActions,
+    sharing: FamilySharing,
+) {
     when (val result = Invitation.parse(invitation)) {
         is Invitation.Result.Rejected -> {
             Text(stringResource(R.string.invitation_bad_title), style = Type.heading(24))
@@ -226,8 +275,26 @@ private fun Question(family: Family?, invitation: String, hasTrips: Boolean, act
             PrimaryButton(stringResource(R.string.understood), actions.dismiss, Modifier.fillMaxWidth())
         }
 
-        is Invitation.Result.Ok -> if (result.family.id == family?.id) {
+        is Invitation.Result.Ok -> if (result.server != null) {
+            val state = sharing.state
+            if (state.kind == Kind.SERVER && state.server == result.server.url && result.family.id == family?.id &&
+                state.problem != Problem.UNAUTHORIZED
+            ) {
+                Text(stringResource(R.string.join_server_already), style = Type.body)
+                PrimaryButton(stringResource(R.string.understood), actions.dismiss, Modifier.fillMaxWidth())
+            } else {
+                ServerJoin(result.family, result.server, sharing, onDone = actions.dismiss, onCancel = actions.dismiss)
+            }
+        } else if (result.family.id == family?.id) {
             Text(stringResource(R.string.join_already, family.name), style = Type.body)
+            if (result.drive && sharing.state.kind != Kind.DRIVE) {
+                Text(stringResource(R.string.join_drive), style = Type.body)
+                SecondaryButton(
+                    stringResource(R.string.drive_signin),
+                    { actions.dismiss(); sharing.openDrive() },
+                    Modifier.fillMaxWidth(),
+                )
+            }
             PrimaryButton(stringResource(R.string.understood), actions.dismiss, Modifier.fillMaxWidth())
         } else {
             Text(
@@ -238,10 +305,19 @@ private fun Question(family: Family?, invitation: String, hasTrips: Boolean, act
             if (family != null) Text(stringResource(R.string.join_current, family.name), style = Type.body)
             if (family != null || hasTrips) Text(stringResource(R.string.join_shared), style = Type.body)
             Text(stringResource(R.string.join_not_a_key), style = Type.body, color = Palette.Muted)
-            Text(stringResource(R.string.family_not_shared), style = Type.body, color = Palette.Muted)
+            if (sharing.state.kind == Kind.SERVER) {
+                Text(stringResource(R.string.join_shared_server), style = Type.body)
+            }
+            if (result.drive) Text(stringResource(R.string.join_drive), style = Type.body)
+            if (sharing.state.kind == Kind.LOCAL && !result.drive) {
+                Text(stringResource(R.string.family_not_shared), style = Type.body, color = Palette.Muted)
+            }
             PrimaryButton(
                 stringResource(R.string.join_confirm),
-                onClick = { actions.join(result.family) },
+                onClick = {
+                    actions.join(result.family)
+                    if (result.drive && sharing.state.kind != Kind.DRIVE) sharing.openDrive()
+                },
                 modifier = Modifier.fillMaxWidth(),
             )
             SecondaryButton(stringResource(R.string.cancel), actions.dismiss, Modifier.fillMaxWidth())

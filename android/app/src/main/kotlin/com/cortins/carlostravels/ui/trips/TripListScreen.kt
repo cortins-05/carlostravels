@@ -43,6 +43,8 @@ fun TripListScreen(
     onProfile: () -> Unit,
     familyName: String? = null,
     onFamily: () -> Unit = {},
+    /** Where the trips are and how far sharing has got; null while they are only here. */
+    sharing: String? = null,
 ) {
     Column(
         Modifier.fillMaxSize().background(Palette.Paper).windowInsetsPadding(WindowInsets.safeDrawing),
@@ -51,7 +53,7 @@ fun TripListScreen(
             IconAction(AppIcons.Person, stringResource(R.string.profile), onProfile)
         }
         Text(
-            stringResource(R.string.data_only_here),
+            sharing ?: stringResource(R.string.data_only_here),
             style = Type.small, color = Palette.Muted,
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
         )
