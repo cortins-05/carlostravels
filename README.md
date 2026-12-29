@@ -9,7 +9,7 @@ En desarrollo (versión 0.1.0). Conviene saberlo antes de usarla:
 - **Los viajes todavía no se comparten entre móviles.** La sincronización está definida y probada en memoria, pero las apps no se conectan aún ni a Google Drive ni a un servidor. Cada móvil tiene sus propios datos.
 - La invitación por QR o enlace ya une un móvil a la familia, pero no le envía ningún viaje.
 - La lectura de tickets depende del móvil. En los que no pueden, se rellenan a mano.
-- La app de iPhone se ha probado sobre todo en simulador.
+- La app de iPhone está escrita, pero todavía no se ha probado en ningún iPhone.
 
 ## Qué hay en el repositorio
 
