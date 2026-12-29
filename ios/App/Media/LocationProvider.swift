@@ -1,3 +1,4 @@
+import CarlosCore
 import CoreLocation
 
 /// One-off position, only while the app is in use.
@@ -15,7 +16,8 @@ final class LocationProvider {
         let search = Task { () -> (lat: Double, lng: Double)? in
             do {
                 for try await update in CLLocationUpdate.liveUpdates() {
-                    if let location = update.location {
+                    if let location = update.location, PhotoMetadata.isRealPosition(
+                        lat: location.coordinate.latitude, lng: location.coordinate.longitude) {
                         return (location.coordinate.latitude, location.coordinate.longitude)
                     }
                     if update.authorizationDenied { return nil }

@@ -15,15 +15,28 @@ struct PlaceForm: View {
     @State var locationFailed = false
     /// Bumped to move the map to a coordinate not chosen by tapping it.
     @State var recentre = 0
+    private let initialDay: String
 
     init(record: CarlosCore.Record<Place>?, day: String) {
         self.record = record
         _name = State(initialValue: record?.value.name ?? "")
         _comment = State(initialValue: record?.value.comment ?? "")
         _day = State(initialValue: record?.value.day ?? day)
-        _coordinate = State(initialValue: record.map {
-            CLLocationCoordinate2D(latitude: $0.value.lat, longitude: $0.value.lng)
-        })
+        initialDay = record?.value.day ?? day
+        _coordinate = State(initialValue: Self.point(of: record))
+    }
+
+    /// Nil when the stored position cannot be shown on a map, as another phone may send.
+    private static func point(of record: CarlosCore.Record<Place>?) -> CLLocationCoordinate2D? {
+        guard let place = record?.value, PhotoMetadata.isRealPosition(lat: place.lat, lng: place.lng)
+        else { return nil }
+        return CLLocationCoordinate2D(latitude: place.lat, longitude: place.lng)
+    }
+
+    private var dirty: Bool {
+        let initial = Self.point(of: record)
+        return name != (record?.value.name ?? "") || comment != (record?.value.comment ?? "") || day != initialDay
+            || coordinate?.latitude != initial?.latitude || coordinate?.longitude != initial?.longitude
     }
 
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -37,7 +50,7 @@ struct PlaceForm: View {
     var body: some View {
         EditScaffold(
             title: record == nil ? "Nuevo lugar" : "Lugar", canSave: !trimmed.isEmpty && coordinate != nil,
-            deleteLabel: record == nil ? nil : "Borrar el lugar", save: save, delete: delete
+            deleteLabel: record == nil ? nil : "Borrar el lugar", dirty: dirty, save: save, delete: delete
         ) {
             Section {
                 TextField("Nombre del lugar", text: $name)

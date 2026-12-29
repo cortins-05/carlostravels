@@ -2,7 +2,7 @@ import CarlosCore
 import CarlosStore
 import SwiftUI
 
-struct MemberDraft: Identifiable {
+struct MemberDraft: Identifiable, Equatable {
     var id: String
     var name: String
     var color: String
@@ -11,6 +11,12 @@ struct MemberDraft: Identifiable {
 
 /// Creates a trip, or edits the open one.
 struct TripFormView: View {
+    struct Fields: Equatable {
+        var name, currency: String
+        var start, end: Date
+        var members: [MemberDraft]
+    }
+
     let editing: Bool
     @Environment(AppModel.self) var model
     @Environment(\.dismiss) var dismiss
@@ -23,10 +29,24 @@ struct TripFormView: View {
     @State var myId = ""
     @State var loaded = false
     @State var confirmingDelete = false
+    @State var confirmingDiscard = false
+    /// The fields as the form opened.
+    @State var initial: Fields?
+
+    var fields: Fields {
+        Fields(name: name, currency: currency, start: start, end: end, members: members)
+    }
+    private var dirty: Bool { initial != nil && initial != fields }
 
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var valid: Bool {
         !trimmedName.isEmpty && members.allSatisfy { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty }
+    }
+
+    /// Once there are expenses or tickets, their exchange rates refer to this currency.
+    private var currencyLocked: Bool {
+        guard editing, let state = model.tripState else { return false }
+        return !state.expenses.isEmpty || !state.receipts.isEmpty
     }
 
     var body: some View {
@@ -37,7 +57,7 @@ struct TripFormView: View {
                     DatePicker("Desde", selection: $start, displayedComponents: .date)
                     DatePicker("Hasta", selection: $end, in: start..., displayedComponents: .date)
                     CurrencyPicker(title: "Moneda de las cuentas", selection: $currency)
-                        .disabled(editing && !(model.tripState?.expenses.isEmpty ?? true))
+                        .disabled(currencyLocked)
                 }
                 membersSection
                 if editing {
@@ -49,7 +69,10 @@ struct TripFormView: View {
             .navigationTitle(editing ? "Editar viaje" : "Nuevo viaje")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancelar") { if dirty { confirmingDiscard = true } else { dismiss() } }
+                        .discardConfirmation(isPresented: $confirmingDiscard) { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Guardar") { save() }.disabled(!valid)
                 }
@@ -59,6 +82,7 @@ struct TripFormView: View {
             }
             .onAppear(perform: load)
         }
+        .interactiveDismissDisabled(dirty)
     }
 
     private var membersSection: some View {
@@ -97,6 +121,7 @@ struct TripFormView: View {
     private func load() {
         guard !loaded else { return }
         loaded = true
+        defer { initial = fields }
         if editing, let state = model.tripState {
             let trip = state.trip.value
             name = trip.name

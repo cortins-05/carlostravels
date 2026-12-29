@@ -34,6 +34,10 @@ struct TripListView: View {
                         Label("Mi familia", systemImage: "person.3")
                     }
                     .buttonStyle(ActionButtonStyle(fill: .white, text: Theme.teal))
+                    Text("Tus viajes se guardan solo en este iPhone: todavía no se comparten con otros móviles. Si borras la app, se borran con ella.")
+                        .appFont(.body, 13).foregroundStyle(Theme.muted)
+                        .multilineTextAlignment(.center)
+                        .padding(.top, 8)
                 }
                 .padding(20)
             }

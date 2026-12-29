@@ -16,7 +16,7 @@ struct PendingReceiptsSection: View {
                     row(item).transition(Motion.peel(reduceMotion: reduceMotion))
                 }
                 if !ReceiptReader.isAvailable {
-                    Text("Este iPhone no lee tickets. Todavía no hay sincronización entre móviles: de momento rellénalos a mano.")
+                    Text("Este iPhone no lee tickets y los viajes todavía no se comparten con otros móviles: rellénalos a mano.")
                         .appFont(.body, 13).foregroundStyle(Theme.muted)
                 }
             }
@@ -28,7 +28,7 @@ struct PendingReceiptsSection: View {
     private func status(_ state: PendingReceipt.State) -> String {
         switch state {
         case .waiting:
-            ReceiptReader.isAvailable ? "Pendiente de leer" : "Esperando a que otro móvil lo lea"
+            ReceiptReader.isAvailable ? "Pendiente de leer" : "Sin leer: rellénalo a mano"
         case .ready: "Listo para confirmar"
         case .failed: "No se ha podido leer"
         }

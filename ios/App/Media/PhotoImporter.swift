@@ -124,12 +124,17 @@ enum PhotoImporter {
     }
 
     private static func writeJPEG(_ image: CGImage, to url: URL, quality: Double) throws {
+        // Written aside and renamed: a file under its final name is always whole.
+        let part = MediaFiles.partial(url)
+        try? FileManager.default.removeItem(at: part)
+        defer { try? FileManager.default.removeItem(at: part) }
         guard let destination = CGImageDestinationCreateWithURL(
-            url as CFURL, UTType.jpeg.identifier as CFString, 1, nil)
+            part as CFURL, UTType.jpeg.identifier as CFString, 1, nil)
         else { throw ImportError.unreadable }
         CGImageDestinationAddImage(
             destination, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
         guard CGImageDestinationFinalize(destination) else { throw ImportError.noSpace }
+        try FileManager.default.moveItem(at: part, to: url)
     }
 
     private static func imageProperties(_ url: URL) -> [CFString: Any] {
