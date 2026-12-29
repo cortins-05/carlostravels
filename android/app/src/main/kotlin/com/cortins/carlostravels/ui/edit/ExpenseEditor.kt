@@ -2,6 +2,8 @@ package com.cortins.carlostravels.ui.edit
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,7 +22,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.cortins.carlostravels.R
+import com.cortins.carlostravels.data.KnownRate
 import com.cortins.carlostravels.data.newId
 import com.cortins.carlostravels.domain.Category
 import com.cortins.carlostravels.domain.CategoryHint
@@ -29,6 +34,7 @@ import com.cortins.carlostravels.domain.Expense
 import com.cortins.carlostravels.domain.Money
 import com.cortins.carlostravels.domain.ReceiptProposal
 import com.cortins.carlostravels.domain.TripState
+import com.cortins.carlostravels.receipts.ReadingNote
 import com.cortins.carlostravels.ui.components.CategoryDialog
 import com.cortins.carlostravels.ui.components.Chips
 import com.cortins.carlostravels.ui.components.ConfirmDialog
@@ -37,6 +43,7 @@ import com.cortins.carlostravels.ui.components.EditorScreen
 import com.cortins.carlostravels.ui.components.Field
 import com.cortins.carlostravels.ui.components.MediaImage
 import com.cortins.carlostravels.ui.components.PrimaryButton
+import com.cortins.carlostravels.ui.components.ReadingLine
 import com.cortins.carlostravels.ui.components.SecondaryButton
 import com.cortins.carlostravels.ui.components.discardGuard
 import com.cortins.carlostravels.ui.components.newCategory
@@ -44,6 +51,9 @@ import com.cortins.carlostravels.ui.motion.Motion
 import com.cortins.carlostravels.ui.motion.rememberProgress
 import com.cortins.carlostravels.ui.theme.Theme
 import com.cortins.carlostravels.ui.theme.Type
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** Where the values of the form came from, to tell the person how much to trust them. */
 enum class Prefill { NONE, AI_PROPOSAL, OCR_HINT }
@@ -51,14 +61,20 @@ enum class Prefill { NONE, AI_PROPOSAL, OCR_HINT }
 /** Fields filled one by one after reading a ticket. */
 private const val FIELDS = 3
 
-private val commonCurrencies = listOf("EUR", "USD", "GBP", "CHF", "JPY", "MAD")
+private val commonCurrencies = listOf("EUR", "USD", "GBP", "CHF", "JPY", "CNY", "MAD")
+
+/** "28 dic", as the rate line says it. */
+private fun shortDate(day: String): String = runCatching {
+    LocalDate.parse(day).format(DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("es-ES"))).trimEnd('.')
+}.getOrDefault(day)
 
 /** The starting values of a form filled from a reading; doubtful fields stay empty. */
 fun expenseFrom(blank: Expense, proposal: ReceiptProposal, baseCurrency: String): Expense = blank.copy(
     title = proposal.merchant.orEmpty(),
     amountMinor = proposal.amountMinor ?: 0,
-    currency = proposal.currency ?: baseCurrency,
-    rateToBase = if ((proposal.currency ?: baseCurrency) == baseCurrency) "1" else "",
+    // Not read is not the trip's currency: it is left to be chosen.
+    currency = proposal.currency.orEmpty(),
+    rateToBase = if (proposal.currency == baseCurrency) "1" else "",
     category = proposal.category ?: blank.category,
     day = proposal.date ?: blank.day,
     items = proposal.items.ifEmpty { null },
@@ -90,6 +106,11 @@ fun ExpenseEditor(
     suggestedCategory: String? = null,
     /** The new categories the expense uses: called just before [onSave], to be stored with it. */
     onCreate: (Map<String, Category>) -> Unit = {},
+    /** What was read on the ticket, to mark what is missing; null when there is no ticket or not yet. */
+    reading: ReceiptProposal? = null,
+    /** Who read the ticket. */
+    note: ReadingNote? = null,
+    rates: suspend (day: String, from: String, to: String) -> KnownRate? = { _, _, _ -> null },
 ) {
     val base = state.trip.value.baseCurrency
     var concept by rememberSaveable { mutableStateOf(initial.title) }
@@ -122,6 +143,9 @@ fun ExpenseEditor(
         if (",$field," !in touched) touched += "$field,"
     }
     fun untouched(field: String) = ",$field," !in touched
+    // The day of the rate filled in by itself; null when there is none.
+    var rateDate by rememberSaveable { mutableStateOf<String?>(null) }
+    var enlarged by rememberSaveable { mutableStateOf(false) }
     var lines by rememberSaveable(stateSaver = LinesSaver) {
         mutableStateOf((read?.items ?: initial.items.orEmpty()).map { LineDraft.of(it, initial.currency) })
     }
@@ -143,17 +167,27 @@ fun ExpenseEditor(
         if (code == currency) return
         currency = code
         rate = if (code == base) "1" else ""
+        // A rate typed for the other currency is not one for this.
+        rateDate = null
+        touched = touched.replace(",rate,", ",")
         rewriteLines(code)
+    }
+
+    LaunchedEffect(currency, day) {
+        if (currency == base || !Money.isCurrency(currency) || !untouched("rate")) return@LaunchedEffect
+        // A stored rate never changes by itself.
+        if (rate.isNotBlank() && rateDate == null) return@LaunchedEffect
+        val found = rates(day, currency, base) ?: return@LaunchedEffect
+        if (!untouched("rate")) return@LaunchedEffect
+        rate = found.rate.replace('.', ',')
+        rateDate = found.date
     }
 
     LaunchedEffect(hint) {
         if (hint == null || hintApplied) return@LaunchedEffect
         hintApplied = true
         if (untouched("concept") && concept.isBlank()) concept = hint.merchant.orEmpty()
-        // An amount only makes sense in its own currency.
-        if (untouched("amount") && amount.isBlank() && hint.amountMinor != null &&
-            (untouched("currency") || hint.currency == null || hint.currency == currency)
-        ) {
+        if (untouched("currency")) {
             hint.currency?.let {
                 if (it != currency) {
                     currency = it
@@ -161,7 +195,12 @@ fun ExpenseEditor(
                     rewriteLines(it)
                 }
             }
-            amount = Money.toInput(hint.amountMinor, currency)
+        }
+        // An amount only makes sense in its own currency.
+        if (untouched("amount") && amount.isBlank() && hint.amountMinor != null &&
+            (hint.currency == null || hint.currency == currency)
+        ) {
+            amount = Money.toInput(hint.amountMinor, hint.currency ?: base)
         }
         if (untouched("day")) hint.date?.let { day = it }
         if (untouched("category")) hint.category?.let { category = it }
@@ -240,24 +279,34 @@ fun ExpenseEditor(
                 modifier = Modifier.fillMaxWidth().background(Theme.colors.sun).padding(12.dp),
             )
         }
+        note?.let { ReadingLine(it) }
         initial.receiptMediaId?.let {
             MediaImage(
                 it, stringResource(R.string.receipt_image),
-                Modifier.fillMaxWidth().height(260.dp), full = true, contentScale = ContentScale.Fit,
+                Modifier.fillMaxWidth().height(260.dp)
+                    .clickable(onClickLabel = stringResource(R.string.receipt_enlarge)) { enlarged = true },
+                full = true, contentScale = ContentScale.Fit,
             )
         }
         Field(
             concept, { touch("concept"); concept = it.take(80) }, stringResource(R.string.expense_title_field),
             Modifier.field(0),
         )
+        if (reading != null && reading.merchant == null && untouched("concept")) Review(R.string.review_unread)
         Field(
             amount, { touch("amount"); amount = it.take(18) }, stringResource(R.string.amount), Modifier.field(1),
             keyboard = KeyboardType.Decimal,
             error = if (amount.isNotBlank() && amountMinor == null) stringResource(R.string.invalid_amount) else null,
         )
+        if (reading != null && untouched("amount")) {
+            if (reading.amountMinor == null) Review(R.string.review_unread)
+            else if (reading.doubtfulTotal) Review(R.string.review_total)
+        }
         Chips(
             stringResource(R.string.currency),
-            (listOf(base, currency) + commonCurrencies).filter { it.length == 3 }.distinct(),
+            // Those of the trip first.
+            (state.expenses.groupingBy { it.value.currency }.eachCount().entries.sortedByDescending { it.value }.map { it.key } +
+                base + currency + commonCurrencies).filter { it.length == 3 }.distinct(),
             selected = { it == currency },
             text = { it },
             onClick = ::chooseCurrency,
@@ -268,13 +317,27 @@ fun ExpenseEditor(
             error = if (!Money.isCurrency(currency)) stringResource(R.string.invalid_currency) else null,
             capitalization = KeyboardCapitalization.Characters,
         )
-        if (currency != base) {
+        if (reading != null && reading.currency == null && untouched("currency")) Review(R.string.review_unread)
+        if (currency != base && Money.isCurrency(currency)) {
             Field(
-                rate, { touch("rate"); rate = it.take(18) }, stringResource(R.string.rate, base, currency),
+                rate, { touch("rate"); rateDate = null; rate = it.take(18) }, stringResource(R.string.rate, base, currency),
                 keyboard = KeyboardType.Decimal,
                 error = if (rate.isNotBlank() && parsedRate == null) stringResource(R.string.invalid_rate) else null,
             )
-            if (converted != null) Text(stringResource(R.string.converted, Money.format(converted, base)), style = Type.bold)
+            if (converted != null && amountMinor != null) {
+                val date = rateDate
+                Text(
+                    if (date == null) {
+                        stringResource(R.string.converted, Money.format(converted, base))
+                    } else {
+                        stringResource(
+                            R.string.rate_line, shortDate(date), Money.formatNumber(amountMinor, currency), currency,
+                            Money.format(converted, base),
+                        )
+                    },
+                    style = Type.bold,
+                )
+            }
         }
         LinesSection(
             state = state,
@@ -297,6 +360,9 @@ fun ExpenseEditor(
             onNew = { making = "" },
             onChangeDraft = { making = it },
         )
+        if (reading != null && reading.category == null && reading.suggestedCategory == null && untouched("category")) {
+            Review(R.string.review_category)
+        }
         Chips(
             stringResource(R.string.payer), state.members,
             selected = { it.id == payer },
@@ -319,6 +385,7 @@ fun ExpenseEditor(
             stringResource(R.string.day), day, { touch("day"); day = it }, Modifier.field(2),
             tripDays = TripState.dateRange(state.trip.value.startDate, state.trip.value.endDate),
         )
+        if (reading != null && reading.date == null && untouched("day")) Review(R.string.review_day)
         if (!linesValid) {
             Text(stringResource(R.string.lines_incomplete), style = Type.small, color = Theme.colors.berryAccent)
         }
@@ -330,6 +397,17 @@ fun ExpenseEditor(
         )
         if (onDiscardReceipt != null) {
             SecondaryButton(stringResource(R.string.discard_receipt), { discarding = true }, Modifier.fillMaxWidth())
+        }
+    }
+    val ticket = initial.receiptMediaId
+    if (enlarged && ticket != null) {
+        Dialog(onDismissRequest = { enlarged = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            MediaImage(
+                ticket, stringResource(R.string.receipt_image),
+                Modifier.fillMaxSize().background(Theme.colors.viewer)
+                    .clickable(onClickLabel = stringResource(R.string.close)) { enlarged = false },
+                full = true, contentScale = ContentScale.Fit,
+            )
         }
     }
     making?.let { target ->
@@ -369,4 +447,11 @@ fun ExpenseEditor(
             stringResource(R.string.discard_receipt), { discarding = false; onDiscardReceipt() }, { discarding = false },
         )
     }
+}
+
+
+/** A field the reading could not fill: it must not pass for one it did. */
+@Composable
+private fun Review(text: Int) {
+    Text(stringResource(text), style = Type.small, color = Theme.colors.berryAccent)
 }

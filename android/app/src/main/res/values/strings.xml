@@ -380,4 +380,16 @@
         <item>Dinero</item>
         <item>Etiqueta</item>
     </string-array>
+    <string name="review_unread">Revisar: no se ha podido leer</string>
+    <string name="review_day">Revisar: no se ha podido leer; se ha puesto el día de la foto</string>
+    <string name="review_category">Revisar: no se ha podido leer; se ha puesto «Otros»</string>
+    <string name="review_total">Revisar: en el ticket se leen importes distintos</string>
+    <string name="note_model">Leído por la IA del móvil</string>
+    <string name="note_basic">La IA no pudo leerlo; lo ha rellenado el lector básico</string>
+    <string name="note_busy">La IA está ocupada</string>
+    <string name="note_reason">Motivo técnico: %1$s</string>
+    <string name="note_show_reason">Ver el motivo técnico</string>
+    <string name="reread">Volver a leer</string>
+    <string name="rate_line">Cambio del %1$s · %2$s %3$s = %4$s</string>
+    <string name="receipt_enlarge">Ver el ticket en grande</string>
 </resources>

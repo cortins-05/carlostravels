@@ -1,7 +1,5 @@
 package com.cortins.carlostravels.domain
 
-import java.time.DateTimeException
-import java.time.LocalDate
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -18,6 +16,10 @@ data class ReceiptProposal(
     val suggestedCategory: String? = null,
     /** Lines of the ticket, read in a second request; empty when there are none. */
     val items: List<ReceiptItem> = emptyList(),
+    /** The total stands next to a word that says it is the total. */
+    val totalByWord: Boolean = false,
+    /** Two readings disagree about the total: the person has to look. */
+    val doubtfulTotal: Boolean = false,
 ) {
     /** A reading is only useful, and only marked ok, when it found the total. */
     val ok: Boolean get() = amountMinor != null
@@ -30,31 +32,33 @@ const val NEW_PREFIX = "new:"
 private fun CategorySet.named(answer: String): String? =
     answer.lowercase().takeIf { it in active } ?: match(answer)
 
-/** Turns the model's answer into a proposal, discarding anything that does not validate. */
+/**
+ * Turns the model's answer into a proposal, discarding anything that does not validate. An answer
+ * with text around it, or cut short, keeps every field that is complete.
+ */
 object ModelAnswerParser {
-    fun parse(answer: String, baseCurrency: String, categories: CategorySet = CategorySet()): ReceiptProposal? {
-        val start = answer.indexOf('{')
-        val end = answer.lastIndexOf('}')
-        if (start < 0 || end <= start) return null
-        val json: JsonObject = try {
-            EventCodec.json.parseToJsonElement(answer.substring(start, end + 1)).jsonObject
-        } catch (_: IllegalArgumentException) {
-            return null
-        }
-        fun text(key: String): String? = (json[key] as? JsonPrimitive)?.contentOrNull
-            ?.trim()?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+    private val keys = listOf("merchant", "date", "total", "currency", "category", "suggestedCategory")
 
-        val currency = text("currency")?.uppercase()?.takeIf(Money::isCurrency)
-        val amount = text("total")
-            ?.let { Money.parse(it, currency ?: baseCurrency) }
+    fun parse(
+        answer: String,
+        baseCurrency: String,
+        categories: CategorySet = CategorySet(),
+        ticketText: String = "",
+    ): ReceiptProposal? {
+        val start = answer.indexOf('{')
+        if (start < 0) return null
+        val values = whole(answer.substring(start)) ?: recovered(answer.substring(start))
+        if (values.isEmpty()) return null
+        fun text(key: String): String? = values[key]?.trim()?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+
+        val written = text("total")
+        val currency = text("currency")?.let { TicketText.currencyCode(it, ticketText) }
+            // "RMB 380.00" says it too.
+            ?: written?.let { TicketText.currencies(it).singleOrNull() }
+        val amount = written?.takeUnless { it.trimStart().startsWith("-") }
+            ?.let { total -> TicketText.figures(total).singleOrNull()?.minor(currency ?: baseCurrency) }
             ?.takeIf { it > 0 }
-        val date = text("date")?.let {
-            try {
-                LocalDate.parse(it).takeIf { day -> day.year in 2000..2100 }?.toString()
-            } catch (_: DateTimeException) {
-                null
-            }
-        }
+        val date = text("date")?.let { TicketText.datesIn(it).distinct().singleOrNull() }
         return ReceiptProposal(
             merchant = text("merchant")?.take(80),
             date = date,
@@ -64,92 +68,30 @@ object ModelAnswerParser {
             suggestedCategory = text("suggestedCategory")?.let(Category::clean),
         )
     }
-}
 
-/**
- * Rules over OCR text, offered as a starting point when a person fills a ticket by hand.
- * When two candidates disagree the field is left empty.
- */
-object OcrReceiptParser {
-    private val amountRegex = Regex("""(?<![\d.,])(\d{1,3}(?:[.\s]\d{3})*|\d+)[.,](\d{2})(?![\d.,%])""")
-    private val totalKeyword = Regex("""\b(TOTAL|IMPORTE|A PAGAR|AMOUNT DUE|MONTANT|SUMME)\b""")
-    private val notTheTotal = Regex("""SUB\s?-?TOTAL|BASE|\bIVA\b|CAMBIO|EFECTIVO|ENTREGAD|PROPINA|DESCUENTO|\bTAX\b""")
-    private val dayFirst = Regex("""(?<!\d)(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4}|\d{2})(?!\d)""")
-    private val yearFirst = Regex("""(?<!\d)(\d{4})[/\-](\d{2})[/\-](\d{2})(?!\d)""")
-    private val header = Regex("""FACTURA|TICKET|SIMPLIFICADA|RECIBO|RECEIPT|\bNIF\b|\bCIF\b|BIENVENID|COPIA""")
-
-    private val categories = mapOf(
-        Category.FOOD to Regex("""RESTAURANTE?|\bBAR\b|CAF[EÉ]|PASTEL|MARISQUER|PIZZ|TABERNA|CERVECER|PANADER"""),
-        Category.LODGING to Regex("""HOTEL|HOSTAL|APARTAMENTO|ALOJAMIENTO|HOSTEL"""),
-        Category.TRANSPORT to Regex("""\bTAXI\b|\bMETRO\b|\bTREN\b|RENFE|AUTOB[UÚ]S|PARKING|APARCAMIENTO|GASOLIN|PEAJE|COMBOIOS"""),
-        Category.ACTIVITIES to Regex("""MUSEO|ENTRADA|PALACIO|PAL[AÁ]CIO|CASTILLO"""),
-        Category.SHOPPING to Regex("""SUPERMERCADO|MERCADONA|SOUVENIR|TIENDA"""),
-    )
-
-    fun parse(text: String, baseCurrency: String): ReceiptProposal {
-        val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        val upper = lines.map { it.uppercase() }
-        val currency = currency(upper.joinToString("\n"))
-        return ReceiptProposal(
-            merchant = merchant(lines),
-            date = date(lines),
-            amountMinor = total(upper, currency ?: baseCurrency),
-            currency = currency,
-            category = categories.filterValues { pattern -> upper.any(pattern::containsMatchIn) }
-                .keys.singleOrNull(),
-        )
-    }
-
-    private fun amounts(line: String, currency: String): List<Long> =
-        amountRegex.findAll(line).mapNotNull {
-            val whole = it.groupValues[1].filter(Char::isDigit)
-            Money.parse("$whole,${it.groupValues[2]}".removeSuffix(",00"), currency)
-        }.toList()
-
-    private fun total(upper: List<String>, currency: String): Long? {
-        val candidates = upper.indices.mapNotNull { index ->
-            val line = upper[index]
-            if (!totalKeyword.containsMatchIn(line) || notTheTotal.containsMatchIn(line)) return@mapNotNull null
-            amounts(line, currency).lastOrNull()
-                // Columns often come out of OCR as separate lines.
-                ?: upper.getOrNull(index + 1)?.takeUnless(notTheTotal::containsMatchIn)
-                    ?.let { amounts(it, currency).singleOrNull() }
+    private fun whole(json: String): Map<String, String?>? {
+        val end = json.lastIndexOf('}')
+        if (end < 0) return null
+        val read = try {
+            EventCodec.json.parseToJsonElement(json.substring(0, end + 1)).jsonObject
+        } catch (_: IllegalArgumentException) {
+            return null
         }
-        return candidates.distinct().singleOrNull()?.takeIf { it > 0 }
+        return keys.associateWith { (read[it] as? JsonPrimitive)?.contentOrNull }
     }
 
-    private fun date(lines: List<String>): String? {
-        val found = lines.flatMap { line ->
-            yearFirst.findAll(line).mapNotNull {
-                val (y, m, d) = it.destructured
-                validDate(y.toInt(), m.toInt(), d.toInt())
-            }.toList() + dayFirst.findAll(line).mapNotNull {
-                val (d, m, y) = it.destructured
-                val year = y.toInt().let { value -> if (value < 100) 2000 + value else value }
-                validDate(year, m.toInt(), d.toInt())
-            }.toList()
+    /** Field by field, only those that are closed: half a number is another number. */
+    private fun recovered(json: String): Map<String, String?> = keys.mapNotNull { key ->
+        val found = Regex("\"$key\"\\s*:\\s*(\"(?:[^\"\\\\]|\\\\.)*\"|-?[0-9.]+(?=\\s*[,}\\n]))").find(json)
+            ?: return@mapNotNull null
+        val value = found.groupValues[1]
+        val content = try {
+            (EventCodec.json.parseToJsonElement(value) as? JsonPrimitive)?.contentOrNull
+        } catch (_: IllegalArgumentException) {
+            null
         }
-        return found.distinct().singleOrNull()
-    }
-
-    private fun validDate(year: Int, month: Int, day: Int): String? = try {
-        LocalDate.of(year, month, day).takeIf { year in 2000..2100 }?.toString()
-    } catch (_: DateTimeException) {
-        null
-    }
-
-    private fun currency(upper: String): String? {
-        val found = mutableSetOf<String>()
-        if ('€' in upper || Regex("""\bEUR(OS)?\b""").containsMatchIn(upper)) found += "EUR"
-        if ('£' in upper || Regex("""\bGBP\b""").containsMatchIn(upper)) found += "GBP"
-        for (code in listOf("USD", "CHF", "JPY", "MAD")) if (Regex("""\b$code\b""").containsMatchIn(upper)) found += code
-        return found.singleOrNull()
-    }
-
-    private fun merchant(lines: List<String>): String? = lines.take(4).firstOrNull { line ->
-        line.count(Char::isLetter) >= 3 && line.count(Char::isDigit) < 3 &&
-            !header.containsMatchIn(line.uppercase()) && !totalKeyword.containsMatchIn(line.uppercase())
-    }?.take(80)
+        key to content
+    }.toMap()
 }
 
 /**
@@ -234,4 +176,32 @@ object ModelLinesParser {
         val value = Money.parse(bare.trim('-'), currency)?.takeIf { it in written } ?: return 0
         return if (bare.startsWith('-') || bare.endsWith('-')) -value else value
     }
+}
+
+/**
+ * What the model said, completed with what the rules find in the text of the ticket. When the
+ * totals disagree, the one printed next to a total word wins and is marked for review.
+ */
+fun completed(model: ReceiptProposal?, text: ReceiptProposal?, baseCurrency: String): ReceiptProposal? {
+    if (model == null) return text
+    if (text == null) return model
+    val currency = model.currency ?: text.currency
+    // Each amount was counted with the decimals of its own currency, or of the base one.
+    fun amount(of: ReceiptProposal): Long? = of.amountMinor?.let {
+        java.math.BigDecimal.valueOf(it, Money.decimals(of.currency ?: baseCurrency))
+            .movePointRight(Money.decimals(currency ?: baseCurrency))
+            .setScale(0, java.math.RoundingMode.HALF_UP).toLong()
+    }
+    val mine = amount(model)
+    val printed = amount(text)
+    val disagree = mine != null && printed != null && mine != printed && text.totalByWord
+    return model.copy(
+        merchant = model.merchant ?: text.merchant,
+        date = model.date ?: text.date,
+        amountMinor = if (disagree) printed else mine ?: printed,
+        currency = currency,
+        category = model.category ?: text.category.takeIf { model.suggestedCategory == null },
+        totalByWord = text.totalByWord && (mine == null || disagree || mine == printed),
+        doubtfulTotal = disagree,
+    )
 }

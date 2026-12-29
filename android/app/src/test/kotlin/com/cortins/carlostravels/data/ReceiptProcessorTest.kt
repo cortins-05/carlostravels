@@ -106,7 +106,7 @@ class ReceiptProcessorTest {
     @Test
     fun `a busy model does not count as an attempt`() = runBlocking {
         ticket("a", 1)
-        reader.answer = { ReadResult.Deferred }
+        reader.answer = { ReadResult.Deferred() }
         processor.drain()
         assertTrue(state().readings.isEmpty())
     }

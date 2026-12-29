@@ -6,6 +6,8 @@ data class PendingReceipt(
     val state: State,
     /** The successful reading to propose, when there is one. */
     val proposal: ReceiptReading?,
+    /** What a failed reading did make out, for whoever fills the ticket by hand. */
+    val partial: ReceiptReading? = null,
 ) {
     enum class State { WAITING, READY, FAILED }
 }
@@ -31,7 +33,10 @@ object Receipts {
                     own.isNotEmpty() -> PendingReceipt.State.FAILED
                     else -> PendingReceipt.State.WAITING
                 }
-                PendingReceipt(receipt, state, best?.value)
+                PendingReceipt(
+                    receipt, state, best?.value,
+                    if (best != null) null else own.maxByOrNull { it.hlc }?.value,
+                )
             }
     }
 

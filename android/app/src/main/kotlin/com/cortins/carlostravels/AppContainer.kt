@@ -5,6 +5,8 @@ import android.net.Uri
 import android.util.Log
 import androidx.annotation.StringRes
 import com.cortins.carlostravels.data.Change
+import com.cortins.carlostravels.data.ExchangeRates
+import com.cortins.carlostravels.data.KnownRate
 import com.cortins.carlostravels.data.Settings
 import com.cortins.carlostravels.data.TripRepository
 import com.cortins.carlostravels.data.UnsavedPhoto
@@ -19,15 +21,15 @@ import com.cortins.carlostravels.data.db.KeepingOpenHelperFactory
 import com.cortins.carlostravels.data.media.Gallery
 import com.cortins.carlostravels.data.media.ImageStore
 import com.cortins.carlostravels.data.media.ImportedImage
-import com.cortins.carlostravels.data.sync.Problem
-import com.cortins.carlostravels.domain.Family
-import com.cortins.carlostravels.domain.ServerInvitation
 import com.cortins.carlostravels.data.newId
+import com.cortins.carlostravels.data.sync.Problem
 import com.cortins.carlostravels.domain.Dates
 import com.cortins.carlostravels.domain.EntityType
+import com.cortins.carlostravels.domain.Family
 import com.cortins.carlostravels.domain.Member
 import com.cortins.carlostravels.domain.Photo
 import com.cortins.carlostravels.domain.Receipt
+import com.cortins.carlostravels.domain.ServerInvitation
 import com.cortins.carlostravels.domain.Trip
 import com.cortins.carlostravels.domain.TripState
 import com.cortins.carlostravels.export.MemoryPdf
@@ -41,8 +43,8 @@ import com.cortins.carlostravels.receipts.ReceiptReader
 import com.cortins.carlostravels.receipts.linesOf
 import com.cortins.carlostravels.receipts.readingOf
 import com.cortins.carlostravels.ui.expenses.ReaderUi
-import com.cortins.carlostravels.ui.trips.TripDraft
 import com.cortins.carlostravels.ui.motion.FreshItems
+import com.cortins.carlostravels.ui.trips.TripDraft
 import java.io.File
 import java.io.IOException
 import java.time.LocalDate
@@ -55,14 +57,16 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** Things that happen once and that the screen on display reacts to. */
 sealed interface UiEvent {
@@ -82,9 +86,13 @@ class AppContainer(private val context: Context) {
     val images = ImageStore(context)
     private val gallery = Gallery(context)
     private val textReader = OcrReceiptReader()
-    private val aiReader: AiReceiptReader = GeminiReceiptReader { textReader.text(it).orEmpty() }
+    private val aiReader: AiReceiptReader = GeminiReceiptReader { textReader.texts(it) }
+    private val exchangeRates = ExchangeRates(context)
+
+    /** The rate for an expense of [day], or the last one known without network. */
+    suspend fun exchangeRate(day: String, from: String, to: String): KnownRate? = exchangeRates.rate(day, from, to)
     val ocrReader: ReceiptReader = textReader
-    val processor = ReceiptProcessor(repository, aiReader, images::file)
+    val processor = ReceiptProcessor(repository, aiReader, images::file, onNote = ::noteReading)
 
     val events = Channel<UiEvent>(Channel.BUFFERED)
 
@@ -432,6 +440,62 @@ class AppContainer(private val context: Context) {
 
     // Tickets
 
+    /** Keeps what happened with a reading, to tell the person. */
+    private fun noteReading(receiptId: String, result: ReadResult) {
+        val note = result.note ?: return
+        val doubtful = (result as? ReadResult.Read)?.proposal?.doubtfulTotal == true
+        settings.setReadingNote(receiptId, note.encode(doubtful))
+    }
+
+    /** "Volver a leer": the ticket is read again, by the person's choice. */
+    fun rereadTicket(tripId: String, receiptId: String) {
+        if (readerState.value.reading != null) return
+        readerState.update { it.copy(reading = receiptId) }
+        scope.launch(Dispatchers.IO) {
+            try {
+                val state = repository.tripStateNow(tripId) ?: return@launch
+                val receipt = state.receipts.firstOrNull { it.id == receiptId } ?: return@launch
+                val file = images.file(receipt.value.mediaId)
+                if (file.exists()) readTicket(state, receiptId, file, open = true)
+            } finally {
+                readerState.update { it.copy(reading = null, readingLines = null) }
+            }
+        }
+    }
+
+    private suspend fun readTicket(state: TripState, receiptId: String, image: File, open: Boolean) {
+        val tripId = state.trip.id
+        val result = aiReader.read(image, state.trip.value.baseCurrency, state.categories)
+        currentCoroutineContext().ensureActive()
+        noteReading(receiptId, result)
+        val proposal = when (result) {
+            is ReadResult.Read -> result.proposal
+            is ReadResult.Failed -> result.partial
+            is ReadResult.Deferred -> null
+        }
+        val ok = result is ReadResult.Read && result.proposal.ok
+        val readingId = newId()
+        val reading = readingOf(receiptId, repository.deviceId, System.currentTimeMillis(), ok, proposal)
+        if (result !is ReadResult.Deferred) {
+            repository.put(EntityType.RECEIPT_READING, tripId, readingId, reading)
+        } else {
+            // It stays waiting and is read later; not at once, the model has just said no.
+            scope.launch {
+                delay(BUSY_RETRY)
+                processor.unmarkAttempted(receiptId)
+            }
+        }
+        // The form opens with the total; the lines join it when they are ready.
+        if (ok) readerState.update { it.copy(reading = null, readingLines = receiptId) }
+        if (open) events.trySend(UiEvent.OpenReceipt(tripId, receiptId))
+        if (ok) {
+            val lines = aiReader.linesOf(image, proposal?.currency ?: state.trip.value.baseCurrency, state.categories)
+            if (lines.isNotEmpty()) {
+                repository.put(EntityType.RECEIPT_READING, tripId, readingId, reading.copy(items = lines))
+            }
+        }
+    }
+
     suspend fun refreshReader() {
         val status = aiReader.status()
         readerState.update { it.copy(status = status) }
@@ -497,30 +561,7 @@ class AppContainer(private val context: Context) {
             }
             readerState.update { it.copy(reading = receiptId) }
             try {
-                val result = aiReader.read(images.file(image.mediaId), state.trip.value.baseCurrency, state.categories)
-                ensureActive()
-                val proposal = when (result) {
-                    is ReadResult.Read -> result.proposal
-                    is ReadResult.Failed -> result.partial
-                    ReadResult.Deferred -> null
-                }
-                val ok = result is ReadResult.Read && result.proposal.ok
-                val readingId = newId()
-                val reading = readingOf(receiptId, repository.deviceId, System.currentTimeMillis(), ok, proposal)
-                if (result != ReadResult.Deferred) {
-                    repository.put(EntityType.RECEIPT_READING, tripId, readingId, reading)
-                }
-                // The form opens with the total; the lines join it when they are ready.
-                if (ok) readerState.update { it.copy(reading = null, readingLines = receiptId) }
-                events.trySend(UiEvent.OpenReceipt(tripId, receiptId))
-                if (ok) {
-                    val lines = aiReader.linesOf(
-                        images.file(image.mediaId), proposal?.currency ?: state.trip.value.baseCurrency, state.categories,
-                    )
-                    if (lines.isNotEmpty()) {
-                        repository.put(EntityType.RECEIPT_READING, tripId, readingId, reading.copy(items = lines))
-                    }
-                }
+                readTicket(state, receiptId, images.file(image.mediaId), open = true)
             } finally {
                 readerState.update { it.copy(reading = null, readingLines = null) }
             }
@@ -637,6 +678,7 @@ class AppContainer(private val context: Context) {
     }
 
     private companion object {
+        const val BUSY_RETRY = 60_000L
         const val UNSAVED_FOLDER = "unsaved"
         const val DATABASE = "carlos-travels.db"
     }

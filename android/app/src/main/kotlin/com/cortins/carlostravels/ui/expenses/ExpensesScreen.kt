@@ -53,6 +53,7 @@ import com.cortins.carlostravels.domain.Money
 import com.cortins.carlostravels.domain.PendingReceipt
 import com.cortins.carlostravels.domain.TripState
 import com.cortins.carlostravels.receipts.ModelStatus
+import com.cortins.carlostravels.receipts.ReadingNote
 import com.cortins.carlostravels.ui.components.AppIcons
 import com.cortins.carlostravels.ui.components.CategoryTag
 import com.cortins.carlostravels.ui.components.EmptyState
@@ -60,6 +61,7 @@ import com.cortins.carlostravels.ui.components.MediaImage
 import com.cortins.carlostravels.ui.components.MemberDot
 import com.cortins.carlostravels.ui.components.PaperCard
 import com.cortins.carlostravels.ui.components.PrimaryButton
+import com.cortins.carlostravels.ui.components.ReadingLine
 import com.cortins.carlostravels.ui.components.ScreenTitle
 import com.cortins.carlostravels.ui.components.SecondaryButton
 import com.cortins.carlostravels.ui.components.atMostShare
@@ -82,6 +84,8 @@ data class ReaderUi(
     val reading: String? = null,
     /** Ticket whose total is read and whose lines are still being looked for. */
     val readingLines: String? = null,
+    /** What happened with each ticket this phone tried to read. */
+    val notes: Map<String, String> = emptyMap(),
 )
 
 class ExpensesActions(
@@ -93,6 +97,7 @@ class ExpensesActions(
     val review: (String) -> Unit = {},
     val fillByHand: (String) -> Unit = {},
     val downloadModel: () -> Unit = {},
+    val reread: (String) -> Unit = {},
 )
 
 @Composable
@@ -352,6 +357,9 @@ private fun PendingCard(pending: PendingReceipt, author: String, reader: ReaderU
                 )
             }
         }
+        reader.notes[pending.receipt.id]?.let(ReadingNote::decode)?.let { (note, _) ->
+            if (!readingNow) ReadingLine(note)
+        }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -360,6 +368,9 @@ private fun PendingCard(pending: PendingReceipt, author: String, reader: ReaderU
                 PrimaryButton(stringResource(R.string.review_receipt), { actions.review(pending.receipt.id) }, color = Theme.colors.teal)
             }
             SecondaryButton(stringResource(R.string.fill_by_hand), { actions.fillByHand(pending.receipt.id) })
+            if (pending.state != PendingReceipt.State.WAITING && reader.status == ModelStatus.AVAILABLE && reader.reading == null) {
+                SecondaryButton(stringResource(R.string.reread), { actions.reread(pending.receipt.id) })
+            }
         }
     }
 }

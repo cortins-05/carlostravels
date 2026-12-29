@@ -9,13 +9,15 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withTimeoutOrNull
 
 sealed interface ReadResult {
-    data class Read(val proposal: ReceiptProposal) : ReadResult
+    val note: ReadingNote? get() = null
+
+    data class Read(val proposal: ReceiptProposal, override val note: ReadingNote? = null) : ReadResult
 
     /** The reader looked at the ticket and could not make it out. Counts as an attempt. */
-    data class Failed(val partial: ReceiptProposal? = null) : ReadResult
+    data class Failed(val partial: ReceiptProposal? = null, override val note: ReadingNote? = null) : ReadResult
 
     /** Busy, in the background or out of quota: try again later. Does not count. */
-    data object Deferred : ReadResult
+    data class Deferred(override val note: ReadingNote? = null) : ReadResult
 }
 
 interface ReceiptReader {

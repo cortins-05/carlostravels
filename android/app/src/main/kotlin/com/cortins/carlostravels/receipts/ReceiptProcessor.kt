@@ -44,6 +44,7 @@ class ReceiptProcessor(
     private val repository: TripRepository,
     private val reader: AiReceiptReader,
     private val imageFile: (String) -> File,
+    private val onNote: (String, ReadResult) -> Unit = { _, _ -> },
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val attempted: MutableSet<String> = ConcurrentHashMap.newKeySet()
@@ -81,14 +82,15 @@ class ReceiptProcessor(
             val image = imageFile(item.receipt.value.mediaId)
             val result = reader.read(image, state.trip.value.baseCurrency, state.categories)
             currentCoroutineContext().ensureActive()
-            if (result == ReadResult.Deferred) return
+            if (result is ReadResult.Deferred) return
             attempted += item.receipt.id
             val proposal = when (result) {
                 is ReadResult.Read -> result.proposal
                 is ReadResult.Failed -> result.partial
-                ReadResult.Deferred -> null
+                is ReadResult.Deferred -> null
             }
             val ok = result is ReadResult.Read && result.proposal.ok
+            onNote(item.receipt.id, result)
             val readingId = newId()
             val reading = readingOf(item.receipt.id, repository.deviceId, now(), ok, proposal)
             repository.put(EntityType.RECEIPT_READING, state.trip.id, readingId, reading)

@@ -208,3 +208,7 @@ docs/      documentación
 ```
 
 Trabajo directo en `main` con Conventional Commits. Ningún secreto, clave de firma ni token en el repositorio.
+
+## Tipos de cambio
+
+Cuando un gasto está en otra moneda que la del viaje, la app de Android pide `GET https://api.frankfurter.dev/v2/rates?date=AAAA-MM-DD&base=CNY&quotes=EUR` (sin clave; una lista de `{date, base, quote, rate}`, y una fecha anterior a la pedida es normal). Solo se envían las dos monedas y el día. El cambio se guarda en `rateToBase` del gasto, así que las cuentas no cambian solas después; el que escribe una persona nunca se sustituye. Sin red se propone el último conocido del par, con su fecha, o se deja para escribirlo.

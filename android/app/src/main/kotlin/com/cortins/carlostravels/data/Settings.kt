@@ -70,6 +70,21 @@ class Settings(context: Context) {
         themeFlow.value = mode
     }
 
+    private val notesFlow = MutableStateFlow(
+        prefs.all.entries.mapNotNull { (key, value) ->
+            if (!key.startsWith(NOTE)) return@mapNotNull null
+            key.removePrefix(NOTE) to (value as? String ?: return@mapNotNull null)
+        }.toMap(),
+    )
+
+    /** What happened the last time this phone read each ticket, by receipt id. */
+    val readingNotes: StateFlow<Map<String, String>> = notesFlow
+
+    fun setReadingNote(receiptId: String, note: String) {
+        prefs.edit { putString(NOTE + receiptId, note) }
+        notesFlow.value += receiptId to note
+    }
+
     private val damagedFlow = MutableStateFlow(prefs.getBoolean(DAMAGED, false))
 
     /** True from the moment the database was found damaged until the person has read about it. */
@@ -135,5 +150,6 @@ class Settings(context: Context) {
         const val UNSAVED_TICKETS = "unsavedTickets"
         const val UNSAVED_PHOTOS = "unsavedPhotos"
         const val DAMAGED = "databaseDamaged"
+        const val NOTE = "reading/"
     }
 }
