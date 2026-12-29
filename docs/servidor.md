@@ -2,9 +2,9 @@
 
 Un buzón pequeño, en tu casa, que puede sustituir a Google Drive. Guarda y entrega los lotes de cambios y las fotos de la familia. No mezcla viajes, no lee su contenido para decidir nada y no usa IA. Los móviles siguen funcionando sin conexión.
 
-> La app de **Android** ya sabe usarlo, desde **Mi familia → Conexión → Servidor propio**. La de iPhone, todavía no (ver `docs/conexion.md`).
+> La app de **Android** ya sabe usarlo, desde **Grupos → el grupo → Conexión → Servidor propio**. La de iPhone, todavía no (ver `docs/conexion.md`).
 
-Cada familia solo ve lo suyo. Las fotos y los datos se guardan **sin cifrar** en el disco del servidor: quien administra la máquina puede verlos.
+Un servidor puede guardar varios [grupos](grupos.md) separados (en el servidor y en sus órdenes se llaman «familias»), con un código inicial para cada uno (`bootstrap`). Cada uno solo ve lo suyo. Las fotos y los datos se guardan **sin cifrar** en el disco del servidor: quien administra la máquina puede verlos.
 
 ## 1. Qué máquina crear en Proxmox
 
@@ -134,7 +134,7 @@ Posible, con el modo 2, pero ten en cuenta que Cloudflare [limita cada petición
 
 No hay contraseñas. Cada móvil recibe su propia llave a cambio de un código de un solo uso.
 
-- **Primer móvil:** `sudo docker compose exec carlos /carlos-server bootstrap` da un código válido 1 hora. En la app: Mi familia → Conexión → Servidor propio, con la dirección y el código.
+- **Primer móvil:** `sudo docker compose exec carlos /carlos-server bootstrap` da un código válido 1 hora. En la app: Grupos → el grupo → Conexión → Servidor propio, con la dirección y el código.
 - **Los demás:** un móvil ya conectado crea una invitación (QR o enlace) válida 10 minutos.
 - **Si no queda ningún móvil conectado:**
 

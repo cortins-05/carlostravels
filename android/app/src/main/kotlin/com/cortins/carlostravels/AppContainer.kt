@@ -11,8 +11,7 @@ import com.cortins.carlostravels.data.Settings
 import com.cortins.carlostravels.data.TripRepository
 import com.cortins.carlostravels.data.UnsavedPhoto
 import com.cortins.carlostravels.data.UnsavedTicket
-import com.cortins.carlostravels.data.connection.ConnectionManager
-import com.cortins.carlostravels.data.connection.ConnectionStore
+import com.cortins.carlostravels.data.connection.Connections
 import com.cortins.carlostravels.data.connection.GoogleAuth
 import com.cortins.carlostravels.data.connection.KeystoreSecretStore
 import com.cortins.carlostravels.data.connection.SystemNetworkStatus
@@ -25,7 +24,7 @@ import com.cortins.carlostravels.data.newId
 import com.cortins.carlostravels.data.sync.Problem
 import com.cortins.carlostravels.domain.Dates
 import com.cortins.carlostravels.domain.EntityType
-import com.cortins.carlostravels.domain.Family
+import com.cortins.carlostravels.domain.Group
 import com.cortins.carlostravels.domain.Member
 import com.cortins.carlostravels.domain.Photo
 import com.cortins.carlostravels.domain.PhotoDay
@@ -137,18 +136,18 @@ class AppContainer(private val context: Context) {
 
     // Connection
 
-    val connectionStore = ConnectionStore(context)
     val googleAuth = GoogleAuth(context)
-    val connection = ConnectionManager(
-        repository, images, settings, connectionStore, KeystoreSecretStore(context), SystemNetworkStatus(context),
-        WorkScheduler(context), googleAuth, scope,
+    val connections = Connections(
+        context, repository, images, settings, KeystoreSecretStore(context), SystemNetworkStatus(context),
+        WorkScheduler(context), googleAuth::tokens, scope,
         deviceName = { android.os.Build.MODEL.orEmpty().take(40).ifBlank { "Android" } },
     )
 
     /** In the container's scope: leaving the question does not cut the pairing in half. */
-    suspend fun joinServer(family: Family, server: ServerInvitation): Problem? = scope.async {
+    suspend fun joinServer(group: Group, server: ServerInvitation): Problem? = scope.async {
+        val connection = connections.of(group.id)
         try {
-            connection.connectServer(server.url, server.code, family)
+            connection.connectServer(server.url, server.code, group)
             scope.launch { connection.sync() }
             null
         } catch (e: CancellationException) {
@@ -158,7 +157,11 @@ class AppContainer(private val context: Context) {
         }
     }.await()
 
-    // Family
+    /** In the container's scope, for the same reason. False when something is still to be uploaded. */
+    suspend fun leaveGroup(groupId: String, removeTrips: Boolean): Boolean =
+        scope.async { connections.leave(groupId, removeTrips) }.await()
+
+    // Groups
 
     private val invitationState = MutableStateFlow<String?>(null)
 
@@ -180,8 +183,15 @@ class AppContainer(private val context: Context) {
      * Returns once the trip is stored, so that its screen finds it. Saving the same form again,
      * with the same [formId], writes the same entities instead of new ones.
      */
-    suspend fun saveTrip(existing: TripState?, draft: TripDraft, formId: String = newId()): String {
+    suspend fun saveTrip(
+        existing: TripState?,
+        draft: TripDraft,
+        formId: String = newId(),
+        groupId: String? = settings.groups.value.singleOrNull()?.id,
+    ): String {
         val tripId = existing?.trip?.id ?: formId
+        // Noted before anything is written, so that it is never sent anywhere else.
+        if (existing == null && groupId != null) settings.setTripGroup(tripId, groupId)
         // The accounts are already in this currency: it cannot change under them.
         val currency = existing?.takeIf { it.expenses.isNotEmpty() || it.receipts.isNotEmpty() }
             ?.trip?.value?.baseCurrency ?: draft.baseCurrency
@@ -204,15 +214,21 @@ class AppContainer(private val context: Context) {
         existing?.members?.filter { it.id !in kept && !existing.isMemberInUse(it.id) }?.forEach {
             changes += Change.delete(EntityType.MEMBER, tripId, it.id)
         }
-        if (existing == null) changes += categoriesFor(tripId, formId)
+        if (existing == null) changes += categoriesFor(tripId, formId, groupId)
         // In the container's scope: leaving the form must not cancel the write.
         scope.async { repository.write(changes) }.await()
         return tripId
     }
 
-    /** A new trip starts with the categories of the one that starts latest. */
-    private suspend fun categoriesFor(tripId: String, formId: String): List<Change> {
-        val latest = repository.tripList().filter { it.id != tripId }.maxByOrNull { it.value.startDate } ?: return emptyList()
+    /**
+     * A new trip starts with the categories of the one of its group that starts latest. Without
+     * a group, only of those that never had one, so that no name crosses from one to another.
+     */
+    private suspend fun categoriesFor(tripId: String, formId: String, groupId: String?): List<Change> {
+        val latest = repository.tripList()
+            .filter { it.id != tripId && settings.groupOf(it.id) == groupId }
+            .filter { groupId != null || !settings.wasInAGroup(it.id) }
+            .maxByOrNull { it.value.startDate } ?: return emptyList()
         val set = repository.tripStateNow(latest.id)?.categories ?: return emptyList()
         // The same form saved twice writes the same entities.
         return set.forNewTrip { UUID.nameUUIDFromBytes("$formId/category/$it".toByteArray()).toString() }
@@ -524,11 +540,11 @@ class AppContainer(private val context: Context) {
     fun fetchOriginal(photo: Photo) {
         scope.launch {
             val fetched = try {
-                connection.fetchOriginal(photo.mediaId)
+                connections.fetchOriginal(photo.mediaId)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                connection.problemOf(e)
+                Log.e("CarlosTravels", "Original not fetched: ${e.javaClass.simpleName}")
                 false
             }
             if (fetched) fetchedState.value++ else message(R.string.original_fetch_failed)

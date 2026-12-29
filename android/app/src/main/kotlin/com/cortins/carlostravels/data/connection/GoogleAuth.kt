@@ -11,7 +11,6 @@ import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.ClearTokenRequest
 import com.google.android.gms.auth.api.identity.Identity
-import com.google.android.gms.auth.api.identity.RevokeAccessRequest
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
@@ -25,42 +24,64 @@ import kotlinx.coroutines.suspendCancellableCoroutine
  * app by its package name and signing certificate, registered in the family's own Cloud project:
  * there is no key or secret in the app. Only the drive.file permission is ever asked for.
  */
-class GoogleAuth(private val context: Context) : TokenProvider {
+class GoogleAuth(private val context: Context) {
     private val client get() = Identity.getAuthorizationClient(context)
     private val scopes = listOf(Scope(DRIVE_FILE))
 
-    private suspend fun authorize(): AuthorizationResult =
-        client.authorize(AuthorizationRequest.builder().setRequestedScopes(scopes).build()).await()
+    /** What a sign-in gave: Google's screen to show, or the access already. */
+    class SignIn(val screen: PendingIntent?, val tokens: TokenProvider?)
 
-    override suspend fun token(): String {
-        val result = authorize()
-        if (result.hasResolution()) throw SyncException(Problem.SIGN_IN_NEEDED)
-        return result.accessToken ?: throw SyncException(Problem.SIGN_IN_NEEDED)
+    /**
+     * With an [account] the request is for that one and no other. Without one the person is asked
+     * which to use, even if some account already agreed for another group.
+     */
+    private suspend fun authorize(account: String?): AuthorizationResult {
+        val request = AuthorizationRequest.builder().setRequestedScopes(scopes)
+        if (account != null) {
+            request.setAccount(Account(account, ACCOUNT_TYPE))
+        } else {
+            request.setPrompt(AuthorizationRequest.Prompt.SELECT_ACCOUNT)
+        }
+        return client.authorize(request.build()).await()
     }
 
-    override suspend fun invalidate(token: String) {
-        client.clearToken(ClearTokenRequest.builder().setToken(token).build()).await()
+    /** The permission of one account. With none noted there is no asking: a person has to choose. */
+    fun tokens(account: String?): TokenProvider = object : TokenProvider {
+        override suspend fun token(): String {
+            val result = authorize(account ?: throw SyncException(Problem.SIGN_IN_NEEDED))
+            if (result.hasResolution()) throw SyncException(Problem.SIGN_IN_NEEDED)
+            return result.accessToken ?: throw SyncException(Problem.SIGN_IN_NEEDED)
+        }
+
+        override suspend fun invalidate(token: String) {
+            client.clearToken(ClearTokenRequest.builder().setToken(token).build()).await()
+        }
     }
 
-    /** Null when access is already granted; else the screen of Google that has to be shown. */
-    suspend fun consent(): PendingIntent? = authorize().let { if (it.hasResolution()) it.pendingIntent else null }
+    suspend fun signIn(account: String?): SignIn {
+        val result = authorize(account)
+        return if (result.hasResolution()) SignIn(result.pendingIntent, null) else SignIn(null, fixed(result.accessToken))
+    }
 
     /** Reads the answer of Google's screen; throws when access was not granted. */
-    fun consented(data: Intent?) {
+    fun consented(data: Intent?): TokenProvider {
         try {
-            if (client.getAuthorizationResultFromIntent(data).accessToken == null) {
-                throw SyncException(Problem.SIGN_IN_NEEDED)
-            }
+            return fixed(client.getAuthorizationResultFromIntent(data).accessToken)
         } catch (e: ApiException) {
             throw problemOf(e)
         }
     }
 
-    /** Withdraws the permission, so that the next time another account can be chosen. */
-    suspend fun forget(email: String) {
-        client.revokeAccess(
-            RevokeAccessRequest.builder().setAccount(Account(email, "com.google")).setScopes(scopes).build(),
-        ).await()
+    /** The access just granted, to find out whose it is. */
+    private fun fixed(token: String?): TokenProvider {
+        val granted = token ?: throw SyncException(Problem.SIGN_IN_NEEDED)
+        return object : TokenProvider {
+            override suspend fun token() = granted
+
+            override suspend fun invalidate(token: String) {
+                client.clearToken(ClearTokenRequest.builder().setToken(token).build()).await()
+            }
+        }
     }
 
     private fun problemOf(e: Exception): SyncException {
@@ -82,6 +103,7 @@ class GoogleAuth(private val context: Context) : TokenProvider {
     }
 
     private companion object {
+        const val ACCOUNT_TYPE = "com.google"
         const val DRIVE_FILE = "https://www.googleapis.com/auth/drive.file"
     }
 }

@@ -6,7 +6,7 @@
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Unirse a una familia · Carlos Travels</title>
+  <title>Unirse a un grupo · Carlos Travels</title>
   <link rel="stylesheet" href="../style.css">
   <script src="invitacion.js" defer></script>
 </head>
@@ -14,26 +14,26 @@
   <main>
     <h1>Te invitan a Carlos Travels</h1>
 
-    <noscript><p class="aviso">Activa JavaScript para leer la invitación, o copia el enlace completo y pégalo en la app, en "Mi familia".</p></noscript>
+    <noscript><p class="aviso">Activa JavaScript para leer la invitación, o copia el enlace completo y pégalo en la app, en "Grupos".</p></noscript>
 
     <p class="aviso" id="error" role="alert" hidden></p>
 
     <section id="invitacion" hidden>
-      <p>Familia:</p>
+      <p data-friends="Grupo de amigos:">Familia:</p>
       <p class="familia" id="familia"></p>
       <div class="aviso" id="con-servidor" hidden>
         <p>Los viajes de este móvil se copiarán en este servidor:</p>
         <p class="familia" id="servidor"></p>
-        <p>Sigue solo si es el de tu familia y te lo ha enviado alguien de ella. La invitación sirve una vez y durante unos minutos.</p>
+        <p data-friends="Sigue solo si es el de vuestro grupo y te lo ha enviado alguien de él. La invitación sirve una vez y durante unos minutos.">Sigue solo si es el de tu familia y te lo ha enviado alguien de ella. La invitación sirve una vez y durante unos minutos.</p>
       </div>
-      <p class="aviso" id="con-drive" hidden>Vuestra familia comparte los viajes con Google Drive: la app te pedirá entrar con la cuenta de Google de la familia.</p>
+      <p class="aviso" id="con-drive" data-friends="Vuestro grupo comparte los viajes con Google Drive: la app te pedirá entrar con la cuenta de Google del grupo." hidden>Vuestra familia comparte los viajes con Google Drive: la app te pedirá entrar con la cuenta de Google de la familia.</p>
       <p><a class="boton" id="abrir">Abrir en la app</a></p>
       <p>La app te pedirá que confirmes antes de unirte.</p>
       <h2>Si no se abre</h2>
       <ol>
         <li>Instala Carlos Travels en este móvil.</li>
         <li>Copia la dirección completa de esta página.</li>
-        <li>En la app, entra en "Mi familia", pega el enlace en "Unirse" y continúa.</li>
+        <li>En la app, entra en "Grupos", toca "Pegar enlace" en "Unirme con una invitación" y continúa.</li>
       </ol>
     </section>
   </main>

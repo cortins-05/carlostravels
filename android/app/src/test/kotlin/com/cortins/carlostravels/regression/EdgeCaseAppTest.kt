@@ -72,7 +72,7 @@ class EdgeCaseAppTest {
     private fun newTrip() {
         type("Tu nombre", "Ana")
         compose.onNodeWithText("Empezar").performScrollTo().performClick()
-        await("Crear familia")
+        await("Crear un grupo")
         compose.onNodeWithText("Ahora no").performScrollTo().performClick()
         await("Nuevo viaje")
         tap("Nuevo viaje")
@@ -215,7 +215,7 @@ class EdgeCaseAppTest {
         await("¿Unirte a la familia «Intrusos»?")
         compose.onNodeWithText("Cancelar").performScrollTo().performClick()
         compose.waitForIdle()
-        assertNull(container.settings.family.value)
+        assertNull(container.settings.groups.value.firstOrNull())
         compose.onNodeWithContentDescription("Cerrar").performClick()
         await("no me pierdas")
         assertTrue(has("Nueva nota"))
@@ -233,7 +233,7 @@ class EdgeCaseAppTest {
         deliver(other)
         compose.waitForIdle()
         // Only the unknown path reaches the family screen, where it is refused; nothing is joined.
-        assertNull(container.settings.family.value)
+        assertNull(container.settings.groups.value.firstOrNull())
         assertFalse(has("¿Unirte"))
     }
 

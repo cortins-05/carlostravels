@@ -18,7 +18,7 @@ import com.cortins.carlostravels.data.connection.Kind
 import com.cortins.carlostravels.data.connection.WizardProgress
 import com.cortins.carlostravels.data.sync.Problem
 import com.cortins.carlostravels.data.sync.ServerDevice
-import com.cortins.carlostravels.domain.Family
+import com.cortins.carlostravels.domain.Group
 import com.cortins.carlostravels.domain.Invitation
 import com.cortins.carlostravels.domain.ServerInvitation
 import com.cortins.carlostravels.ui.connection.AppIdentity
@@ -27,11 +27,14 @@ import com.cortins.carlostravels.ui.connection.ConnectionEntry
 import com.cortins.carlostravels.ui.connection.ConnectionRoute
 import com.cortins.carlostravels.ui.connection.ConnectionScreen
 import com.cortins.carlostravels.ui.connection.DRIVE_SIGN_IN_STEP
-import com.cortins.carlostravels.ui.connection.FamilySharing
+import com.cortins.carlostravels.ui.connection.GroupSharing
+import com.cortins.carlostravels.ui.groups.GroupActions
+import com.cortins.carlostravels.ui.groups.GroupScreen
+import com.cortins.carlostravels.ui.groups.GroupsActions
+import com.cortins.carlostravels.ui.groups.GroupsScreen
+import com.cortins.carlostravels.data.connection.GroupStatus
 import com.cortins.carlostravels.ui.connection.OriginalsSetting
 import com.cortins.carlostravels.ui.connection.Page
-import com.cortins.carlostravels.ui.family.FamilyActions
-import com.cortins.carlostravels.ui.family.FamilyScreen
 import com.cortins.carlostravels.ui.theme.CarlosTravelsTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
@@ -50,7 +53,7 @@ class ConnectionScreensTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val family = Family("3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d", "Los Muñoz")
+    private val family = Group("3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d", "Los Muñoz")
     private val identity = AppIdentity(
         "com.cortins.carlostravels", "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD",
     )
@@ -144,17 +147,8 @@ class ConnectionScreensTest {
     }
 
     @Test
-    fun `the family screen with both entries`() {
-        show {
-            FamilyScreen(
-                family, null, true, FamilyActions(),
-                sharing = FamilySharing(
-                    state = offline,
-                    entry = { ConnectionEntry(offline, {}) },
-                    phone = { OriginalsSetting(true, {}) },
-                ),
-            )
-        }
+    fun `a group page with its connection`() {
+        show { GroupScreen(GroupStatus(family, offline), GroupActions()) }
         shoot("familia-conexion")
     }
 
@@ -163,9 +157,9 @@ class ConnectionScreensTest {
         var joined: ServerInvitation? = null
         val server = ServerInvitation("https://otro-sitio.example.org:8443", "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")
         show {
-            FamilyScreen(
-                null, Invitation.app(family, server), true, FamilyActions(),
-                sharing = FamilySharing(joinServer = { _, s -> joined = s; null }),
+            GroupsScreen(
+                emptyList(), Invitation.app(family, server), GroupsActions(),
+                sharing = GroupSharing(joinServer = { _, s -> joined = s; null }),
             )
         }
         compose.onNodeWithText("otro-sitio.example.org:8443").assertExists()
@@ -179,11 +173,12 @@ class ConnectionScreensTest {
     @Test
     fun `the wizard is found again where it was left`() {
         val container = ApplicationProvider.getApplicationContext<CarlosTravelsApp>().container
-        show { ConnectionRoute(container, {}) }
+        container.settings.saveGroup(family)
+        show { ConnectionRoute(container, family.id, {}) }
         compose.onNodeWithText("Google Drive").performClick()
         compose.onNodeWithText("No, hay que prepararlo").performScrollTo().performClick()
         compose.onNodeWithText("Hecho, siguiente").performScrollTo().performClick()
         compose.waitForIdle()
-        assertEquals(WizardProgress(Kind.DRIVE, 2, "", false), container.connectionStore.wizard)
+        assertEquals(WizardProgress(Kind.DRIVE, 2, "", false), container.connections.of(family.id).store.wizard)
     }
 }

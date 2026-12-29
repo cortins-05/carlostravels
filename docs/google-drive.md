@@ -1,12 +1,12 @@
-# Preparar Google Drive para la familia
+# Preparar Google Drive para un grupo
 
-Se hace **una sola vez por familia**, con calma (unos 15 minutos). Después, en cada móvil solo hay que entrar con la cuenta. La app guía los mismos pasos en **Mi familia → Conexión → Google Drive**; esta guía sirve para hacerlos desde un ordenador.
+El proyecto de Google Cloud se prepara **una sola vez** y sirve para todos los grupos, con calma (unos 15 minutos). Después, en cada móvil solo hay que entrar con la cuenta. La app guía los mismos pasos en **Grupos → el grupo → Conexión → Google Drive**; esta guía sirve para hacerlos desde un ordenador.
 
 Las páginas de Google pueden salir en inglés, y Google cambia a veces los nombres de los botones.
 
 ## Antes de empezar
 
-- **Una cuenta de Google para la familia.** Todos los móviles entrarán con la misma. Vale una que ya tengáis o una nueva solo para los viajes. Usadla en todos los pasos.
+- **Una cuenta de Google para cada grupo.** Todos sus móviles entrarán con la misma. Vale una que ya tengáis o una nueva solo para los viajes; en un grupo de amigos, mejor una nueva. Un móvil puede usar a la vez las cuentas de sus distintos grupos. El proyecto se prepara con una de ellas.
 - **Dos datos de la app**, que se ven en el móvil en el paso «Presenta esta app a Google», con un botón para copiarlos:
   - Nombre del paquete: `com.cortins.carlostravels`
   - Huella SHA-1 de la firma. Depende de con qué clave se firmó la app instalada: cópiala de vuestro móvil, no de otra parte. Si tenéis el archivo APK, también sale con `apksigner verify --print-certs app.apk`.
@@ -53,21 +53,21 @@ Si algún móvil tiene la app firmada con otra clave (otra huella SHA-1), crea o
 
 El iPhone necesita su propio cliente, **en el mismo proyecto** (si se creara otro proyecto, cada plataforma vería solo sus archivos).
 
-1. En el iPhone: **Mi familia → Conexión → Google Drive → No, hay que prepararlo** (o **Sí, pero solo para Android**) hasta «Presenta esta app a Google», y copia el identificador que muestra la app.
+1. En el iPhone: **Grupos → el grupo → Conexión → Google Drive → No, hay que prepararlo** (o **Sí, pero solo para Android**) hasta «Presenta esta app a Google», y copia el identificador que muestra la app.
 2. En <https://console.developers.google.com/auth/clients>: **Create client**, tipo **iOS**, pega el identificador en «Bundle ID» y pulsa **Create**.
 3. Copia el **Client ID** (termina en `.apps.googleusercontent.com`; no es secreto) y pégalo en la app, en el paso siguiente.
 
-El ID se escribe una vez: las invitaciones que se envían desde ese iPhone lo llevan (`i`) y los demás iPhone no tienen que teclearlo. También se puede pegar en un móvil Android, en **Mi familia → Conexión → Para invitar iPhone**, y sus invitaciones lo llevan.
+El ID se escribe una vez: las invitaciones que se envían desde ese iPhone lo llevan (`i`) y los demás iPhone no tienen que teclearlo. También se puede pegar en un móvil Android, en **Grupos → el grupo → Conexión → Para invitar iPhone**, y sus invitaciones lo llevan.
 
 Si la app se firma de otra manera (por ejemplo, con otra cuenta gratuita) y su identificador cambia, crea otro cliente iOS con el nuevo.
 
 ## 6. En cada móvil
 
-1. En la app: **Mi familia**, ponle nombre a la familia en el primer móvil.
-2. **Conexión → Google Drive → Sí, ya está preparado → Entrar con Google**, con la cuenta de la familia.
+1. En la app: **Grupos → Crear un grupo**, en el primer móvil.
+2. **Conexión → Google Drive → Sí, ya está preparado → Entrar con Google**, con la cuenta del grupo. Si el proyecto es nuevo y el grupo usa otra cuenta, el proyecto sigue valiendo.
 3. Si Google avisa de que no ha verificado la app, es vuestro propio proyecto: **Advanced** y continuar.
 
-A los demás móviles es más cómodo enviarles la invitación desde **Mi familia → Invitar**: dice a qué familia unirse y que se usa Drive. No lleva contraseñas.
+A los demás móviles es más cómodo enviarles la invitación desde **Grupos → el grupo → Invitar**: dice a qué grupo unirse y que se usa Drive. No lleva contraseñas.
 
 ## Si algo falla
 
@@ -76,7 +76,7 @@ A los demás móviles es más cómodo enviarles la invitación desde **Mi famili
 | Google no reconoce esta app | El cliente Android: nombre del paquete y SHA-1 exactos, en el mismo proyecto. Un cambio puede tardar unos minutos en valer. |
 | La API de Drive no está activada | El paso 2, y esperar unos minutos. |
 | Hay que volver a entrar | Pulsa entrar. Si pasa cada semana, falta el paso 4. |
-| No hay permiso | Entra con la cuenta de la familia y acepta el acceso. |
+| No hay permiso | Entra con la cuenta del grupo y acepta el acceso. |
 | No queda espacio | El Drive de esa cuenta está lleno. |
 | (iPhone) Google no reconoce esta app, o la página de Google da error al entrar | El cliente iOS: mismo proyecto y el identificador que muestra ahora la app; revisa el Client ID pegado. |
 

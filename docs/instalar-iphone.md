@@ -28,4 +28,4 @@ Con una cuenta de Apple gratuita la app funciona **7 días** y después hay que 
 ## Límites de la cuenta gratuita
 
 - Tres apps instaladas así a la vez en cada iPhone.
-- Sideloadly cambia el identificador de la app al firmarla. Google Drive lo necesita: usa el que enseña la propia app en **Mi familia → Conexión**, como explica [la guía de Google Drive](google-drive.md). Con otra cuenta de Apple el identificador puede ser distinto y haría falta otro cliente en Google.
+- Sideloadly cambia el identificador de la app al firmarla. Google Drive lo necesita: usa el que enseña la propia app en **Grupos → el grupo → Conexión**, como explica [la guía de Google Drive](google-drive.md). Con otra cuenta de Apple el identificador puede ser distinto y haría falta otro cliente en Google.

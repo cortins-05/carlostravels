@@ -1,11 +1,11 @@
 # Conexión: dónde se comparten los viajes
 
-Cada familia elige una opción en **Mi familia → Conexión**. Las dos apps ofrecen las mismas.
+Cada [grupo](grupos.md) (la familia, unos amigos…) elige una opción en **Grupos → el grupo → Conexión**. Las dos apps ofrecen las mismas. Todo lo de esta página vale para cada grupo por separado: destino, cuenta, credenciales, pendientes y errores. Se sincronizan uno tras otro y el fallo de uno no para a los demás.
 
 | Opción | Qué necesita |
 |---|---|
 | **Solo en este móvil** | Nada. Es la opción inicial; no comparte ni hace copia. |
-| **Google Drive** | La cuenta de Google de la familia y un proyecto de Google Cloud |
+| **Google Drive** | La cuenta de Google del grupo y un proyecto de Google Cloud |
 | **Servidor propio** | La dirección del servidor y un código de emparejamiento |
 
 La lógica de sincronización es una sola. Cambia únicamente la implementación de `SyncTransport`.
@@ -31,6 +31,7 @@ Sirve para saber si ya se puede apagar el wifi o el móvil.
   - "Ya puedes desconectar. Todo está subido."
   - "Puedes desconectar: lo que falta seguirá cuando vuelva la red."  (si solo quedan originales, dice cuántos)
   - "Esperando wifi para 20 originales."
+- Con varios grupos la frase habla del que va peor y lo nombra: "Ya puedes desconectar" exige que todos los que comparten estén al día. Desde la página de un grupo se ve solo el suyo.
 - "Ya puedes desconectar" solo aparece con todo confirmado por el destino y sin bajadas pendientes conocidas.
 - Desconectar a medias nunca estropea nada, y la pantalla lo dice.
 - El progreso no retrocede ni inventa tiempos restantes. Si no se conoce el total, no se muestra porcentaje.
@@ -39,6 +40,7 @@ Sirve para saber si ya se puede apagar el wifi o el móvil.
 
 Permiso `drive.file`. No se usa ninguna clave de API ni secreto de cliente.
 
+- Android: cada grupo guarda qué cuenta usa y los permisos se piden siempre para esa, nunca para otra. Al conectar un grupo, Google pregunta cuál.
 - Android: se autoriza con el proyecto de Google Cloud en el que se han registrado el nombre del paquete y el SHA-1 de la firma. La app muestra ambos datos con un botón para copiarlos.
 - iOS: se introduce el **ID de cliente de iOS**, que no es secreto. Se inicia sesión en el navegador del sistema con PKCE. La app muestra su identificador de paquete real, que puede cambiar al firmarla con una cuenta gratuita.
 - El ID de cliente de iOS viajará en la invitación para no tener que escribirlo en cada iPhone (parámetro `i`, ver `docs/arquitectura.md`).
@@ -59,7 +61,7 @@ La instalación del servidor se explica en `docs/servidor.md`.
 
 - Al abrir la app, cuando vuelve la red con la app abierta, unos segundos después de cada cambio y, cada pocas horas, en segundo plano (WorkManager, con condición de red). También con «Sincronizar ahora».
 - Sin red todo funciona igual; los cambios esperan y se ve cuántos faltan.
-- Las versiones reducidas van por cualquier red. Los originales, solo por wifi salvo que se cambie en «En este móvil».
+- Las versiones reducidas van por cualquier red. Los originales, solo por wifi salvo que se cambie en la página del grupo.
 - Nada se da por subido hasta que el destino lo confirma. Lo interrumpido continúa donde iba.
 - Si el destino cambia, si cambia el `historyId` del servidor o si desaparece la carpeta de Drive, se vuelve a subir todo lo que el móvil tiene.
 - Los permisos se guardan cifrados con Android Keystore y quedan fuera de las copias de seguridad.

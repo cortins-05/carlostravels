@@ -39,7 +39,20 @@ class FakeDrive : Dispatcher(), AutoCloseable {
         var folder: Boolean = false,
         @Volatile var trashed: Boolean = false,
         val parent: String? = null,
+        /** The account whose Drive it is in. */
+        val owner: String = DEFAULT_ACCOUNT,
     )
+
+    /** Whose each token is, when a test has several accounts. */
+    val accounts = ConcurrentHashMap<String, String>()
+
+    /** The account of the request being answered. */
+    private val account = ThreadLocal.withInitial { DEFAULT_ACCOUNT }
+
+    fun accountOf(email: String): String = "token-of-$email".also {
+        validTokens += it
+        accounts[it] = email
+    }
 
     private class Session(val metadata: JsonObject, val size: Int) {
         val data = Buffer()
@@ -113,6 +126,7 @@ class FakeDrive : Dispatcher(), AutoCloseable {
             content = content,
             parent = metadata["parents"]?.jsonArray?.firstOrNull()?.jsonPrimitive?.content,
             folder = metadata["mimeType"]?.jsonPrimitive?.content == "application/vnd.google-apps.folder",
+            owner = account.get(),
         )
         // Drive's own limit for each property.
         check(item.properties.all { (it.key + it.value).toByteArray().size <= 124 })
@@ -131,8 +145,9 @@ class FakeDrive : Dispatcher(), AutoCloseable {
         }
         if (apiDisabled) return error(403, "accessNotConfigured")
         val body = request.body?.toByteArray() ?: ByteArray(0)
+        account.set(accounts[token] ?: DEFAULT_ACCOUNT)
         return when {
-            path == "/drive/v3/about" -> json("""{"user":{"emailAddress":"familia@example.org"}}""")
+            path == "/drive/v3/about" -> json("""{"user":{"emailAddress":"${account.get()}"}}""")
             path == "/drive/v3/files" && request.method == "GET" -> list(request)
             path == "/drive/v3/files" -> json(describe(create(parse(body), ByteArray(0))).toString())
             path.startsWith("/drive/v3/files/") -> one(request, path.substringAfterLast('/'), body)
@@ -155,7 +170,9 @@ class FakeDrive : Dispatcher(), AutoCloseable {
         val wanted = Regex("key='([^']*)' and value='([^']*)'").findAll(query)
             .associate { it.groupValues[1] to it.groupValues[2] }
         val found = synchronized(files) {
-            files.values.filter { file -> !gone(file) && wanted.all { file.properties[it.key] == it.value } }
+            files.values.filter { file ->
+                file.owner == account.get() && !gone(file) && wanted.all { file.properties[it.key] == it.value }
+            }
         }
         val from = request.url.queryParameter("pageToken")?.toInt() ?: 0
         val page = found.drop(from).take(pageSize)
@@ -168,7 +185,7 @@ class FakeDrive : Dispatcher(), AutoCloseable {
     }
 
     private fun one(request: RecordedRequest, id: String, body: ByteArray): MockResponse {
-        val item = files[id] ?: return error(404, "notFound")
+        val item = files[id]?.takeIf { it.owner == account.get() } ?: return error(404, "notFound")
         if (request.method == "PATCH") {
             item.trashed = parse(body)["trashed"]?.jsonPrimitive?.content == "true"
         }
@@ -221,4 +238,8 @@ class FakeDrive : Dispatcher(), AutoCloseable {
 
     /** Sessions live for a week; this is what happens afterwards. */
     fun forgetSessions() = sessions.clear()
+
+    companion object {
+        const val DEFAULT_ACCOUNT = "familia@example.org"
+    }
 }

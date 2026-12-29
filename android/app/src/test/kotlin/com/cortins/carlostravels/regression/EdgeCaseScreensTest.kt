@@ -83,10 +83,10 @@ class EdgeCaseScreensTest {
         shot("$name-bienvenida")
         type("Tu nombre", person)
         reach("Empezar").performClick()
-        await("Crear familia")
+        await("Crear un grupo")
         shot("$name-familia")
         reach("Ahora no")
-        reach("Crear familia").performClick()
+        reach("Crear un grupo").performClick()
         compose.waitForIdle()
         shot("$name-familia-crear")
     }

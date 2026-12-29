@@ -69,6 +69,8 @@
     const name = values.get("n");
     if (name === undefined || !validName(name)) return { error: "name" };
     const family = { familyId: id.toLowerCase(), familyName: name };
+    // A group of friends says so; anything else is a family.
+    if (values.get("k") === "friends") family.kind = "friends";
     if (version === "1") {
       if (values.get("t") === "drive") {
         family.drive = true;
@@ -96,9 +98,10 @@
   // Built again from the accepted values, never copied from what arrived.
   function appLink(family) {
     const common = "f=" + family.familyId + "&n=" + encode(family.familyName);
-    if (family.server) return APP + "v=2&" + common + "&s=" + encode(family.server) + "&c=" + family.code;
+    const last = family.kind === "friends" ? "&k=friends" : "";
+    if (family.server) return APP + "v=2&" + common + "&s=" + encode(family.server) + "&c=" + family.code + last;
     return APP + "v=1&" + common + (family.drive ? "&t=drive" : "")
-      + (family.iosClientId ? "&i=" + family.iosClientId : "");
+      + (family.iosClientId ? "&i=" + family.iosClientId : "") + last;
   }
 
   function show() {
@@ -111,6 +114,12 @@
     invitation.hidden = Boolean(result.error);
     error.hidden = !result.error;
     document.getElementById("familia").textContent = result.error ? "" : result.familyName;
+    const friends = result.kind === "friends";
+    for (const element of document.querySelectorAll("[data-friends]")) {
+      // The page is written for a family; the other words are next to each text.
+      element.dataset.family = element.dataset.family || element.textContent;
+      element.textContent = friends ? element.dataset.friends : element.dataset.family;
+    }
     document.getElementById("servidor").textContent = result.server ? result.server.slice("https://".length) : "";
     document.getElementById("con-servidor").hidden = !result.server;
     document.getElementById("con-drive").hidden = !result.drive;

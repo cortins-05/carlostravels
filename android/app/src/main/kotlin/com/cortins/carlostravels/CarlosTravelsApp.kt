@@ -19,7 +19,7 @@ class CarlosTravelsApp : Application() {
         // background WorkManager does it.
         process.lifecycleScope.launch {
             process.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                withContext(Dispatchers.Default) { container.connection.watch() }
+                withContext(Dispatchers.Default) { container.connections.watch() }
             }
         }
         // Pending tickets are read only while the app is on screen: leaving it cancels the work.

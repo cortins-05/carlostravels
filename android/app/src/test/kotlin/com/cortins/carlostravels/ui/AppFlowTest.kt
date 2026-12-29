@@ -48,9 +48,10 @@ class AppFlowTest {
         compose.onNodeWithText("Empezar").performScrollTo().performClick()
 
         // The first run offers the family.
-        await("Crear familia")
+        await("Crear un grupo")
+        compose.onNodeWithText("Crear un grupo").performScrollTo().performClick()
         type("Nombre de la familia", "Casa")
-        compose.onNodeWithText("Crear familia").performScrollTo().performClick()
+        compose.onNodeWithText("Crear").performScrollTo().performClick()
         await("Invitar")
         compose.onNodeWithContentDescription("Cerrar").performClick()
 

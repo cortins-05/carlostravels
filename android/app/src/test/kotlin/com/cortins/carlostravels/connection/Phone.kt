@@ -9,6 +9,7 @@ import com.cortins.carlostravels.data.Settings
 import com.cortins.carlostravels.data.TripRepository
 import com.cortins.carlostravels.data.connection.ConnectionManager
 import com.cortins.carlostravels.data.connection.ConnectionStore
+import com.cortins.carlostravels.data.connection.Connections
 import com.cortins.carlostravels.data.connection.NetworkStatus
 import com.cortins.carlostravels.data.connection.SecretStore
 import com.cortins.carlostravels.data.connection.SyncScheduler
@@ -18,6 +19,7 @@ import com.cortins.carlostravels.data.sync.TokenProvider
 import com.cortins.carlostravels.domain.Category
 import com.cortins.carlostravels.domain.EntityType
 import com.cortins.carlostravels.domain.Expense
+import com.cortins.carlostravels.domain.Group
 import com.cortins.carlostravels.domain.Member
 import com.cortins.carlostravels.domain.Note
 import com.cortins.carlostravels.domain.OriginalFile
@@ -31,6 +33,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -114,7 +117,7 @@ class Phone(
     private val driveBase: HttpUrl = "https://www.googleapis.com/".toHttpUrl(),
 ) : AutoCloseable {
     private val root = File(folder, name)
-    private val context = PhoneContext(ApplicationProvider.getApplicationContext(), "$name-${root.path.hashCode()}", root)
+    val context: Context = PhoneContext(ApplicationProvider.getApplicationContext(), "$name-${root.path.hashCode()}", root)
 
     /** How wrong this phone's clock is, in milliseconds. */
     @Volatile var clockError = 0L
@@ -125,10 +128,24 @@ class Phone(
     private lateinit var db: AppDatabase
     private lateinit var scope: CoroutineScope
     lateinit var settings: Settings
-    lateinit var store: ConnectionStore
+    lateinit var connections: Connections
     lateinit var repository: TripRepository
     lateinit var images: ImageStore
-    lateinit var connection: ConnectionManager
+
+    /** The first group, which for most tests is the only one. */
+    val family: Group? get() = settings.groups.value.firstOrNull()
+    val connection: ConnectionManager get() = connections.of(family?.id ?: "none")
+    val store: ConnectionStore get() = connection.store
+
+    /** Joins or creates a group; what was already on the phone without one is shared with it. */
+    fun saveFamily(group: Group) {
+        settings.saveGroup(group)
+        runBlocking { repository.knownTripIds() }.filter { settings.groupOf(it) == null }
+            .forEach { settings.setTripGroup(it, group.id) }
+    }
+
+    /** The permission given for each account; null is the account chosen when signing in. */
+    var accounts: (String?) -> TokenProvider = { tokens }
 
     init {
         start()
@@ -136,15 +153,14 @@ class Phone(
 
     private fun start() {
         settings = Settings(context)
-        store = ConnectionStore(context)
         db = Room.databaseBuilder(context, AppDatabase::class.java, File(root, "trips.db").apply { parentFile?.mkdirs() }.path)
             .allowMainThreadQueries()
             .build()
         repository = TripRepository(db, settings.deviceId) { System.currentTimeMillis() + clockError }
         images = ImageStore(context)
         scope = CoroutineScope(Job() + Dispatchers.Default)
-        connection = ConnectionManager(
-            repository, images, settings, store, secrets, network, scheduler, tokens, scope,
+        connections = Connections(
+            context, repository, images, settings, secrets, network, scheduler, { accounts(it) }, scope,
             deviceName = { "Phone $name" }, client = client, driveBase = driveBase, serverUrl = serverUrl,
         )
     }
@@ -159,13 +175,17 @@ class Phone(
         db.close()
     }
 
-    suspend fun trip(id: String = TRIP) {
+    suspend fun trip(id: String = TRIP, group: String? = family?.id) {
+        if (group != null && settings.groupOf(id) == null) settings.setTripGroup(id, group)
         repository.put(EntityType.TRIP, id, id, Trip("Lisboa", "2026-10-09", "2026-10-12", "EUR"))
         repository.put(EntityType.MEMBER, id, "m1", Member("Uno", "#0B5D53"))
     }
 
+    /** A note may be written here before its trip has arrived; the app cannot, this is a test. */
     suspend fun note(id: String, text: String, trip: String = TRIP) =
-        repository.put(EntityType.NOTE, trip, id, Note("m1", text, 1, "2026-10-09"))
+        family?.let { if (settings.groupOf(trip) == null && !repository.knows(trip)) settings.setTripGroup(trip, it.id) }.let {
+            repository.put(EntityType.NOTE, trip, id, Note("m1", text, 1, "2026-10-09"))
+        }
 
     suspend fun category(id: String, name: String, trip: String = TRIP) =
         repository.put(EntityType.CATEGORY, trip, id, Category(name, "label", "#0B5D53"))

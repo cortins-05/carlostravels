@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -13,15 +14,21 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import com.cortins.carlostravels.CarlosTravelsApp
 import com.cortins.carlostravels.MainActivity
 import com.cortins.carlostravels.data.Profile
-import com.cortins.carlostravels.domain.Family
+import com.cortins.carlostravels.data.connection.ConnectionState
+import com.cortins.carlostravels.data.connection.GroupStatus
+import com.cortins.carlostravels.domain.Group
+import com.cortins.carlostravels.domain.GroupKind
+import com.cortins.carlostravels.ui.groups.GroupActions
+import com.cortins.carlostravels.ui.groups.GroupScreen
+import com.cortins.carlostravels.ui.groups.GroupsActions
+import com.cortins.carlostravels.ui.groups.GroupsScreen
 import com.cortins.carlostravels.domain.Invitation
-import com.cortins.carlostravels.ui.family.FamilyActions
-import com.cortins.carlostravels.ui.family.FamilyScreen
 import com.cortins.carlostravels.ui.family.qrMatrix
 import com.cortins.carlostravels.ui.theme.CarlosTravelsTheme
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -42,18 +49,24 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "es-rES-w390dp-h844dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class FamilyScreenTest {
+class GroupScreensTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val family = Family("3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d", "Los Muñoz")
-    private val other = Family("00000000-0000-4000-8000-000000000001", "Viajeros")
-    private var joined: Family? = null
+    private val family = Group("3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d", "Los Muñoz")
+    private val friends = Group("00000000-0000-4000-8000-000000000001", "Viajeros", GroupKind.FRIENDS)
+    private var joined: Group? = null
+    private var created: Group? = null
 
-    private fun show(current: Family?, invitation: String? = null, hasTrips: Boolean = false) {
+    private fun groups(vararg groups: Group) = groups.map { GroupStatus(it, ConnectionState()) }
+
+    private fun show(current: List<GroupStatus>, invitation: String? = null, firstRun: Boolean = false) {
         compose.setContent {
             CarlosTravelsTheme {
-                FamilyScreen(current, invitation, hasTrips, FamilyActions(join = { joined = it }))
+                GroupsScreen(
+                    current, invitation, GroupsActions(join = { joined = it }, create = { created = it }),
+                    profile = Profile("Ana", "#0B5D53"), firstRun = firstRun,
+                )
             }
         }
     }
@@ -65,46 +78,49 @@ class FamilyScreenTest {
         return QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source))).text
     }
 
-    private fun shoot(name: String) = compose.onRoot().captureRoboImage("${System.getProperty("shotsDir")}/$name.png")
-
     @Test
-    fun `the QR on screen reads back as the invitation link`() {
-        show(family)
-        compose.onNodeWithText("Invitar").performClick()
-        val qr = compose.onNodeWithContentDescription("Código QR para unirse a la familia Los Muñoz")
-        assertEquals(Invitation.https(family), decode(qr.captureToImage().asAndroidBitmap()))
-        shoot("familia-invitar")
+    fun `the QR of a friends group reads back as its invitation`() {
+        compose.setContent {
+            CarlosTravelsTheme { GroupScreen(GroupStatus(friends, ConnectionState()), GroupActions()) }
+        }
+        compose.onNodeWithText("Invitar").performScrollTo().performClick()
+        val qr = compose.onNodeWithContentDescription("Código QR para unirse a Viajeros")
+        qr.performScrollTo()
+        assertEquals(Invitation.https(friends), decode(qr.captureToImage().asAndroidBitmap()))
     }
 
     @Test
-    fun `the screen says that nothing is shared yet`() {
-        show(null)
-        compose.onNodeWithText("Ahora los viajes no se comparten", substring = true).assertExists()
-        compose.onNodeWithText("Crear familia").assertExists()
-        shoot("familia-inicio")
+    fun `without groups it offers to create one, join one or go on`() {
+        show(emptyList(), firstRun = true)
+        compose.onNodeWithText("Ahora no").assertExists()
+        compose.onNodeWithText("Crear un grupo").performScrollTo().performClick()
+        compose.onNodeWithText("Amigos").performScrollTo().performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("Pandilla")
+        compose.onNodeWithText("Crear").performScrollTo().performClick()
+        assertEquals("Pandilla", created?.name)
+        assertEquals(GroupKind.FRIENDS, created?.kind)
     }
 
     @Test
-    fun `joining needs a yes and explains what happens to the trips`() {
-        show(other, Invitation.app(family), hasTrips = true)
+    fun `joining needs a yes and leaves the other groups alone`() {
+        show(groups(friends), Invitation.app(family))
         compose.onNodeWithText("¿Unirte a la familia «Los Muñoz»?").assertExists()
-        compose.onNodeWithText("No se borra nada", substring = true).assertExists()
+        compose.onNodeWithText("Tus otros grupos y sus viajes no cambian", substring = true).assertExists()
         assertNull(joined)
-        shoot("familia-unirse")
         compose.onNodeWithText("Unirme").performScrollTo().performClick()
         assertEquals(family, joined)
     }
 
     @Test
-    fun `the family one is already in changes nothing`() {
-        show(family, Invitation.https(family.copy(name = "Otro nombre")))
+    fun `the group one is already in changes nothing`() {
+        show(groups(family), Invitation.https(family.copy(name = "Otro nombre")))
         compose.onNodeWithText("Ya estás en la familia «Los Muñoz»", substring = true).assertExists()
         assertEquals(0, compose.onAllNodesWithText("Unirme").fetchSemanticsNodes().size)
     }
 
     @Test
     fun `a hostile link is refused with a reason`() {
-        show(null, "carlostravels://unirse?v=1&f=x&n=Casa")
+        show(emptyList(), "carlostravels://unirse?v=1&f=x&n=Casa")
         compose.onNodeWithText("incompleta o dañada", substring = true).assertExists()
         assertEquals(0, compose.onAllNodesWithText("Unirme").fetchSemanticsNodes().size)
     }
@@ -137,7 +153,7 @@ class InvitationIntentTest {
         Robolectric.buildActivity(MainActivity::class.java, intent).use { activity ->
             activity.setup()
             assertEquals(link, context.container.invitation.value)
-            assertNull(context.container.settings.family.value)
+            assertNull(context.container.settings.groups.value.firstOrNull())
         }
     }
 

@@ -6,7 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.cortins.carlostravels.data.db.AppDatabase
 import com.cortins.carlostravels.domain.EntityType
 import com.cortins.carlostravels.domain.Expense
-import com.cortins.carlostravels.domain.Family
+import com.cortins.carlostravels.domain.Group
 import com.cortins.carlostravels.domain.Member
 import com.cortins.carlostravels.domain.Note
 import com.cortins.carlostravels.domain.OriginalFile
@@ -108,13 +108,13 @@ class PersistenceTest {
     fun `the settings of the phone survive a restart`() {
         val first = Settings(context)
         first.saveProfile(Profile("Ana", "#0B5D53"))
-        first.saveFamily(Family("3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d", "Los Muñoz"))
+        first.saveGroup(Group("3f2b8c1a-9d4e-4a6b-8c2f-1e5d7a9b0c3d", "Los Muñoz"))
         first.setMyMember("t", "m2")
 
         val second = Settings(context)
         assertEquals(first.deviceId, second.deviceId)
         assertEquals(Profile("Ana", "#0B5D53"), second.profile.value)
-        assertEquals("Los Muñoz", second.family.value?.name)
+        assertEquals("Los Muñoz", second.groups.value.single().name)
         assertEquals("m2", second.myMember("t", listOf("m1" to "Ana", "m2" to "Otra")))
         // The stored member was removed: fall back to the one with my name.
         assertEquals("m1", second.myMember("t", listOf("m3" to "Zoe", "m1" to "ana")))

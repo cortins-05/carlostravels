@@ -62,7 +62,7 @@ class AppRegressionTest {
     private fun start() {
         type("Tu nombre", "Ana")
         compose.onNodeWithText("Empezar").performScrollTo().performClick()
-        await("Crear familia")
+        await("Crear un grupo")
     }
 
     private fun newTrip() {
@@ -106,8 +106,8 @@ class AppRegressionTest {
         compose.onNodeWithText("Ahora no").performScrollTo().performClick()
         await("Nuevo viaje")
         compose.waitForIdle()
-        compose.onNodeWithText("Mi familia").performClick()
-        await("Crear familia")
+        compose.onNodeWithText("Grupos").performClick()
+        await("Crear un grupo")
         doubleTapClose()
         await("Vuestros viajes")
     }

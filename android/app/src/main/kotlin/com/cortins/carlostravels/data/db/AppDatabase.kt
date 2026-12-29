@@ -56,8 +56,23 @@ interface AppDao {
     @Query("UPDATE events SET outbox = 0 WHERE id IN (:ids)")
     suspend fun markSent(ids: List<String>)
 
-    @Query("UPDATE events SET outbox = 1")
-    suspend fun requeueAll()
+    @Query("UPDATE events SET outbox = 1 WHERE tripId IN (:tripIds)")
+    suspend fun requeue(tripIds: List<String>)
+
+    @Query("SELECT DISTINCT tripId FROM events")
+    suspend fun tripIds(): List<String>
+
+    @Query("SELECT COUNT(*) FROM events WHERE tripId = :tripId")
+    suspend fun eventsOfTrip(tripId: String): Int
+
+    @Query("DELETE FROM events WHERE tripId IN (:tripIds)")
+    suspend fun eraseEvents(tripIds: List<String>)
+
+    @Query("DELETE FROM entities WHERE tripId IN (:tripIds)")
+    suspend fun eraseEntities(tripIds: List<String>)
+
+    @Query("DELETE FROM meta WHERE `key` LIKE :prefix || '%'")
+    suspend fun eraseMeta(prefix: String)
 
     /** Every change ever written, tombstones and overwritten values included, a page at a time. */
     @Query("SELECT data FROM events ORDER BY id LIMIT :limit OFFSET :offset")

@@ -519,7 +519,7 @@ private fun EditorContent(
                     near = near,
                     onViewOriginal = { open("${Editor.ORIGINAL}:${record.id}") },
                     onSaveOriginal = { container.saveOriginal(photo) },
-                    onFetchOriginal = if (container.connectionStore.kind == Kind.LOCAL) null else {
+                    onFetchOriginal = if (container.connections.ofTrip(tripId)?.store?.kind.let { it == null || it == Kind.LOCAL }) null else {
                         { container.fetchOriginal(photo) }
                     },
                     onSave = { save(lands = it.day.takeIf { day -> day != photo.day }) { container.repository.put(EntityType.PHOTO, tripId, record.id, it) } },

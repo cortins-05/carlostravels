@@ -38,7 +38,8 @@ import com.cortins.carlostravels.data.connection.Kind
 import com.cortins.carlostravels.data.connection.WizardProgress
 import com.cortins.carlostravels.data.sync.Problem
 import com.cortins.carlostravels.data.sync.ServerDevice
-import com.cortins.carlostravels.domain.Family
+import com.cortins.carlostravels.domain.Group
+import com.cortins.carlostravels.domain.GroupKind
 import com.cortins.carlostravels.domain.ServerAddress
 import com.cortins.carlostravels.ui.components.AppIcons
 import com.cortins.carlostravels.ui.components.ConfirmDialog
@@ -71,7 +72,7 @@ data class Busy(
     /** "Probar conexión" found nothing wrong. */
     val tested: Boolean = false,
     /** Families found in the Drive that has just been signed into. */
-    val families: List<Family>? = null,
+    val families: List<Group>? = null,
     val devices: List<ServerDevice>? = null,
     val missingOriginals: Int = 0,
     val downloading: Pair<Int, Int>? = null,
@@ -95,7 +96,7 @@ class ConnectionActions(
     val copy: (String) -> Unit = {},
     val signIn: () -> Unit = {},
     val otherAccount: () -> Unit = {},
-    val useFamily: (Family) -> Unit = {},
+    val useFamily: (Group) -> Unit = {},
     val progress: () -> Unit = {},
     val saveIosClient: (String) -> Unit = {},
     val checkAddress: (String) -> Unit = {},
@@ -132,7 +133,7 @@ fun ConnectionScreen(
     state: ConnectionState,
     page: Page,
     busy: Busy,
-    family: Family?,
+    family: Group?,
     saved: WizardProgress?,
     identity: AppIdentity,
     actions: ConnectionActions,
@@ -197,7 +198,7 @@ fun ConnectionScreen(
 
 @Composable
 private fun Title(text: Int) {
-    Text(stringResource(text), style = Type.heading(24), modifier = Modifier.semantics { heading() })
+    Text(words(text), style = Type.heading(24), modifier = Modifier.semantics { heading() })
 }
 
 @Composable
@@ -224,7 +225,7 @@ private fun Choose(state: ConnectionState, saved: WizardProgress?, actions: Conn
     options.forEachIndexed { index, (kind, title, text) ->
         NotebookCard(tape = kind == state.kind, rotation = if (index % 2 == 0) -0.7f else 0.7f, onClick = { actions.choose(kind) }) {
             Text(stringResource(title), style = Type.heading(20), color = Theme.colors.tealAccent)
-            Text(stringResource(text), style = Type.body, color = Theme.colors.ink)
+            Text(words(text), style = Type.body, color = Theme.colors.ink)
             if (kind == state.kind) {
                 Text(stringResource(R.string.connection_current), style = Type.hand(20), color = Theme.colors.berryAccent)
             }
@@ -243,7 +244,7 @@ private fun Status(state: ConnectionState, busy: Busy, actions: ConnectionAction
     state.problem?.let {
         NotebookCard(color = Theme.colors.sun, rotation = 0.6f) { Text(problemText(it), style = Type.body, color = Theme.colors.onSun) }
     }
-    if (state.needsUpdate) Text(stringResource(R.string.status_update), style = Type.bold, color = Theme.colors.berryAccent)
+    if (state.needsUpdate) Text(words(R.string.status_update), style = Type.bold, color = Theme.colors.berryAccent)
     PrimaryButton(
         stringResource(R.string.sync_now), actions.sync, Modifier.fillMaxWidth(), enabled = !state.syncing,
     )
@@ -261,7 +262,7 @@ private fun Status(state: ConnectionState, busy: Busy, actions: ConnectionAction
             SecondaryButton(stringResource(R.string.devices_load), actions.loadDevices, Modifier.fillMaxWidth())
         } else {
             NotebookCard {
-                Text(stringResource(R.string.devices_title), style = Type.heading(18))
+                Text(words(R.string.devices_title), style = Type.heading(18))
                 devices.forEach { device ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val name = when {
@@ -367,7 +368,7 @@ private fun StepHeader(step: Int, total: Int, title: Int) {
 private fun DriveStep(
     progress: WizardProgress,
     busy: Busy,
-    family: Family?,
+    family: Group?,
     identity: AppIdentity,
     actions: ConnectionActions,
 ) {
@@ -378,12 +379,13 @@ private fun DriveStep(
     if (step == 0) {
         Title(R.string.drive_question)
         NotebookCard(color = Theme.colors.sun, tape = true, rotation = -1f) {
-            Text(stringResource(R.string.drive_question_note), style = Type.hand(22), color = Theme.colors.onSun)
+            Text(words(R.string.drive_question_note), style = Type.hand(22), color = Theme.colors.onSun)
         }
         PrimaryButton(
             stringResource(R.string.drive_question_yes), { go(DRIVE_SIGN_IN_STEP, true) }, Modifier.fillMaxWidth(),
         )
         SecondaryButton(stringResource(R.string.drive_question_no), { go(1, false) }, Modifier.fillMaxWidth())
+        FriendsWarning()
         return
     }
     if (step == DRIVE_SIGN_IN_STEP) {
@@ -393,7 +395,7 @@ private fun DriveStep(
     val current = googleSteps[step - 1]
     StepHeader(step, DRIVE_SIGN_IN_STEP, current.title)
     NotebookCard(tape = true, rotation = if (step % 2 == 0) 0.6f else -0.6f) {
-        Text(stringResource(current.text), style = Type.body, color = Theme.colors.ink)
+        Text(words(current.text), style = Type.body, color = Theme.colors.ink)
     }
     if (current.link == Links.CLIENTS) {
         Copyable(R.string.drive_package, identity.packageName, actions)
@@ -417,7 +419,7 @@ private fun Copyable(label: Int, value: String?, actions: ConnectionActions) {
 }
 
 @Composable
-private fun SignIn(busy: Busy, family: Family?, actions: ConnectionActions) {
+private fun SignIn(busy: Busy, family: Group?, actions: ConnectionActions) {
     val found = busy.families
     if (found != null && found.isNotEmpty()) {
         Title(R.string.drive_pick_title)
@@ -438,12 +440,20 @@ private fun SignIn(busy: Busy, family: Family?, actions: ConnectionActions) {
     NotebookCard(tape = true, rotation = 0.6f) {
         Text(stringResource(R.string.drive_signin_text), style = Type.body, color = Theme.colors.ink)
     }
-    // An empty Drive and no family: there is no name to save things under.
-    if (found != null && family == null) Text(stringResource(R.string.drive_need_family), style = Type.bold)
+    FriendsWarning()
     Trouble(busy)
     PrimaryButton(
         stringResource(R.string.drive_signin), actions.signIn, Modifier.fillMaxWidth(), enabled = !busy.working,
     )
+}
+
+/** Friends share one Google account, so it is better one made for them. */
+@Composable
+private fun FriendsWarning() {
+    if (LocalGroupKind.current != GroupKind.FRIENDS) return
+    NotebookCard(color = Theme.colors.sun, rotation = 0.5f) {
+        Text(stringResource(R.string.drive_friends_warning), style = Type.body, color = Theme.colors.onSun)
+    }
 }
 
 @Composable

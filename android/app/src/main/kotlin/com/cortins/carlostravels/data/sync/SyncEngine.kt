@@ -8,6 +8,7 @@ import com.cortins.carlostravels.domain.EntityType
 import com.cortins.carlostravels.domain.Event
 import com.cortins.carlostravels.domain.EventCodec
 import com.cortins.carlostravels.domain.OriginalFile
+import com.cortins.carlostravels.domain.TripState
 import java.io.File
 import java.io.RandomAccessFile
 import kotlinx.coroutines.withContext
@@ -23,6 +24,26 @@ data class SyncReport(
     val problem: Problem? = null,
 )
 
+/** What of this phone belongs to one mailbox. Nothing else is sent there or taken from it. */
+interface TripScope {
+    /** Before every note this mailbox leaves in the database. */
+    val namespace: String
+
+    fun owns(tripId: String): Boolean
+
+    /** Whether a change arriving from this mailbox about this trip may be applied. */
+    suspend fun accept(tripId: String): Boolean
+}
+
+/** For a phone with a single mailbox. */
+object WholePhone : TripScope {
+    override val namespace = ""
+
+    override fun owns(tripId: String) = true
+
+    override suspend fun accept(tripId: String) = true
+}
+
 /**
  * One device's side of the mailbox. Every step is recorded only once the mailbox has confirmed
  * it, so a run cut at any point is simply run again.
@@ -37,23 +58,24 @@ class SyncEngine(
     private val originalFile: (mediaId: String, ext: String) -> File,
     private val destination: String = "",
     private val tracker: SyncTracker = SyncTracker(),
+    private val scope: TripScope = WholePhone,
 ) {
     /** Takes note of a new destination. Needs no network. */
     suspend fun prepare() {
-        if (destination.isEmpty() || repository.meta(DESTINATION) == destination) return
+        if (destination.isEmpty() || meta(DESTINATION) == destination) return
         forgetUploads()
-        repository.setMeta(HISTORY, "")
-        repository.setMeta(DESTINATION, destination)
+        setMeta(HISTORY, "")
+        setMeta(DESTINATION, destination)
     }
 
     /** Originals go last, and only when [originals] allows it (by default, on Wi-Fi). */
     suspend fun sync(originals: Boolean = false): SyncReport {
         prepare()
-        val known = repository.meta(HISTORY)?.takeIf { it.isNotEmpty() }
+        val known = meta(HISTORY)?.takeIf { it.isNotEmpty() }
         val history = transport.history(known)
         if (history != null && history != known) {
             if (known != null) forgetUploads()
-            repository.setMeta(HISTORY, history)
+            setMeta(HISTORY, history)
         }
         return try {
             run(originals)
@@ -63,16 +85,51 @@ class SyncEngine(
         }
     }
 
+    private suspend fun meta(name: String) = repository.meta(scope.namespace + name)
+
+    private suspend fun setMeta(name: String, value: String) = repository.setMeta(scope.namespace + name, value)
+
     private suspend fun forgetUploads() {
-        repository.requeueAll()
+        repository.requeue(repository.knownTripIds().filter(scope::owns))
         // Markers carry the epoch, so the old ones simply stop counting.
-        repository.setMeta(EPOCH, (epoch() + 1).toString())
-        repository.setMeta(CURSOR, "")
+        setMeta(EPOCH, (epoch() + 1).toString())
+        setMeta(CURSOR, "")
     }
 
-    private suspend fun epoch(): Int = repository.meta(EPOCH)?.toInt() ?: 0
+    private suspend fun epoch(): Int = meta(EPOCH)?.toInt() ?: 0
 
     private suspend fun prefix(): String = epoch().let { if (it == 0) "" else "$it:" }
+
+    private suspend fun outbox(): List<Event> = repository.outbox().filter { scope.owns(it.tripId) }
+
+    private suspend fun trips() = repository.tripList().filter { scope.owns(it.id) }
+
+    /**
+     * Pictures of trips outside this mailbox. A change that names one of them does not make it
+     * travel here, nor lets anything from here take its place.
+     */
+    private suspend fun foreignMedia(): Set<String> {
+        val foreign = HashSet<String>()
+        for (trip in repository.tripList()) {
+            if (scope.owns(trip.id)) continue
+            val state = repository.tripStateNow(trip.id) ?: continue
+            state.photos.forEach { foreign += it.value.mediaId }
+            state.receipts.forEach { foreign += it.value.mediaId }
+        }
+        return foreign
+    }
+
+    /** The trips of this mailbox with the pictures and tickets that may travel through it. */
+    private suspend fun states(): List<TripState> {
+        val foreign = foreignMedia()
+        return trips().mapNotNull { trip ->
+            val state = repository.tripStateNow(trip.id) ?: return@mapNotNull null
+            state.copy(
+                photos = state.photos.filter { it.value.mediaId !in foreign },
+                receipts = state.receipts.filter { it.value.mediaId !in foreign },
+            )
+        }
+    }
 
     private suspend fun run(originals: Boolean): SyncReport {
         val prefix = prefix()
@@ -88,7 +145,7 @@ class SyncEngine(
             if (repository.meta(key) != null) return true
             return when (val result = EventCodec.decodeBatch(read())) {
                 // Events from the future keep the batch unmarked: it is read again later.
-                is BatchDecodeResult.Ok -> (repository.applyRemote(result.batch.events) == 0).also {
+                is BatchDecodeResult.Ok -> (repository.applyRemote(result.batch.events.filter { scope.accept(it.tripId) }, scope::owns) == 0).also {
                     if (!it) early = true
                     if (it) {
                         repository.setMeta(key, "1")
@@ -104,9 +161,10 @@ class SyncEngine(
             }
         }
 
-        var page = transport.pull(repository.meta(CURSOR).orEmpty())
+        var page = transport.pull(meta(CURSOR).orEmpty())
         if (page == null) {
-            for (tripId in transport.trips()) {
+            // A folder of a trip from somewhere else is not even read.
+            for (tripId in transport.trips().filter { scope.accept(it) }) {
                 for (ref in transport.batches(tripId).sortedBy { it.name }) {
                     take(ref) { transport.readBatch(ref) }
                 }
@@ -116,7 +174,7 @@ class SyncEngine(
             while (page != null) {
                 for ((ref, content) in page.batches) if (!take(ref) { content }) complete = false
                 // Never moved past a batch that still has to be read.
-                if (complete) repository.setMeta(CURSOR, page.cursor)
+                if (complete) setMeta(CURSOR, page.cursor)
                 page = if (page.more) transport.pull(page.cursor) else null
             }
         }
@@ -133,14 +191,15 @@ class SyncEngine(
         var sent = 0
         var problem: Problem? = null
         val limit = transport.maxBatchBytes()
-        for ((tripId, events) in repository.outbox().groupBy { it.tripId }) {
+        val foreign = foreignMedia()
+        for ((tripId, events) in outbox().groupBy { it.tripId }) {
             val (chunks, oversized) = chunks(events, limit)
             if (oversized) problem = Problem.TOO_LARGE
             for (chunk in chunks) {
                 // Media first: whoever reads the batch should find the files.
                 for (event in chunk) {
                     val mediaId = (event.data["mediaId"] as? JsonPrimitive)?.contentOrNull ?: continue
-                    sendMedia(prefix, tripId, mediaId)
+                    if (mediaId !in foreign) sendMedia(prefix, tripId, mediaId)
                 }
                 val ref = writeBatch(tripId, chunk)
                 // Our own batches are never read back.
@@ -209,17 +268,16 @@ class SyncEngine(
 
     /** Pictures the mailbox does not have yet although no event is waiting for them. */
     private suspend fun uploadMedia(prefix: String) {
-        for (trip in repository.tripList()) {
-            val state = repository.tripStateNow(trip.id) ?: continue
+        for (state in states()) {
             for (mediaId in state.photos.map { it.value.mediaId } + state.receipts.map { it.value.mediaId }) {
-                sendMedia(prefix, trip.id, mediaId)
+                sendMedia(prefix, state.trip.id, mediaId)
             }
         }
     }
 
     private suspend fun downloadMissingMedia(prefix: String) {
-        for (trip in repository.tripList()) {
-            val state = repository.tripStateNow(trip.id) ?: continue
+        for (state in states()) {
+            val trip = state.trip
             val wanted = state.photos.map { it.value.mediaId } + state.receipts.map { it.value.mediaId }
             for (mediaId in wanted) {
                 val file = mediaFile(mediaId)
@@ -255,8 +313,8 @@ class SyncEngine(
 
     private suspend fun uploadOriginals(prefix: String): Problem? {
         var problem: Problem? = null
-        for (trip in repository.tripList()) {
-            val state = repository.tripStateNow(trip.id) ?: continue
+        for (state in states()) {
+            val trip = state.trip
             for (photo in state.photos) {
                 val original = photo.value.original ?: continue
                 val mediaId = photo.value.mediaId
@@ -314,10 +372,10 @@ class SyncEngine(
     suspend fun pending(): Int {
         val prefix = prefix()
         // An entity is its trip, type and id: the built in categories repeat ids in every trip.
-        val things = repository.outbox().mapTo(mutableSetOf()) { Triple(it.tripId, it.entity, it.entityId) }
+        val things = outbox().mapTo(mutableSetOf()) { Triple(it.tripId, it.entity, it.entityId) }
         var count = things.size
-        for (trip in repository.tripList()) {
-            val state = repository.tripStateNow(trip.id) ?: continue
+        for (state in states()) {
+            val trip = state.trip
             for (photo in state.photos) {
                 val original = photo.value.original ?: continue
                 val mediaId = photo.value.mediaId
@@ -334,9 +392,9 @@ class SyncEngine(
     /** Everything known to be still to travel, both ways. Needs no network; call [prepare] first. */
     suspend fun remaining(): List<Item> {
         val prefix = prefix()
-        val items = repository.outbox().map { Item(true, Load.CHANGES, changeKey(it)) }.distinct().toMutableList()
-        for (trip in repository.tripList()) {
-            val state = repository.tripStateNow(trip.id) ?: continue
+        val items = outbox().map { Item(true, Load.CHANGES, changeKey(it)) }.distinct().toMutableList()
+        for (state in states()) {
+            val trip = state.trip
             for (mediaId in state.photos.map { it.value.mediaId } + state.receipts.map { it.value.mediaId }) {
                 val file = mediaFile(mediaId)
                 val item = "${trip.id}/$mediaId"
@@ -359,11 +417,13 @@ class SyncEngine(
 
     private fun changeKey(event: Event) = "${event.tripId}/${event.entity}/${event.entityId}"
 
-    private fun appliedKey(prefix: String, ref: BatchRef) = "applied:$prefix${ref.tripId}/${ref.name}"
+    private fun appliedKey(prefix: String, ref: BatchRef) = "${scope.namespace}applied:$prefix${ref.tripId}/${ref.name}"
 
-    private fun mediaKey(prefix: String, tripId: String, mediaId: String) = "up:${prefix}m:$tripId/$mediaId"
+    private fun mediaKey(prefix: String, tripId: String, mediaId: String) =
+        "${scope.namespace}up:${prefix}m:$tripId/$mediaId"
 
-    private fun originalKey(prefix: String, tripId: String, mediaId: String) = "up:${prefix}o:$tripId/$mediaId"
+    private fun originalKey(prefix: String, tripId: String, mediaId: String) =
+        "${scope.namespace}up:${prefix}o:$tripId/$mediaId"
 
     private companion object {
         const val SEQ = "batchSeq"

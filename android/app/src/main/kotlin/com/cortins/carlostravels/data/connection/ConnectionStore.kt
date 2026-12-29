@@ -18,9 +18,57 @@ enum class Kind { LOCAL, DRIVE, SERVER }
 /** A wizard left halfway, so that it opens where it was. Codes and tokens are never here. */
 data class WizardProgress(val kind: Kind, val step: Int, val address: String = "", val haveProject: Boolean = false)
 
-/** Everything about the connection that is not secret. Each phone's own; never synchronised. */
-class ConnectionStore(context: Context) {
-    private val prefs = context.getSharedPreferences("connection", Context.MODE_PRIVATE)
+/** The iOS client of the app's Google project, which goes in Drive invitations. It serves every group. */
+class AppGoogleProject(context: Context) {
+    private val prefs = context.getSharedPreferences(LEGACY, Context.MODE_PRIVATE)
+
+    var iosClientId: String?
+        get() = prefs.getString(IOS_CLIENT, null)
+        set(value) = prefs.edit { putString(IOS_CLIENT, value) }
+
+    private companion object {
+        const val IOS_CLIENT = "iosClient"
+    }
+}
+
+/** Up to 0.2.0 the connection was one; the iOS client stays in its file. */
+private const val LEGACY = "connection"
+
+private fun fileOf(groupId: String) = "connection-$groupId"
+
+/** Moves the single connection of 0.2.0 to the group made of its family. Safe to repeat. */
+fun convertConnection(context: Context, groupId: String, secrets: SecretStore) {
+    val old = context.getSharedPreferences(LEGACY, Context.MODE_PRIVATE)
+    val all = old.all
+    if ("kind" in all) {
+        context.getSharedPreferences(fileOf(groupId), Context.MODE_PRIVATE).edit(commit = true) {
+            for ((key, value) in all) {
+                if (key.startsWith("iosClient")) continue
+                when (value) {
+                    is String -> putString(key, value)
+                    is Boolean -> putBoolean(key, value)
+                    is Long -> putLong(key, value)
+                    is Int -> putInt(key, value)
+                }
+            }
+        }
+    }
+    val iosClient = all["iosClient:$groupId"] as? String
+    old.edit(commit = true) {
+        clear()
+        if (iosClient != null) putString("iosClient", iosClient)
+    }
+    secrets.read("serverToken")?.let {
+        secrets.write(tokenName(groupId), it)
+        secrets.write("serverToken", null)
+    }
+}
+
+fun tokenName(groupId: String) = "serverToken:$groupId"
+
+/** Everything about one group's connection that is not secret. Each phone's own; never synchronised. */
+class ConnectionStore(context: Context, val groupId: String) {
+    private val prefs = context.getSharedPreferences(fileOf(groupId), Context.MODE_PRIVATE)
 
     var kind: Kind
         get() = prefs.getString(KIND, null)?.let { name -> Kind.entries.firstOrNull { it.name == name } } ?: Kind.LOCAL
@@ -28,21 +76,13 @@ class ConnectionStore(context: Context) {
 
     val server: String? get() = prefs.getString(SERVER, null)
 
-    /** The family the connection was made for. */
-    val familyId: String? get() = prefs.getString(FAMILY, null)
-
     var account: String?
         get() = prefs.getString(ACCOUNT, null)
         set(value) = prefs.edit { putString(ACCOUNT, value) }
 
-    /** The iOS client of a family's Google project; it goes in the invitations. */
-    fun iosClientId(familyId: String): String? = prefs.getString("$IOS_CLIENT:$familyId", null)
-
-    fun setIosClientId(familyId: String, value: String) = prefs.edit { putString("$IOS_CLIENT:$familyId", value) }
-
     /** Switches in one write, so that a process death leaves either the old or the new. */
-    fun use(kind: Kind, familyId: String?, server: String? = null) = prefs.edit(commit = true) {
-        putString(KIND, kind.name).putString(FAMILY, familyId).putString(SERVER, server)
+    fun use(kind: Kind, server: String? = null) = prefs.edit(commit = true) {
+        putString(KIND, kind.name).putString(SERVER, server)
         remove(LAST_SYNC).remove(PROBLEM).remove(USED).remove(QUOTA).remove(UPDATE)
     }
 
@@ -85,11 +125,12 @@ class ConnectionStore(context: Context) {
             putBoolean(WIZARD_PROJECT, value?.haveProject == true)
         }
 
+    /** When the group is left. */
+    fun clear() = prefs.edit(commit = true) { clear() }
+
     private companion object {
-        const val IOS_CLIENT = "iosClient"
         const val KIND = "kind"
         const val SERVER = "server"
-        const val FAMILY = "familyId"
         const val ACCOUNT = "account"
         const val WIFI_ONLY = "originalsOnWifiOnly"
         const val LAST_SYNC = "lastSync"

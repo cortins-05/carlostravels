@@ -3,9 +3,18 @@ package com.cortins.carlostravels.domain
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
+import kotlinx.serialization.Serializable
 
-/** A group of phones that will share their trips. */
-data class Family(val id: String, val name: String)
+/** Only changes words and icons. */
+@Serializable
+enum class GroupKind { FAMILY, FRIENDS }
+
+/**
+ * A group of phones that share their trips. In everything shared its id and name are still
+ * called familyId and familyName.
+ */
+@Serializable
+data class Group(val id: String, val name: String, val kind: GroupKind = GroupKind.FAMILY)
 
 /** The family's own server and a single use code to pair with it. */
 data class ServerInvitation(val url: String, val code: String)
@@ -26,7 +35,7 @@ object Invitation {
     sealed interface Result {
         /** [server] comes in version 2; [drive] says the family shares through Google Drive. */
         data class Ok(
-            val family: Family,
+            val family: Group,
             val server: ServerInvitation? = null,
             val drive: Boolean = false,
             /** With [drive], what an iPhone needs to sign in. Not a secret. */
@@ -56,7 +65,8 @@ object Invitation {
         if (version != "1" && version != "2") return reject(Error.VERSION)
         val id = values["f"]?.takeIf { uuid.matches(it) } ?: return reject(Error.FAMILY_ID)
         val name = values["n"]?.takeIf(::isValidName) ?: return reject(Error.NAME)
-        val family = Family(id.lowercase(), name)
+        val kind = if (values["k"] == "friends") GroupKind.FRIENDS else GroupKind.FAMILY
+        val family = Group(id.lowercase(), name, kind)
         if (version == "1") {
             val drive = values["t"] == "drive"
             // A malformed one is ignored: the family can still be joined.
@@ -69,7 +79,7 @@ object Invitation {
 
     /** The link for the QR code and for sharing. */
     fun https(
-        family: Family,
+        family: Group,
         server: ServerInvitation? = null,
         drive: Boolean = false,
         iosClientId: String? = null,
@@ -77,7 +87,7 @@ object Invitation {
 
     /** The link that opens the app. */
     fun app(
-        family: Family,
+        family: Group,
         server: ServerInvitation? = null,
         drive: Boolean = false,
         iosClientId: String? = null,
@@ -105,14 +115,16 @@ object Invitation {
 
     private fun reject(error: Error) = Result.Rejected(error)
 
-    private fun query(family: Family, server: ServerInvitation?, drive: Boolean, iosClientId: String?): String {
+    private fun query(family: Group, server: ServerInvitation?, drive: Boolean, iosClientId: String?): String {
         val common = "f=${family.id}&n=${encode(family.name)}"
-        return when {
+        val link = when {
             server != null -> "v=2&$common&s=${encode(server.url)}&c=${server.code}"
             drive -> "v=1&$common&t=drive" +
                 iosClientId?.takeIf(::isIosClientId)?.let { "&i=$it" }.orEmpty()
             else -> "v=1&$common"
         }
+        // Always last, and only for friends: without it, a group is a family.
+        return if (family.kind == GroupKind.FRIENDS) "$link&k=friends" else link
     }
 
     private fun encode(text: String) = buildString {

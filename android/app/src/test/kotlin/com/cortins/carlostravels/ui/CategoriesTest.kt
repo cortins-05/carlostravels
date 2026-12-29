@@ -80,9 +80,10 @@ class CategoryFlowTest {
     fun `created with its expense, put away and brought back, and copied to the next trip`() {
         type("Tu nombre", "Ana")
         tap("Empezar")
-        await("Crear familia")
+        await("Crear un grupo")
+        tap("Crear un grupo")
         type("Nombre de la familia", "Casa")
-        tap("Crear familia")
+        tap("Crear")
         await("Invitar")
         compose.onNodeWithContentDescription("Cerrar").performClick()
         await("Nuevo viaje")
