@@ -17,6 +17,9 @@ public struct Totals: Sendable, Hashable {
     public var transfers: [Transfer]
     /// Amount per person when every expense is shared by the whole group, otherwise nil.
     public var perPersonMinor: Int64?
+    /// What each person consumed, and the total of each category. Both add up to the total.
+    public var consumedByMember: [String: Int64]
+    public var byCategory: [String: Int64]
 }
 
 public enum Ledger {
@@ -51,13 +54,39 @@ public enum Ledger {
         return amount
     }
 
+    /// What each participant consumed of an expense, in the trip's currency. Nil when the expense
+    /// does not count: no participants or no usable rate.
+    public static func shares(_ expense: Expense, baseCurrency: String) -> [String: Int64]? {
+        guard !expense.participantIds.isEmpty, let total = baseAmount(expense, baseCurrency: baseCurrency)
+        else { return nil }
+        guard let items = Itemization.lines(of: expense) else { return split(total, among: expense.participantIds) }
+        let weights = Itemization.weights(
+            total: expense.amountMinor, items: items, participantIds: expense.participantIds)
+        // Absurd figures from another phone: as if there were no breakdown.
+        return Itemization.apportion(total, weights: weights) ?? split(total, among: expense.participantIds)
+    }
+
+    /// The same total by category. "Sin desglosar" belongs to the category of the expense.
+    private static func categories(_ expense: Expense, total: Int64) -> [String: Int64] {
+        let own = Itemization.category(expense.category)
+        guard let items = Itemization.lines(of: expense) else { return [own: total] }
+        var weights: [String: Int64] = [:]
+        for item in items {
+            weights[Itemization.category(item.category ?? expense.category), default: 0] += item.amountMinor
+        }
+        weights[own, default: 0] += Itemization.unitemized(expense) ?? 0
+        return Itemization.apportion(total, weights: weights.mapValues { Wide($0) }) ?? [own: total]
+    }
+
     /// Positive means the group owes this member; the balances always add up to zero.
     public static func balances(_ expenses: [Expense], baseCurrency: String) -> [String: Int64] {
         var result: [String: Int64] = [:]
-        for expense in expenses where !expense.participantIds.isEmpty {
-            guard let total = baseAmount(expense, baseCurrency: baseCurrency) else { continue }
+        for expense in expenses {
+            guard let total = baseAmount(expense, baseCurrency: baseCurrency),
+                  let shares = shares(expense, baseCurrency: baseCurrency)
+            else { continue }
             result[expense.payerId, default: 0] += total
-            for (id, share) in split(total, among: expense.participantIds) {
+            for (id, share) in shares {
                 result[id, default: 0] -= share
             }
         }
@@ -90,17 +119,24 @@ public enum Ledger {
         var total: Int64 = 0
         var paid: [String: Int64] = [:]
         var counted: [Expense] = []
+        var consumed: [String: Int64] = [:]
+        var byCategory: [String: Int64] = [:]
         for expense in expenses where !expense.participantIds.isEmpty {
             guard let amount = baseAmount(expense, baseCurrency: baseCurrency) else { continue }
             counted.append(expense)
             total += amount
             paid[expense.payerId, default: 0] += amount
+            for (id, share) in shares(expense, baseCurrency: baseCurrency) ?? [:] { consumed[id, default: 0] += share }
+            for (category, part) in categories(expense, total: amount) { byCategory[category, default: 0] += part }
         }
         let balances = balances(counted, baseCurrency: baseCurrency)
         let everyone = Set(memberIds)
-        let shared = !everyone.isEmpty && counted.allSatisfy { Set($0.participantIds) == everyone }
+        let shared = !everyone.isEmpty && counted.allSatisfy {
+            Set($0.participantIds) == everyone && !Itemization.restricts($0)
+        }
         return Totals(
             totalMinor: total, paidByMember: paid, balances: balances, transfers: settle(balances),
-            perPersonMinor: shared && !counted.isEmpty ? total / Int64(everyone.count) : nil)
+            perPersonMinor: shared && !counted.isEmpty ? total / Int64(everyone.count) : nil,
+            consumedByMember: consumed, byCategory: byCategory.filter { $0.value != 0 })
     }
 }

@@ -29,6 +29,7 @@ struct ExpenseForm: View {
     struct Fields: Equatable {
         var title, amount, currency, rate, category, day, payerId: String
         var participants: Set<String>
+        var items: [ExpenseItem]
     }
 
     let draft: ExpenseDraft
@@ -41,6 +42,8 @@ struct ExpenseForm: View {
     @State var day = ""
     @State var payerId = ""
     @State var participants: Set<String> = []
+    @State var items: [ExpenseItem] = []
+    @State var showingBreakdown = false
     @State var loaded = false
     /// The fields as the form opened.
     @State var initial: Fields?
@@ -57,7 +60,7 @@ struct ExpenseForm: View {
     var fields: Fields {
         Fields(
             title: title, amount: amount, currency: currency, rate: rate, category: category, day: day,
-            payerId: payerId, participants: participants)
+            payerId: payerId, participants: participants, items: items)
     }
 
     private var canSave: Bool {
@@ -77,6 +80,7 @@ struct ExpenseForm: View {
                 }
             }
             amountSection
+            breakdownSection
             peopleSection
         }
         .onAppear(perform: load)
@@ -106,7 +110,8 @@ struct ExpenseForm: View {
         Section {
             TextField("Concepto", text: $title).opacity(fieldOpacity(0))
             TextField("Importe", text: $amount).keyboardType(.decimalPad).opacity(fieldOpacity(1))
-            CurrencyPicker(title: "Moneda", selection: $currency).opacity(fieldOpacity(2))
+            CurrencyPicker(title: "Moneda", selection: Binding(get: { currency }, set: { changeCurrency(to: $0) }))
+                .opacity(fieldOpacity(2))
             if currency != base {
                 TextField("Cuántos \(base) es 1 \(currency)", text: $rate).keyboardType(.decimalPad)
             }
@@ -123,6 +128,47 @@ struct ExpenseForm: View {
                 Text("Leído del ticket. Compruébalo antes de guardar: lo dudoso está en blanco.")
             }
         }
+    }
+
+    /// The total first; its lines, one tap below.
+    private var breakdownSection: some View {
+        Section {
+            Button {
+                showingBreakdown = true
+            } label: {
+                Label(items.isEmpty ? "Añadir desglose" : "Ver desglose", systemImage: "list.bullet.rectangle")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(ActionButtonStyle(fill: .white, text: Theme.teal))
+            .accessibilityIdentifier("breakdown")
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            .sheet(isPresented: $showingBreakdown) {
+                BreakdownView(
+                    items: $items, title: trimmed, currency: currency, total: amountMinor, category: category,
+                    people: (model.tripState?.members ?? []).filter { participants.contains($0.id) },
+                    playKey: "lines:\(draft.recordId ?? draft.receipt?.id ?? "new")")
+            }
+        } footer: {
+            if let amountMinor, !items.isEmpty {
+                let difference = amountMinor - items.reduce(0) { $0 + $1.amountMinor }
+                if difference != 0 {
+                    Text("Sin desglosar: \(Money.format(difference, currency: currency))")
+                        .appFont(.hand, 19).foregroundStyle(Theme.berry)
+                }
+            }
+        }
+    }
+
+    /// The lines keep the figures written on them when the number of decimals changes.
+    private func changeCurrency(to new: String) {
+        let change = Money.decimals(new) - Money.decimals(currency)
+        for index in items.indices {
+            var value = items[index].amountMinor
+            for _ in 0..<abs(change) { value = change > 0 ? value * 10 : value / 10 }
+            items[index].amountMinor = min(max(value, -Money.maxMinor), Money.maxMinor)
+        }
+        currency = new
     }
 
     private var peopleSection: some View {
@@ -151,6 +197,7 @@ struct ExpenseForm: View {
         currency = base
         payerId = state.myMemberId
         participants = Set(state.members.map(\.id))
+        items = draft.expense?.items ?? draft.proposal?.items ?? []
         if let expense = draft.expense {
             title = expense.title
             currency = expense.currency
@@ -173,10 +220,13 @@ struct ExpenseForm: View {
 
     private func save() -> Bool {
         guard let state = model.tripState, let amountMinor, let rateText else { return false }
+        // A line left blank is not a line.
+        let lines = items.filter { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty || $0.amountMinor != 0 }
         let expense = Expense(
             authorId: draft.expense?.authorId ?? state.myMemberId, payerId: payerId, title: trimmed,
             amountMinor: amountMinor, currency: currency, rateToBase: rateText, category: category,
-            day: day, participantIds: participants.sorted(), receiptMediaId: mediaId)
+            day: day, participantIds: participants.sorted(), receiptMediaId: mediaId,
+            items: lines.isEmpty ? nil : lines)
         let saved = model.save {
             [try .put(EntityType.expense, tripId: state.trip.id, id: draft.recordId ?? newID(), expense)]
         }

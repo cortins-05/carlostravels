@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
+import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
 import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
@@ -203,7 +204,7 @@ class ImageStore(
     /** JPEG has no transparency and would paint it black: a PNG or GIF goes on white paper. */
     private fun onWhite(bitmap: Bitmap): Bitmap {
         if (!bitmap.hasAlpha()) return bitmap
-        val flat = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+        val flat = createBitmap(bitmap.width, bitmap.height)
         Canvas(flat).apply {
             drawColor(Color.WHITE)
             drawBitmap(bitmap, 0f, 0f, null)

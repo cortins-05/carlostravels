@@ -28,6 +28,8 @@ struct ExpensesView: View {
                 }
                 bill
                 if !state.totals.transfers.isEmpty { settlement }
+                if !state.totals.byCategory.isEmpty { byCategory }
+                if !state.totals.consumedByMember.isEmpty { byPerson }
                 PendingReceiptsSection(state: state, sheet: $sheet)
                 Button {
                     sheet = .ticket
@@ -109,6 +111,54 @@ struct ExpensesView: View {
         .padding(.top, 8)
     }
 
+    private var byCategory: some View {
+        card("Por categoría") {
+            let entries = state.totals.byCategory.sorted {
+                $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key
+            }
+            ForEach(entries, id: \.key) { entry in
+                totalRow(ExpenseCategory(rawValue: entry.key)?.spanishName ?? "Otros", entry.value)
+            }
+        }
+    }
+
+    /// What each one consumed, which is not what each one paid.
+    private var byPerson: some View {
+        card("Por persona") {
+            let known = state.members.map(\.id)
+            let others = state.totals.consumedByMember.keys.filter { !known.contains($0) }.sorted()
+            ForEach(known + others, id: \.self) { id in
+                totalRow(state.name(of: id), state.totals.consumedByMember[id] ?? 0, member: state.membersById[id])
+            }
+        }
+    }
+
+    private func card<Rows: View>(_ title: String, @ViewBuilder rows: () -> Rows) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).appFont(.title, 19).accessibilityAddTraits(.isHeader)
+                .padding(.bottom, 4)
+            rows()
+        }
+        .foregroundStyle(Theme.ink)
+        .padding(16)
+        .background(.white)
+        .shadow(color: Theme.ink.opacity(0.14), radius: 8, y: 6)
+    }
+
+    private func totalRow(_ name: String, _ amount: Int64, member: Member? = nil) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                if let member { MemberDot(member: member, size: 24).accessibilityHidden(true) }
+                Text(name).appFont(.body, 15)
+                Spacer()
+                Text(Money.format(amount, currency: base)).appFont(.bold, 15).monospacedDigit()
+            }
+            .frame(minHeight: 40)
+            Theme.dotted.frame(height: 1)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
     private var settlement: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Para quedar en paz").appFont(.title, 19).accessibilityAddTraits(.isHeader)
@@ -158,5 +208,6 @@ private struct ExpenseLine: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
+        .accessibilityIdentifier("expense-\(expense.title)")
     }
 }

@@ -25,4 +25,33 @@ final class ScreenshotTests: XCTestCase {
     @MainActor func testMapa() { capture("mapa", waiting: 12) }
     @MainActor func testGastos() { capture("gastos", waiting: 2) }
     @MainActor func testRecuerdo() { capture("recuerdo", waiting: 3) }
+
+    /// The breakdown of one expense, one of its lines open, and the totals it feeds.
+    @MainActor func testDesglose() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-sampleData", "-noAnimations", "-breakdown", "-screen", "gastos"]
+        app.launch()
+        let expense = app.buttons["expense-Comida en Belém"]
+        XCTAssertTrue(expense.waitForExistence(timeout: 60), "no está el gasto")
+        app.swipeUp()
+        keep(app, "gastos-totales")
+        app.swipeDown()
+        expense.tap()
+        let breakdown = app.buttons["breakdown"]
+        XCTAssertTrue(breakdown.waitForExistence(timeout: 10), "no está Ver desglose")
+        breakdown.tap()
+        let line = app.buttons.matching(identifier: "line").firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 10), "no se abre el desglose")
+        keep(app, "desglose")
+        line.tap()
+        keep(app, "desglose-linea")
+    }
+
+    @MainActor private func keep(_ app: XCUIApplication, _ name: String) {
+        Thread.sleep(forTimeInterval: 1)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
 }

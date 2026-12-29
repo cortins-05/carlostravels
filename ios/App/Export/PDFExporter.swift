@@ -125,6 +125,11 @@ enum PDFExporter {
                 .body, 12)
         }
         cursor.text("Total: \(Money.format(state.totals.totalMinor, currency: base))", .title, 20)
+        for member in state.members {
+            cursor.text(
+                "\(member.value.name) ha consumido "
+                    + Money.format(state.totals.consumedByMember[member.id] ?? 0, currency: base), .body, 12)
+        }
         for transfer in state.totals.transfers {
             cursor.text(
                 "\(state.name(of: transfer.fromId)) da a \(state.name(of: transfer.toId)): "
