@@ -12,6 +12,7 @@ import com.cortins.carlostravels.data.sync.syncHttpClient
 import com.cortins.carlostravels.domain.Group
 import com.cortins.carlostravels.domain.Invitation
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -66,6 +67,26 @@ class Connections(
     internal val now: () -> Long = System::currentTimeMillis,
 ) {
     internal val running = Mutex()
+
+    /** Changes of connection asked for by a person: originals, which can take hours, make way. */
+    private val waiting = AtomicInteger()
+    internal val inTheWay get() = waiting.get() > 0
+
+    /** Takes the next turn. An upload of originals stops at its next piece and goes on later. */
+    internal suspend fun <T> firstInLine(block: suspend () -> T): T {
+        waiting.incrementAndGet()
+        try {
+            running.lock()
+        } finally {
+            waiting.decrementAndGet()
+        }
+        return try {
+            block()
+        } finally {
+            running.unlock()
+        }
+    }
+
     private val converting = Mutex()
     internal val project: AppGoogleProject
     private val managers = ConcurrentHashMap<String, ConnectionManager>()
@@ -185,7 +206,7 @@ class Connections(
 
     suspend fun unsent(groupId: String): Unsent {
         ready()
-        return running.withLock { count(of(groupId).unsent()) }
+        return firstInLine { count(of(groupId).unsent()) }
     }
 
     private fun count(items: List<Item>) = Unsent(
@@ -199,7 +220,7 @@ class Connections(
      */
     suspend fun leave(groupId: String, removeTrips: Boolean): Boolean {
         ready()
-        return running.withLock {
+        return firstInLine {
             withContext(NonCancellable + Dispatchers.IO) {
                 val manager = of(groupId)
                 if (removeTrips && manager.unsent().isNotEmpty()) return@withContext false

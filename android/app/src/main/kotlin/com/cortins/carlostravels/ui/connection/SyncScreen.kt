@@ -275,7 +275,9 @@ fun SyncScreen(groups: List<GroupStatus>, sync: () -> Unit, close: () -> Unit) {
             for (group in shared) {
                 val problem = group.state.problem ?: continue
                 if (group.progress.running) continue
-                CompositionLocalProvider(LocalGroupKind provides group.group.kind) {
+                CompositionLocalProvider(
+                    LocalGroupKind provides group.group.kind, LocalGroupAccount provides group.state.account,
+                ) {
                     Text(named(group, shared.size > 1, problemText(problem)), style = Type.body, color = Theme.colors.muted)
                 }
             }

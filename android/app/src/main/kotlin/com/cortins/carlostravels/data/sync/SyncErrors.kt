@@ -29,6 +29,8 @@ enum class Problem(
     TOO_MANY_DEVICES,
     UNAUTHORIZED,
     SIGN_IN_NEEDED,
+    /** The permission is of a Google account that is not the group's. */
+    OTHER_ACCOUNT,
     PERMISSION_DENIED,
     API_DISABLED,
     GOOGLE_SETUP,

@@ -76,7 +76,13 @@ fun NotebookCard(
 }
 
 @Composable
-fun problemText(problem: Problem): String = words(
+fun problemText(problem: Problem): String = if (problem == Problem.OTHER_ACCOUNT) {
+    stringResource(R.string.problem_other_account, LocalGroupAccount.current.orEmpty())
+} else {
+    words(problemId(problem))
+}
+
+private fun problemId(problem: Problem): Int =
     when (problem) {
         Problem.NO_INTERNET -> R.string.problem_no_internet
         Problem.UNREACHABLE -> R.string.problem_unreachable
@@ -96,6 +102,7 @@ fun problemText(problem: Problem): String = words(
         Problem.TOO_MANY_DEVICES -> R.string.problem_devices
         Problem.UNAUTHORIZED -> R.string.problem_unauthorized
         Problem.SIGN_IN_NEEDED -> R.string.problem_sign_in
+        Problem.OTHER_ACCOUNT -> R.string.problem_other_account
         Problem.PERMISSION_DENIED -> R.string.problem_permission
         Problem.API_DISABLED -> R.string.problem_api
         Problem.GOOGLE_SETUP -> R.string.problem_google_setup
@@ -106,8 +113,7 @@ fun problemText(problem: Problem): String = words(
         Problem.CORRUPT -> R.string.problem_corrupt
         Problem.PHONE_FULL -> R.string.problem_phone_full
         Problem.UNKNOWN -> R.string.problem_unknown
-    },
-)
+    }
 
 /**
  * The state in a few calm words. "Todo subido" is only said when the mailbox has confirmed

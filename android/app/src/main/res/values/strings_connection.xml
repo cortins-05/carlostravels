@@ -227,6 +227,7 @@
     <string name="problem_devices_friends">El grupo ya tiene el máximo de móviles. Quita el acceso a alguno.</string>
     <string name="problem_unauthorized">El servidor ya no reconoce este móvil. Pide una invitación nueva.</string>
     <string name="problem_sign_in">Hay que volver a entrar con la cuenta de Google de la familia.</string>
+    <string name="problem_other_account">Has entrado con otra cuenta. Este grupo usa %1$s.</string>
     <string name="problem_sign_in_friends">Hay que volver a entrar con la cuenta de Google del grupo.</string>
     <string name="problem_permission">No hay permiso para eso. Entra con la cuenta de la familia y acepta el acceso.</string>
     <string name="problem_permission_friends">No hay permiso para eso. Entra con la cuenta del grupo y acepta el acceso.</string>

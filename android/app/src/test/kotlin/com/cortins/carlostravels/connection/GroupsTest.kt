@@ -20,6 +20,11 @@ import com.cortins.carlostravels.domain.Trip
 import com.cortins.carlostravels.ui.connection.Answer
 import com.cortins.carlostravels.ui.connection.answer
 import com.cortins.carlostravels.ui.connection.behind
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -368,6 +373,91 @@ class GroupsTest {
         a.connections.sync()
         assertEquals(Problem.SIGN_IN_NEEDED, a.connections.of(friends.id).state.value.problem)
         assertTrue(drive.files.values.none { it.owner == "otra@example.org" })
+    }
+
+    @Test
+    fun `a sign-in with another account never receives what is the group's`() = runBlocking {
+        val a = phone("a")
+        a.create(family, By.DRIVE)
+        a.create(friends, By.DRIVE)
+        a.fill(theirs, friends, "amigos")
+        a.syncOk()
+        val connection = a.connections.of(friends.id)
+        fun offer(email: String) = connection.offer(
+            object : TokenProvider {
+                override suspend fun token() = drive.accountOf(email)
+
+                override suspend fun invalidate(token: String) = Unit
+            },
+        )
+
+        // A run between choosing the account and it being taken.
+        offer(account(family))
+        a.note(uuid("mid"), "nota a medias", theirs)
+        a.syncOk()
+        assertTrue(drive.files.values.none { it.owner == account(family) && friends.id in it.properties.toString() })
+
+        // Neither renewing nor going through the wizard again changes the account.
+        assertEquals(Problem.OTHER_ACCOUNT, problem { connection.renew() })
+        offer(account(family))
+        assertEquals(Problem.OTHER_ACCOUNT, problem { connection.connectDrive(friends) })
+        assertEquals(account(friends), connection.store.account)
+        offer(account(friends).uppercase().replace("@EXAMPLE.ORG", "@example.org"))
+        connection.renew()
+        assertEquals(account(friends), connection.store.account)
+
+        // Not even if Google itself gave another one in the background.
+        val before = drive.files.size
+        val honest = a.accounts
+        a.accounts = { _ -> honest(account(family)) }
+        a.note(uuid("late"), "nota tarde", theirs)
+        connection.sync()
+        assertEquals(Problem.OTHER_ACCOUNT, connection.state.value.problem)
+        assertEquals(before, drive.files.size)
+        a.accounts = honest
+        a.syncOk()
+        assertEquals(before + 1, drive.files.size)
+
+        // On purpose: by stopping first.
+        connection.disconnect()
+        offer("nueva@example.org")
+        connection.connectDrive(friends)
+        a.syncOk()
+        assertTrue(drive.files.values.any { it.owner == "nueva@example.org" && "nota tarde" in it.content.decodeToString() })
+    }
+
+    private suspend fun problem(block: suspend () -> Unit): Problem? = try {
+        block()
+        null
+    } catch (e: SyncException) {
+        e.problem
+    }
+
+    @Test
+    fun `originals of one group make way for a change in another and go on later`() = runBlocking {
+        val a = phone("a")
+        a.create(friends, By.DRIVE)
+        a.trip(theirs, friends.id)
+        a.photo(uuid("large"), originalBytes = 12_000_000, trip = theirs)
+        val uploading = CompletableDeferred<Unit>()
+        val connecting = CountDownLatch(1)
+        drive.onPiece = {
+            uploading.complete(Unit)
+            connecting.await(5, TimeUnit.SECONDS)
+        }
+        val job = launch(Dispatchers.Default) { a.connections.sync() }
+        uploading.await()
+        a.settings.saveGroup(family)
+        val leaving = async(Dispatchers.Default) { a.connections.unsent(friends.id) }
+        kotlinx.coroutines.delay(300)
+        val asked = a.scheduler.changes
+        connecting.countDown()
+        assertEquals(1, leaving.await().originals)
+        job.join()
+        assertNull(a.connections.of(friends.id).state.value.problem)
+        assertTrue(a.scheduler.changes > asked)
+        a.syncOk()
+        assertTrue(a.connections.unsent(friends.id).nothing)
     }
 
     @Test

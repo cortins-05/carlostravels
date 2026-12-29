@@ -149,7 +149,13 @@ class ConnectionManager internal constructor(private val all: Connections, val g
     private fun engine(transport: SyncTransport, counter: SyncTracker = SyncTracker()) =
         SyncEngine(repository, transport, images::file, images::originalFile, destination(), counter, trips)
 
-    private fun originalsAllowed() = !store.wifiOnly || network.unmetered()
+    private fun originalsAllowed(): Boolean {
+        if (all.inTheWay) paused = true
+        return !paused && (!store.wifiOnly || network.unmetered())
+    }
+
+    /** The run in course left its originals for later, to let a change of connection through. */
+    @Volatile private var paused = false
 
     private val sessions = object : UploadSessions {
         override suspend fun load(key: String) = repository.meta("$groupId/$key")?.takeIf { it.isNotEmpty() }
@@ -159,8 +165,27 @@ class ConnectionManager internal constructor(private val all: Connections, val g
 
     private fun serverApi(address: String, token: String?) = ServerApi(all.serverUrl(address), all.client, token)
 
-    /** The permission of this group's account, never of another. */
-    private fun driveApi() = DriveApi(all.client, offered ?: all.tokens(store.account), all.driveBase)
+    private fun driveApi(tokens: TokenProvider) = DriveApi(all.client, tokens, all.driveBase)
+
+    /** The permission of this group's account, never of another: not even of a sign-in not yet taken. */
+    private fun driveApi() = driveApi(all.tokens(store.account))
+
+    /** For looking around and connecting. */
+    private fun signInApi() = driveApi(offered ?: all.tokens(store.account))
+
+    /** Whose permission it is; refused when this group already uses another account. */
+    private suspend fun accountOf(api: DriveApi): String {
+        val account = api.account() ?: throw SyncException(Problem.SIGN_IN_NEEDED)
+        refuseOther(account)
+        return account
+    }
+
+    private fun refuseOther(account: String) {
+        val known = store.account ?: return
+        if (store.kind == Kind.DRIVE && !known.equals(account, ignoreCase = true)) {
+            throw SyncException(Problem.OTHER_ACCOUNT)
+        }
+    }
 
     private fun token() = secrets.read(tokenName(groupId))
 
@@ -186,9 +211,12 @@ class ConnectionManager internal constructor(private val all: Connections, val g
     private suspend fun run() {
         if (store.kind == Kind.LOCAL || group == null) return
         publish(syncing = true)
+        paused = false
         try {
             run {
                 val transport = transport() ?: return@run
+                // Before anything is sent: whatever Google gave has to be this group's.
+                if (store.kind == Kind.DRIVE) accountOf(driveApi())
                 val counter = SyncTracker({ moving.value = it })
                 tracker = counter
                 val report = engine(transport, counter).sync(originalsAllowed())
@@ -213,6 +241,7 @@ class ConnectionManager internal constructor(private val all: Connections, val g
         tracker = null
         refresh()
         flow.update { it.copy(syncing = false) }
+        if (paused) scheduler.changed()
         if (store.wifiOnly && !network.unmetered() && flow.value.pending > 0) scheduler.originalsWaiting()
     }
 
@@ -276,7 +305,7 @@ class ConnectionManager internal constructor(private val all: Connections, val g
      */
     private suspend fun <T> settling(block: suspend () -> T): T {
         all.ready()
-        return running.withLock { withContext(NonCancellable + Dispatchers.IO) { block() } }
+        return all.firstInLine { withContext(NonCancellable + Dispatchers.IO) { block() } }
     }
 
     private suspend fun stillPaired(address: String): Boolean {
@@ -296,14 +325,25 @@ class ConnectionManager internal constructor(private val all: Connections, val g
     }
 
     /** The groups already kept in the Google account that has just agreed. */
-    suspend fun driveFamilies(): List<Group> = DriveTransport.families(driveApi())
+    suspend fun driveFamilies(): List<Group> = DriveTransport.families(signInApi())
+
+    /** The sign-in of a group already in Drive: it only renews its own account. */
+    suspend fun renew() = settling {
+        val api = signInApi()
+        offered = null
+        val account = accountOf(api)
+        if (store.account == null) store.account = account
+        store.problem = null
+        publish()
+    }
 
     /** Keeps [target] in that account: this group, or one found there. */
     suspend fun connectDrive(target: Group) = settling {
-        val api = driveApi()
+        val api = signInApi()
         val account = api.account() ?: throw SyncException(Problem.SIGN_IN_NEEDED)
         // Proves that the API is enabled and files can be listed before anything changes.
         DriveTransport.families(api)
+        all.of(target.id).refuseOther(account)
         all.of(target.id).adoptDrive(account, target)
         offered = null
     }
@@ -376,7 +416,7 @@ class ConnectionManager internal constructor(private val all: Connections, val g
         when (store.kind) {
             Kind.LOCAL -> Unit
             Kind.DRIVE -> {
-                driveApi().account()
+                accountOf(driveApi())
                 DriveTransport.families(driveApi())
             }
             Kind.SERVER -> {

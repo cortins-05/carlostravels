@@ -248,7 +248,7 @@ private fun Status(state: ConnectionState, busy: Busy, actions: ConnectionAction
     PrimaryButton(
         stringResource(R.string.sync_now), actions.sync, Modifier.fillMaxWidth(), enabled = !state.syncing,
     )
-    if (state.problem == Problem.SIGN_IN_NEEDED) {
+    if (state.problem == Problem.SIGN_IN_NEEDED || state.problem == Problem.OTHER_ACCOUNT) {
         SecondaryButton(stringResource(R.string.drive_signin), actions.signIn, Modifier.fillMaxWidth())
     }
     SecondaryButton(stringResource(R.string.sync_open), actions.progress, Modifier.fillMaxWidth())

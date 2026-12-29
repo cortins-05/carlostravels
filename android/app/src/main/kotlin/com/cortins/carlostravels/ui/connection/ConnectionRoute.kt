@@ -133,7 +133,7 @@ fun ConnectionRoute(
     /** Renewing a permission only syncs again; the first time there is also a family to settle. */
     suspend fun agreed() {
         if (state.kind == Kind.DRIVE && page == Page.Home) {
-            connection.offer(null)
+            connection.renew()
             connection.sync()
         } else {
             signedIn()
@@ -147,7 +147,7 @@ fun ConnectionRoute(
         }
     }
 
-    CompositionLocalProvider(LocalGroupKind provides family.kind) {
+    CompositionLocalProvider(LocalGroupKind provides family.kind, LocalGroupAccount provides state.account) {
     ConnectionScreen(
         state, page, busy, family,
         saved = store.wizard,

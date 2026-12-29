@@ -9,6 +9,9 @@ import com.cortins.carlostravels.domain.GroupKind
 /** The kind of the group being talked about, for screens that are about one. */
 val LocalGroupKind = compositionLocalOf { GroupKind.FAMILY }
 
+/** The Google account that group uses, if any. */
+val LocalGroupAccount = compositionLocalOf<String?> { null }
+
 private val friends = mapOf(
     R.string.connection_drive_text to R.string.connection_drive_text_friends,
     R.string.status_update to R.string.status_update_friends,
