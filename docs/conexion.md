@@ -20,6 +20,21 @@ La lógica de sincronización es una sola. Cambia únicamente la implementación
 - **Cambiar de opción no pierde nada.** Antes de cambiar se explica qué pasará; después, cada móvil vuelve a subir al sitio nuevo todo lo que tiene en local, incluidos los originales. Lo guardado en el sitio anterior no se borra.
 - Si en el sitio anterior hay originales que este móvil no tiene, se ofrece descargarlos antes de cambiar.
 
+## Progreso de la sincronización
+
+Sirve para saber si ya se puede apagar el wifi o el móvil.
+
+- **Aviso pequeño** en la lista de viajes y dentro del viaje, solo mientras hay algo en marcha o pendiente: "Subiendo 12 de 48". Al tocarlo se abre la pantalla. No tapa nada ni bloquea.
+- **Pantalla "Sincronización"**, también desde Conexión: las fotos pasan de este móvil al cuaderno común, con una barra de progreso real y lo que falta por tipo (cambios, fotos, originales) y en MB, subiendo y bajando por separado.
+- Arriba, una frase que responde a la pregunta:
+  - "No apagues el wifi todavía: faltan 36 fotos (180 MB)."
+  - "Ya puedes desconectar. Todo está subido."
+  - "Puedes desconectar: lo que falta seguirá cuando vuelva la red."  (si solo quedan originales, dice cuántos)
+  - "Esperando wifi para 20 originales."
+- "Ya puedes desconectar" solo aparece con todo confirmado por el destino y sin bajadas pendientes conocidas.
+- Desconectar a medias nunca estropea nada, y la pantalla lo dice.
+- El progreso no retrocede ni inventa tiempos restantes. Si no se conoce el total, no se muestra porcentaje.
+
 ## Google Drive
 
 Permiso `drive.file`. No se usa ninguna clave de API ni secreto de cliente.
