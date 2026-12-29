@@ -111,6 +111,9 @@
     <string name="original_unreadable">No se ha podido abrir el original</string>
     <string name="original_scaled_down">Vista reducida para que quepa en memoria. El archivo original está completo.</string>
     <string name="original_info">Original: %1$s</string>
+    <string name="photo_kept">No se ha podido guardar la foto. Sigue en este móvil y se volverá a intentar.</string>
+    <string name="photo_recovered">La foto que no se pudo guardar ya está en el viaje</string>
+    <string name="photo_recovered_gallery">La foto que no se pudo guardar ya está en la galería</string>
     <string name="gallery_copy_failed">La foto está en el viaje, pero no se ha podido copiar a la galería</string>
 
     <string name="map_title">El mapa plegado</string>

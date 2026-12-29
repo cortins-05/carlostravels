@@ -189,6 +189,47 @@ class AppRegressionTest {
     }
 
     @Test
+    fun `a camera photo that can be stored nowhere is kept and added later`() {
+        newTrip()
+        val id = runBlocking { container.repository.tripList().single().id }
+        val shot = File(compose.activity.cacheDir, "camera/y.jpg").apply { parentFile!!.mkdirs() }
+        val bitmap = Bitmap.createBitmap(60, 40, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.GREEN) }
+        shot.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        val taken = shot.readBytes()
+        // The gallery takes nothing, and the trip cannot be written.
+        val noGallery = object : android.content.ContentProvider() {
+            override fun onCreate() = true
+            override fun query(u: android.net.Uri, p: Array<String>?, s: String?, a: Array<String>?, o: String?) = null
+            override fun getType(uri: android.net.Uri) = null
+            override fun insert(uri: android.net.Uri, values: android.content.ContentValues?) = null
+            override fun delete(uri: android.net.Uri, s: String?, a: Array<String>?) = 0
+            override fun update(uri: android.net.Uri, v: android.content.ContentValues?, s: String?, a: Array<String>?) = 0
+        }
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal(android.provider.MediaStore.AUTHORITY, noGallery)
+        breakStorage()
+        container.addCameraPhoto(id, "me", "2026-01-01", shot)
+        await("se volverá a intentar")
+        val kept = File(container.settings.unsavedPhotos().single().path)
+        assertArrayEquals(taken, kept.readBytes())
+        assertTrue(kept.path.startsWith(compose.activity.filesDir.path))
+        assertTrue(!shot.exists())
+        // Trying again while nothing has changed keeps it.
+        runBlocking { container.retryUnsavedPhotos() }
+        assertArrayEquals(taken, kept.readBytes())
+        assertEquals(1, container.settings.unsavedPhotos().size)
+
+        val path = compose.activity.getDatabasePath("carlos-travels.db").path
+        SQLiteDatabase.openDatabase(path, null, SQLiteDatabase.OPEN_READWRITE).use { it.execSQL("DROP TRIGGER broken") }
+        runBlocking { container.retryUnsavedPhotos() }
+        val photo = runBlocking { container.repository.tripStateNow(id)!!.photos.single().value }
+        assertEquals("2026-01-01", photo.day)
+        assertEquals("me", photo.authorId)
+        assertArrayEquals(taken, container.images.originalFile(photo.mediaId, photo.original!!.ext).readBytes())
+        assertTrue(container.settings.unsavedPhotos().isEmpty())
+        assertTrue(!kept.exists())
+    }
+
+    @Test
     fun `the currency of the accounts is fixed once there is a ticket`() {
         newTrip()
         val id = runBlocking { container.repository.tripList().single().id }
