@@ -26,6 +26,7 @@ import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -60,6 +61,8 @@ data class ConnectionState(
     /** On a network paid by volume, where originals wait if [wifiOnly]. */
     val metered: Boolean = false,
     val iosClientId: String? = null,
+    /** False until this process has looked at what is waiting: [pending] says nothing yet. */
+    val counted: Boolean = true,
 )
 
 /** A photo whose original is not on this phone. */
@@ -86,6 +89,8 @@ class ConnectionManager(
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val running = Mutex()
+    private val counting = Mutex()
+    @Volatile private var counted = false
     private val flow = MutableStateFlow(stored())
     val state: StateFlow<ConnectionState> = flow
 
@@ -114,6 +119,7 @@ class ConnectionManager(
         online = network.online(), lastSync = store.lastSync, problem = store.problem, pending = pending,
         used = store.used, quota = store.quota, needsUpdate = store.needsUpdate, wifiOnly = store.wifiOnly, metered = !network.unmetered(),
         iosClientId = settings.family.value?.let { store.iosClientId(it.id) },
+        counted = counted || store.kind == Kind.LOCAL,
     )
 
     private fun publish(syncing: Boolean = flow.value.syncing) {
@@ -121,12 +127,13 @@ class ConnectionManager(
     }
 
     /** Reads again what may have changed outside: the network and what is waiting. */
-    suspend fun refresh() {
+    suspend fun refresh() = counting.withLock {
         val local = engine(Unreachable)
         val pending = if (store.kind == Kind.LOCAL) 0 else local.pending()
         val items = if (store.kind == Kind.LOCAL) emptyList() else local.remaining()
         // What was added during a run joins its totals.
         tracker?.include(items) ?: run { moving.value = SyncTracker.waiting(items) }
+        counted = true
         flow.update { stored(it.syncing, pending) }
     }
 
@@ -211,6 +218,8 @@ class ConnectionManager(
             tracker = null
             moving.update { it.copy(running = false) }
             flow.update { it.copy(syncing = false) }
+            // Usually the app has just been left: the system does the rest.
+            if (store.kind != Kind.LOCAL) scheduler.changed()
             throw e
         } catch (e: Exception) {
             store.problem = problemOf(e)
@@ -231,16 +240,24 @@ class ConnectionManager(
 
     private suspend fun familyChanged(family: Family?) {
         publish()
-        if (family == null || store.kind == Kind.LOCAL || store.familyId == family.id) return
+        if (family == null || store.kind == Kind.LOCAL) return
         running.withLock {
-            when (store.kind) {
-                // The new family's things go to its own space in the same Drive.
-                Kind.DRIVE -> store.use(Kind.DRIVE, family.id)
-                // The server's key belongs to the family that was left.
-                Kind.SERVER -> forget()
-                Kind.LOCAL -> Unit
+            // Read again: connecting, which also holds the lock, may have changed it meanwhile.
+            val current = settings.family.value ?: return
+            val moved = store.kind != Kind.LOCAL && store.familyId != current.id
+            if (moved) {
+                when (store.kind) {
+                    // The new family's things go to its own space in the same Drive.
+                    Kind.DRIVE -> store.use(Kind.DRIVE, current.id)
+                    // The server's key belongs to the family that was left.
+                    Kind.SERVER -> forget()
+                    Kind.LOCAL -> Unit
+                }
             }
+            // Also at every start: a change of place may have been cut before this.
+            engine(Unreachable).prepare()
             refresh()
+            if (moved && store.kind != Kind.LOCAL) scheduler.changed()
         }
     }
 
@@ -254,38 +271,43 @@ class ConnectionManager(
      * [invited] is the family named by an invitation, when there was one.
      */
     suspend fun connectServer(address: String, typed: String, invited: Family? = null): Family =
-        running.withLock {
+        settling {
             // As printed by the server, in groups with hyphens; spaces or lowercase are fine too.
             val code = typed.uppercase().filter { it in 'A'..'Z' || it in '2'..'7' }
-            withContext(Dispatchers.IO) {
-                val api = serverApi(address, null)
-                api.info()
-                val current = settings.family.value
-                if (store.kind == Kind.SERVER && store.server == address && current != null &&
-                    (invited == null || invited.id == current.id) && stillPaired(address)
-                ) {
-                    return@withContext current
-                }
-                val name = deviceName()
-                suspend fun pair(family: Family?) =
-                    api.pair(code, repository.deviceId, name, family?.id, family?.name)
-                // Only the first phone of a server names the family: its code is refused without.
-                // Any other code must arrive without one, so that it can join a different family.
-                val paired = try {
-                    pair(invited)
-                } catch (e: SyncException) {
-                    if (e.problem != Problem.BAD_REQUEST || invited != null) throw e
-                    pair(current ?: throw SyncException(Problem.NEEDS_FAMILY))
-                }
-                leave(address)
-                val family = Family(paired.familyId, paired.familyName)
-                secrets.write(TOKEN, paired.token)
-                store.use(Kind.SERVER, family.id, address)
-                settings.saveFamily(family)
-                connected()
-                family
+            val api = serverApi(address, null)
+            api.info()
+            val current = settings.family.value
+            if (store.kind == Kind.SERVER && store.server == address && current != null &&
+                (invited == null || invited.id == current.id) && stillPaired(address)
+            ) {
+                return@settling current
             }
+            val name = deviceName()
+            suspend fun pair(family: Family?) =
+                api.pair(code, repository.deviceId, name, family?.id, family?.name)
+            // Only the first phone of a server names the family: its code is refused without.
+            // Any other code must arrive without one, so that it can join a different family.
+            val paired = try {
+                pair(invited)
+            } catch (e: SyncException) {
+                if (e.problem != Problem.BAD_REQUEST || invited != null) throw e
+                pair(current ?: throw SyncException(Problem.NEEDS_FAMILY))
+            }
+            leave(address)
+            val family = Family(paired.familyId, paired.familyName)
+            secrets.write(TOKEN, paired.token)
+            store.use(Kind.SERVER, family.id, address)
+            settings.saveFamily(family)
+            connected()
+            family
         }
+
+    /**
+     * Runs to its end even if the screen that asked goes away, as when the phone is turned: a
+     * code works only once, and half a change would leave the phone connected without its jobs.
+     */
+    private suspend fun <T> settling(block: suspend () -> T): T =
+        running.withLock { withContext(NonCancellable + Dispatchers.IO) { block() } }
 
     private suspend fun stillPaired(address: String): Boolean {
         val token = secrets.read(TOKEN) ?: return false
@@ -304,18 +326,16 @@ class ConnectionManager(
     /** The Google account signed into, if the token says. */
     suspend fun driveAccount(): String? = driveApi().account()
 
-    suspend fun connectDrive(family: Family) = running.withLock {
-        withContext(Dispatchers.IO) {
-            val api = driveApi()
-            val account = api.account()
-            // Proves that the API is enabled and files can be listed before anything changes.
-            DriveTransport.families(api)
-            leave(null)
-            store.use(Kind.DRIVE, family.id)
-            store.account = account
-            settings.saveFamily(family)
-            connected()
-        }
+    suspend fun connectDrive(family: Family) = settling {
+        val api = driveApi()
+        val account = api.account()
+        // Proves that the API is enabled and files can be listed before anything changes.
+        DriveTransport.families(api)
+        leave(null)
+        store.use(Kind.DRIVE, family.id)
+        store.account = account
+        settings.saveFamily(family)
+        connected()
     }
 
     private suspend fun connected() {
@@ -326,7 +346,7 @@ class ConnectionManager(
     }
 
     /** Stops sharing from this phone. Nothing is deleted anywhere. */
-    suspend fun disconnect() = running.withLock {
+    suspend fun disconnect() = settling {
         leave(null)
         forget()
         refresh()

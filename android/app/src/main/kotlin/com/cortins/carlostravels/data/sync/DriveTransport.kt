@@ -173,11 +173,14 @@ class DriveTransport(
     ) {
         val size = source.length()
         val digest = source.digest("MD5")
+        // A session ends in the folder and account it was opened for: one deleted meanwhile, or
+        // that of another account, must not receive the rest.
+        val mark = "$digest:$parent"
         val key = "driveUpload:" + properties.joinToString("/") { it.second }
         var expired = 0
         while (true) {
             if (!mayContinue()) throw SyncException(Problem.WAITING_WIFI)
-            val saved = sessions.load(key)?.split(' ', limit = 2)?.takeIf { it.size == 2 && it[0] == digest }
+            val saved = sessions.load(key)?.split(' ', limit = 2)?.takeIf { it.size == 2 && it[0] == mark }
             var session = saved?.get(1)
             var state: Progress
             if (session != null) {
@@ -196,7 +199,7 @@ class DriveTransport(
                         ?.takeIf { it.host == api.base.host && it.scheme == api.base.scheme }?.toString()
                         ?: throw SyncException(Problem.NOT_OUR_SERVER)
                 }
-                sessions.save(key, "$digest $session")
+                sessions.save(key, "$mark $session")
                 state = Progress.Offset(0)
             }
             var stuck = 0

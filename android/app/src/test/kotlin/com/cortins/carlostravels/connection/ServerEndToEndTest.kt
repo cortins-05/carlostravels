@@ -15,7 +15,9 @@ import com.cortins.carlostravels.domain.Family
 import com.cortins.carlostravels.domain.Invitation
 import com.cortins.carlostravels.domain.Ledger
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -495,6 +497,22 @@ class ServerEndToEndTest {
         b.syncOk()
         a.syncOk()
         assertSame(a, b)
+    }
+
+    @Test
+    fun `turning the phone while it pairs does not leave it half connected`() = runBlocking {
+        val a = phone("a")
+        a.settings.saveFamily(FAMILY)
+        lateinit var screen: Job
+        a.secrets.onWrite = { screen.cancel() }
+        screen = launch(Dispatchers.Default, CoroutineStart.LAZY) {
+            a.connection.connectServer(ADDRESS, server.bootstrapCode())
+        }
+        screen.join()
+        assertEquals(Kind.SERVER, a.store.kind)
+        assertTrue(a.scheduler.started)
+        a.trip()
+        a.syncOk()
     }
 
     @Test

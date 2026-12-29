@@ -89,7 +89,7 @@ fun answer(state: ConnectionState, progress: SyncProgress): Answer {
     val down = progress.downLeft()
     val nothing = up == 0 && originals == 0 && down == 0 && state.pending == 0
     return when {
-        nothing && progress.running -> Answer.CHECKING
+        nothing && (progress.running || !state.counted) -> Answer.CHECKING
         nothing && state.lastSync == null -> Answer.NEVER
         // Changes dated ahead are waiting on the other side.
         nothing && state.problem != Problem.CLOCK -> Answer.DONE
