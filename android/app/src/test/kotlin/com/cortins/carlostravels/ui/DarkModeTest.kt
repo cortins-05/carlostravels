@@ -270,6 +270,13 @@ class DarkScreenshotTest {
     }
 
     @Test
+    fun `choosing the day`() {
+        show { NoteEditor(Note("ana", "", 0, "2026-10-10"), false, {}, null, {}, state.days) }
+        compose.onNodeWithText("Cambiar día").performClick()
+        both("tema-cambiar-dia", screen = true)
+    }
+
+    @Test
     fun `date picker`() {
         show { NoteEditor(Note("ana", "", 0, "2026-10-10"), false, {}, null, {}) }
         compose.onNodeWithText("2026", substring = true).performClick()
