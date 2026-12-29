@@ -15,6 +15,7 @@ import com.cortins.carlostravels.data.connection.SyncScheduler
 import com.cortins.carlostravels.data.db.AppDatabase
 import com.cortins.carlostravels.data.media.ImageStore
 import com.cortins.carlostravels.data.sync.TokenProvider
+import com.cortins.carlostravels.domain.Category
 import com.cortins.carlostravels.domain.EntityType
 import com.cortins.carlostravels.domain.Expense
 import com.cortins.carlostravels.domain.Member
@@ -164,6 +165,11 @@ class Phone(
     suspend fun note(id: String, text: String, trip: String = TRIP) =
         repository.put(EntityType.NOTE, trip, id, Note("m1", text, 1, "2026-10-09"))
 
+    suspend fun category(id: String, name: String, trip: String = TRIP) =
+        repository.put(EntityType.CATEGORY, trip, id, Category(name, "label", "#0B5D53"))
+
+    suspend fun categoryName(id: String, trip: String = TRIP) = state(trip)?.categories?.entity(id)?.name
+
     suspend fun expense(id: String, amount: Long) = repository.put(
         EntityType.EXPENSE, TRIP, id,
         Expense("m1", "m1", "Cena", amount, "EUR", "1", "food", "2026-10-09", listOf("m1")),
@@ -195,11 +201,13 @@ class Phone(
             state.notes.sortedBy { it.id }.forEach { append("\n ").append(it.id).append(it.value) }
             state.photos.sortedBy { it.id }.forEach { append("\n ").append(it.id).append(it.value) }
             state.expenses.sortedBy { it.id }.forEach { append("\n ").append(it.id).append(it.value) }
+            state.storedCategories.sortedBy { it.id }.forEach { append("\n ").append(it.id).append(it.value) }
         }
     }.joinToString("\n")
 
     companion object {
         const val TRIP = "11111111-1111-4111-8111-111111111111"
+        const val OTHER_TRIP = "22222222-2222-4222-8222-222222222222"
 
         /** Identifiers of pictures are UUIDs, and the server insists. */
         fun uuid(name: String) = java.util.UUID.nameUUIDFromBytes(name.toByteArray()).toString()

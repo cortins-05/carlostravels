@@ -2,21 +2,15 @@ package com.cortins.carlostravels.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +27,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.cortins.carlostravels.R
 import com.cortins.carlostravels.domain.Category
 import com.cortins.carlostravels.domain.CategorySet
@@ -73,55 +69,56 @@ fun CategoryDialog(
     val clean = Category.clean(name)
     val repeated = clean != null && taken(clean)
     val iconNames = stringArrayResource(R.array.category_icons)
-    AlertDialog(
+    // A page over the one being written, so that the keyboard and both grids have room.
+    Dialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Field(
-                    name,
-                    // Never longer than a name may be, without cutting a character in half.
-                    { if (it.codePointCount(0, it.length) <= Category.MAX_NAME_POINTS) name = it },
-                    stringResource(R.string.category_name),
-                    capitalization = KeyboardCapitalization.Sentences,
-                    error = if (repeated) stringResource(R.string.category_duplicate) else null,
-                )
-                Text(stringResource(R.string.category_icon), style = Type.small, color = Theme.colors.muted)
-                FlowRow {
-                    Category.icons.forEachIndexed { index, code ->
-                        val chosen = code == icon
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        EditorScreen(title, onDismiss) {
+            Field(
+                name,
+                // Never longer than a name may be, without cutting a character in half.
+                { if (it.codePointCount(0, it.length) <= Category.MAX_NAME_POINTS) name = it },
+                stringResource(R.string.category_name),
+                capitalization = KeyboardCapitalization.Sentences,
+                error = if (repeated) stringResource(R.string.category_duplicate) else null,
+            )
+            Text(stringResource(R.string.category_icon), style = Type.small, color = Theme.colors.muted)
+            FlowRow {
+                Category.icons.forEachIndexed { index, code ->
+                    val chosen = code == icon
+                    Box(
+                        Modifier.size(48.dp)
+                            .selectable(selected = chosen, role = Role.RadioButton) { icon = code }
+                            .semantics { contentDescription = iconNames[index] },
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Box(
-                            Modifier.size(48.dp)
-                                .selectable(selected = chosen, role = Role.RadioButton) { icon = code }
-                                .semantics { contentDescription = iconNames[index] },
+                            Modifier.size(40.dp)
+                                .then(if (chosen) Modifier.background(Theme.colors.sun, CircleShape) else Modifier),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Box(
-                                Modifier.size(40.dp)
-                                    .then(if (chosen) Modifier.background(Theme.colors.sun, CircleShape) else Modifier),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    AppIcons.category(code), null, Modifier.size(24.dp),
-                                    tint = if (chosen) Theme.colors.onSun else Theme.colors.ink,
-                                )
-                            }
+                            Icon(
+                                AppIcons.category(code), null, Modifier.size(24.dp),
+                                tint = if (chosen) Theme.colors.onSun else Theme.colors.ink,
+                            )
                         }
                     }
                 }
-                Text(stringResource(R.string.category_color), style = Type.small, color = Theme.colors.muted)
-                ColorPicker(color) { color = it }
-                if (onDelete != null) SecondaryButton(stringResource(R.string.category_delete), onDelete, Modifier.fillMaxWidth())
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { clean?.let { onSave(Category(it, icon, color)) } },
+            Text(stringResource(R.string.category_color), style = Type.small, color = Theme.colors.muted)
+            ColorPicker(color) { color = it }
+            PrimaryButton(
+                stringResource(R.string.save),
+                { clean?.let { onSave(Category(it, icon, color)) } },
+                Modifier.fillMaxWidth(),
                 enabled = clean != null && !repeated,
-            ) { Text(stringResource(R.string.save)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
+            )
+            if (onDelete != null) {
+                SecondaryButton(stringResource(R.string.category_delete), onDelete, Modifier.fillMaxWidth())
+            }
+        }
+    }
 }
 
 /** A new category as it is first offered: a colour no other one has, if any is left. */

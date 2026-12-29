@@ -213,6 +213,36 @@ class DriveTest {
     }
 
     @Test
+    fun `categories of two trips travel apart, and again with a full upload`() = runBlocking {
+        val a = connected("a")
+        a.trip()
+        a.trip(Phone.OTHER_TRIP)
+        a.category("food", "Comer")
+        a.category("food", "Cenas", Phone.OTHER_TRIP)
+        a.category(uuid("pharmacy"), "Farmacia")
+        a.syncOk()
+        val b = connected("b")
+        b.syncOk()
+        assertSame(a, b)
+        assertEquals("Comer", b.categoryName("food"))
+        assertEquals("Cenas", b.categoryName("food", Phone.OTHER_TRIP))
+        b.category("food", "Meriendas", Phone.OTHER_TRIP)
+        settle(a, b)
+        assertEquals("Comer", a.categoryName("food"))
+        assertEquals("Meriendas", a.categoryName("food", Phone.OTHER_TRIP))
+
+        // Everything is sent again, and a phone that arrives later reads it the same.
+        drive.files.values.forEach { it.trashed = true }
+        a.syncOk()
+        a.syncOk()
+        val c = connected("c")
+        c.syncOk()
+        assertSame(a, c)
+        assertEquals("Comer", c.categoryName("food"))
+        assertEquals("Meriendas", c.categoryName("food", Phone.OTHER_TRIP))
+    }
+
+    @Test
     fun `an expired token is renewed once and otherwise asks the person`() {
         val tokens = Tokens("expired").apply { next = "token-1" }
         runBlocking { assertEquals("familia@example.org", api(tokens).account()) }

@@ -455,6 +455,35 @@ class ServerEndToEndTest {
     }
 
     @Test
+    fun `categories of two trips travel apart, and again with a full upload`() = runBlocking {
+        val a = first()
+        a.trip()
+        a.trip(Phone.OTHER_TRIP)
+        a.category("food", "Comer")
+        a.category("food", "Cenas", Phone.OTHER_TRIP)
+        a.category(uuid("pharmacy"), "Farmacia")
+        a.syncOk()
+        val b = invited("b", a)
+        b.syncOk()
+        assertSame(a, b)
+        assertEquals("Comer", b.categoryName("food"))
+        assertEquals("Cenas", b.categoryName("food", Phone.OTHER_TRIP))
+        b.category("food", "Meriendas", Phone.OTHER_TRIP)
+        settle(a, b)
+        assertEquals("Comer", a.categoryName("food"))
+        assertEquals("Meriendas", a.categoryName("food", Phone.OTHER_TRIP))
+
+        // Everything is sent again, and a phone that arrives later reads it the same.
+        a.repository.requeueAll()
+        a.syncOk()
+        val c = invited("c", a)
+        c.syncOk()
+        assertSame(a, c)
+        assertEquals("Comer", c.categoryName("food"))
+        assertEquals("Meriendas", c.categoryName("food", Phone.OTHER_TRIP))
+    }
+
+    @Test
     fun `a batch is never larger than the server takes`() = runBlocking {
         val a = first()
         a.trip()
