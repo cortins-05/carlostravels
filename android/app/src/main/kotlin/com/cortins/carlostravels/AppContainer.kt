@@ -32,6 +32,7 @@ import com.cortins.carlostravels.receipts.ReceiptReader
 import com.cortins.carlostravels.receipts.readingOf
 import com.cortins.carlostravels.ui.expenses.ReaderUi
 import com.cortins.carlostravels.ui.trips.TripDraft
+import com.cortins.carlostravels.ui.motion.FreshItems
 import java.io.File
 import java.io.IOException
 import java.time.LocalDate
@@ -49,6 +50,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -90,6 +92,8 @@ class AppContainer(private val context: Context) {
     val exporting: StateFlow<Int?> = exportState
     private val importQueue = Mutex()
     private var exportJob: Job? = null
+    /** Just added here: the screens animate each of these once. */
+    val fresh = FreshItems()
     private val unsavedTicketState = MutableStateFlow(settings.unsavedTickets().filter { File(it.path).exists() })
 
     /** Camera shots of tickets that are safe on disk but not in any trip. */
@@ -181,9 +185,12 @@ class AppContainer(private val context: Context) {
 
     private suspend fun recordPhoto(image: ImportedImage, tripId: String, authorId: String, day: String) {
         val info = image.info
+        val id = newId()
+        // Announced before the screen can see it.
+        fresh.add(id)
         try {
             repository.put(
-                EntityType.PHOTO, tripId, newId(),
+                EntityType.PHOTO, tripId, id,
                 Photo(
                     mediaId = image.mediaId,
                     authorId = authorId,

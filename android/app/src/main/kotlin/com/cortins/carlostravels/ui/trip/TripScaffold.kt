@@ -1,6 +1,9 @@
 package com.cortins.carlostravels.ui.trip
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +36,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.cortins.carlostravels.R
 import com.cortins.carlostravels.ui.components.AppIcons
+import com.cortins.carlostravels.ui.motion.pressable
 import com.cortins.carlostravels.ui.theme.Palette
 import com.cortins.carlostravels.ui.theme.Type
 import androidx.compose.runtime.CompositionLocalProvider
@@ -81,10 +85,14 @@ private fun BottomBar(selected: Tab, onTab: (Tab) -> Unit) {
             Tab.entries.forEach { tab ->
                 val active = tab == selected
                 val color: Color = if (active) Palette.White else Palette.Muted
+                val interaction = remember { MutableInteractionSource() }
                 Column(
-                    Modifier.weight(1f).padding(horizontal = 3.dp).heightIn(min = 54.dp).clip(RoundedCornerShape(14.dp))
+                    Modifier.weight(1f).pressable(interaction).padding(horizontal = 3.dp).heightIn(min = 54.dp).clip(RoundedCornerShape(14.dp))
                         .background(if (active) Palette.Teal else Color.Transparent)
-                        .selectable(selected = active, role = Role.Tab) { onTab(tab) }
+                        .selectable(
+                            selected = active, interactionSource = interaction, indication = LocalIndication.current,
+                            role = Role.Tab,
+                        ) { onTab(tab) }
                         .padding(vertical = 5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,

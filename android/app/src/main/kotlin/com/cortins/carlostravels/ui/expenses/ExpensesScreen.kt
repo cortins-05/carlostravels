@@ -1,5 +1,12 @@
 package com.cortins.carlostravels.ui.expenses
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.height
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +61,11 @@ import com.cortins.carlostravels.ui.components.MediaImage
 import com.cortins.carlostravels.ui.components.PrimaryButton
 import com.cortins.carlostravels.ui.components.ScreenTitle
 import com.cortins.carlostravels.ui.components.SecondaryButton
+import com.cortins.carlostravels.ui.motion.CountingAmount
+import com.cortins.carlostravels.ui.motion.Entrance
+import com.cortins.carlostravels.ui.motion.LocalReducedMotion
+import com.cortins.carlostravels.ui.motion.Motion
+import com.cortins.carlostravels.ui.motion.entrance
 import com.cortins.carlostravels.ui.theme.Palette
 import com.cortins.carlostravels.ui.theme.Type
 
@@ -209,7 +221,9 @@ private fun Bill(state: TripState, name: (String) -> String, onOpen: (String) ->
                 stringResource(R.string.trip_total), style = Type.bold,
                 modifier = Modifier.align(Alignment.CenterVertically),
             )
-            Text(Money.format(totals.totalMinor, base), style = Type.heading(36))
+            CountingAmount(
+                "total:${state.trip.id}:$base", totals.totalMinor, { Money.format(it, base) }, Type.heading(36),
+            )
         }
         totals.perPersonMinor?.let {
             Text(stringResource(R.string.per_person, Money.format(it, base)), style = Type.small, color = Palette.Muted)
@@ -218,7 +232,7 @@ private fun Bill(state: TripState, name: (String) -> String, onOpen: (String) ->
         state.expenses.forEach { expense ->
             // Each line opens its expense, so it is a full 48 dp target.
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).dottedLineBelow()
+                Modifier.fillMaxWidth().entrance(expense.id, Entrance.TICKET).heightIn(min = 48.dp).dottedLineBelow()
                     .clickable(role = Role.Button) { onOpen(expense.id) },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -266,6 +280,7 @@ private fun PendingCard(pending: PendingReceipt, author: String, reader: ReaderU
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(56.dp)) {
                 MediaImage(pending.receipt.value.mediaId, stringResource(R.string.receipt_image), Modifier.fillMaxSize())
+                if (readingNow && !LocalReducedMotion.current) ScanLine()
             }
             Column(Modifier.weight(1f)) {
                 Text(
@@ -299,6 +314,20 @@ private fun PendingCard(pending: PendingReceipt, author: String, reader: ReaderU
             }
             SecondaryButton(stringResource(R.string.fill_by_hand), { actions.fillByHand(pending.receipt.id) })
         }
+    }
+}
+
+/** Runs over the ticket while it is really being read. */
+@Composable
+private fun ScanLine() {
+    val position = rememberInfiniteTransition(label = "scan").animateFloat(
+        0f, 1f, infiniteRepeatable(tween(Motion.SCAN), RepeatMode.Reverse), label = "line",
+    )
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.fillMaxWidth().height(3.dp)
+                .graphicsLayer { translationY = position.value * 53.dp.toPx() }.background(Palette.Berry),
+        )
     }
 }
 

@@ -197,6 +197,7 @@
     <string name="rate">Cambio: cuántos %1$s vale 1 %2$s</string>
     <string name="invalid_rate">Escribe el cambio, por ejemplo 0,92</string>
     <string name="converted">En las cuentas: %1$s</string>
+    <string name="done_stamp">Hecho</string>
     <string name="amount_unconvertible">sin cambio válido</string>
     <string name="category">Categoría</string>
     <string name="category_food">Comida</string>

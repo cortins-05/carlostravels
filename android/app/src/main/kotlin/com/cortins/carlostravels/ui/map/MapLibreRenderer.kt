@@ -42,6 +42,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.cortins.carlostravels.R
 import com.cortins.carlostravels.data.media.ImageMath
 import com.cortins.carlostravels.domain.Stop
+import com.cortins.carlostravels.ui.motion.LocalReducedMotion
+import com.cortins.carlostravels.ui.motion.Motion
 import com.cortins.carlostravels.ui.components.SecondaryButton
 import com.cortins.carlostravels.ui.theme.Palette
 import com.cortins.carlostravels.ui.theme.Type
@@ -202,6 +204,7 @@ class MapLibreRenderer(private val thumbnail: (String) -> File) : MapRenderer {
             )
         }
 
+        val reduced = LocalReducedMotion.current
         LaunchedEffect(map, style, content.focus, content.stops) {
             val target = map ?: return@LaunchedEffect
             if (style == null || content.onPick != null) return@LaunchedEffect
@@ -209,11 +212,11 @@ class MapLibreRenderer(private val thumbnail: (String) -> File) : MapRenderer {
             when {
                 wanted.isEmpty() -> Unit
                 wanted.distinct().size == 1 ->
-                    target.animateCamera(CameraUpdateFactory.newLatLngZoom(wanted.first(), 13.0))
+                    target.fly(CameraUpdateFactory.newLatLngZoom(wanted.first(), 13.0), reduced)
                 // Posted: the view must be measured before fitting bounds.
                 else -> view.post {
                     val bounds = LatLngBounds.Builder().includes(wanted).build()
-                    target.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, (56 * density).toInt()))
+                    target.fly(CameraUpdateFactory.newLatLngBounds(bounds, (56 * density).toInt()), reduced)
                 }
             }
         }
@@ -316,4 +319,8 @@ class MapLibreRenderer(private val thumbnail: (String) -> File) : MapRenderer {
         canvas.drawText(stop.dayNumber.toString(), size - badge, size - badge - (paint.ascent() + paint.descent()) / 2, paint)
         return bitmap
     }
+}
+
+private fun org.maplibre.android.maps.MapLibreMap.fly(update: org.maplibre.android.camera.CameraUpdate, reduced: Boolean) {
+    if (reduced) moveCamera(update) else animateCamera(update, Motion.MAP_FLIGHT)
 }

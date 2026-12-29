@@ -41,6 +41,10 @@ import com.cortins.carlostravels.UiEvent
 import com.cortins.carlostravels.data.UnsavedTicket
 import com.cortins.carlostravels.data.newId
 import com.cortins.carlostravels.domain.Family
+import com.cortins.carlostravels.ui.motion.FreshItems
+import com.cortins.carlostravels.ui.motion.systemReducedMotion
+import com.cortins.carlostravels.ui.motion.LocalReducedMotion
+import com.cortins.carlostravels.ui.motion.LocalFresh
 import com.cortins.carlostravels.ui.components.CachingMediaSource
 import com.cortins.carlostravels.ui.components.LocalMedia
 import com.cortins.carlostravels.ui.family.FamilyActions
@@ -76,7 +80,12 @@ fun AppRoot(container: AppContainer) {
     val media = remember { CachingMediaSource(container.images::thumbnail, container.images::file) }
     val map = remember { MapLibreRenderer(container.images::thumbnail) }
     CarlosTravelsTheme {
-        CompositionLocalProvider(LocalMedia provides media, LocalMapRenderer provides map) {
+        CompositionLocalProvider(
+            LocalMedia provides media,
+            LocalMapRenderer provides map,
+            LocalFresh provides container.fresh,
+            LocalReducedMotion provides systemReducedMotion(),
+        ) {
             val profile by container.settings.profile.collectAsStateWithLifecycle()
             var offerFamily by rememberSaveable { mutableStateOf(false) }
             if (profile == null) {
@@ -161,8 +170,12 @@ private fun Navigation(container: AppContainer, offerFamily: Boolean, onFamilyOf
                     invitation = invitation,
                     hasTrips = trips.isNotEmpty(),
                     actions = FamilyActions(
-                        create = { container.settings.saveFamily(Family(newId(), it)) },
+                        create = {
+                            container.fresh.add(FreshItems.FAMILY)
+                            container.settings.saveFamily(Family(newId(), it))
+                        },
                         join = {
+                            container.fresh.add(FreshItems.FAMILY)
                             container.settings.saveFamily(it)
                             container.dismissInvitation()
                         },

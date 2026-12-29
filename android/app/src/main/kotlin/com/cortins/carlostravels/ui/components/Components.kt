@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +63,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -75,6 +77,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cortins.carlostravels.R
 import com.cortins.carlostravels.domain.Dates
+import com.cortins.carlostravels.ui.motion.pressable
 import com.cortins.carlostravels.ui.theme.Palette
 import com.cortins.carlostravels.ui.theme.Type
 import java.time.Instant
@@ -113,10 +116,12 @@ fun PrimaryButton(
     contentColor: Color = Palette.White,
     enabled: Boolean = true,
 ) {
+    val interaction = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.heightIn(min = 50.dp),
+        interactionSource = interaction,
+        modifier = modifier.pressable(interaction).heightIn(min = 50.dp),
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = contentColor),
     ) {
         if (icon != null) {
@@ -129,9 +134,11 @@ fun PrimaryButton(
 
 @Composable
 fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+    val interaction = remember { MutableInteractionSource() }
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 48.dp),
+        interactionSource = interaction,
+        modifier = modifier.pressable(interaction).heightIn(min = 48.dp),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.Teal),
         border = BorderStroke(2.dp, Palette.Teal),
     ) {
@@ -155,6 +162,7 @@ fun Polaroid(
     imageHeight: Dp = 120.dp,
     captionSize: Int = 19,
     onClick: (() -> Unit)? = null,
+    tapeAlpha: () -> Float = { 1f },
 ) {
     Box(modifier.rotate(rotation)) {
         Column(
@@ -175,7 +183,7 @@ fun Polaroid(
         }
         if (taped) {
             Box(
-                Modifier.align(Alignment.TopCenter).offset(y = (-9).dp).rotate(-4f)
+                Modifier.align(Alignment.TopCenter).offset(y = (-9).dp).graphicsLayer { alpha = tapeAlpha() }.rotate(-4f)
                     .size(64.dp, 19.dp).background(Palette.Sun.copy(alpha = 0.9f)),
             )
         }

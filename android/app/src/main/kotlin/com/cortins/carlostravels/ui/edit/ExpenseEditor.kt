@@ -1,6 +1,8 @@
 package com.cortins.carlostravels.ui.edit
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,11 +35,16 @@ import com.cortins.carlostravels.ui.components.MediaImage
 import com.cortins.carlostravels.ui.components.PrimaryButton
 import com.cortins.carlostravels.ui.components.SecondaryButton
 import com.cortins.carlostravels.ui.components.discardGuard
+import com.cortins.carlostravels.ui.motion.Motion
+import com.cortins.carlostravels.ui.motion.rememberProgress
 import com.cortins.carlostravels.ui.theme.Palette
 import com.cortins.carlostravels.ui.theme.Type
 
 /** Where the values of the form came from, to tell the person how much to trust them. */
 enum class Prefill { NONE, AI_PROPOSAL, OCR_HINT }
+
+/** Fields filled one by one after reading a ticket. */
+private const val FIELDS = 3
 
 private val commonCurrencies = listOf("EUR", "USD", "GBP", "CHF", "JPY", "MAD")
 
@@ -156,6 +163,13 @@ fun ExpenseEditor(
         )
     }
 
+    // A proposal read by the model fills the form one field after another, once.
+    var filled by rememberSaveable { mutableStateOf(false) }
+    val play = remember { prefill == Prefill.AI_PROPOSAL && !filled }
+    val filling = rememberProgress(play, FIELDS * Motion.FIELD_STEP, linear = true)
+    LaunchedEffect(Unit) { filled = true }
+    fun Modifier.field(order: Int) = graphicsLayer { alpha = (filling.value * FIELDS - order).coerceIn(0f, 1f) }
+
     EditorScreen(title, close, onDelete) {
         val notice = when {
             prefill == Prefill.AI_PROPOSAL -> R.string.proposal_notice
@@ -172,9 +186,12 @@ fun ExpenseEditor(
                 Modifier.fillMaxWidth().height(260.dp), full = true, contentScale = ContentScale.Fit,
             )
         }
-        Field(concept, { touch("concept"); concept = it.take(80) }, stringResource(R.string.expense_title_field))
         Field(
-            amount, { touch("amount"); amount = it.take(18) }, stringResource(R.string.amount),
+            concept, { touch("concept"); concept = it.take(80) }, stringResource(R.string.expense_title_field),
+            Modifier.field(0),
+        )
+        Field(
+            amount, { touch("amount"); amount = it.take(18) }, stringResource(R.string.amount), Modifier.field(1),
             keyboard = KeyboardType.Decimal,
             error = if (amount.isNotBlank() && amountMinor == null) stringResource(R.string.invalid_amount) else null,
         )
@@ -223,7 +240,7 @@ fun ExpenseEditor(
         if (selected.isEmpty()) {
             Text(stringResource(R.string.participants_required), style = Type.small, color = Palette.Berry)
         }
-        DateField(stringResource(R.string.day), day, { touch("day"); day = it })
+        DateField(stringResource(R.string.day), day, { touch("day"); day = it }, Modifier.field(2))
         PrimaryButton(
             stringResource(R.string.save),
             onClick = { if (alreadyConfirmed) warning = true else save() },
