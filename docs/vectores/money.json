@@ -221,6 +221,61 @@
       "text": "10000000000000,01",
       "currency": "EUR",
       "minor": null
+    },
+    {
+      "text": "1.2.3,4",
+      "currency": "EUR",
+      "minor": null
+    },
+    {
+      "text": "12.34,5",
+      "currency": "EUR",
+      "minor": null
+    },
+    {
+      "text": "1,23.45",
+      "currency": "EUR",
+      "minor": null
+    },
+    {
+      "text": "0.000,5",
+      "currency": "EUR",
+      "minor": null
+    },
+    {
+      "text": "1.234,5.6",
+      "currency": "EUR",
+      "minor": null
+    },
+    {
+      "text": "1,234,567",
+      "currency": "EUR",
+      "minor": null
+    },
+    {
+      "text": "1.234.567",
+      "currency": "EUR",
+      "minor": 123456700
+    },
+    {
+      "text": "12.3456,7",
+      "currency": "EUR",
+      "minor": null
+    },
+    {
+      "text": "1234.567,8",
+      "currency": "EUR",
+      "minor": null
+    },
+    {
+      "text": "1.234.567",
+      "currency": "KWD",
+      "minor": null
+    },
+    {
+      "text": "12.345,6",
+      "currency": "EUR",
+      "minor": 1234560
     }
   ],
   "rate": [
@@ -278,6 +333,46 @@
     },
     {
       "text": "1.234,5",
+      "value": null
+    },
+    {
+      "text": ".5",
+      "value": "0.5"
+    },
+    {
+      "text": "5.",
+      "value": "5"
+    },
+    {
+      "text": "100",
+      "value": "100"
+    },
+    {
+      "text": "123456789012345678",
+      "value": "123456789012345678"
+    },
+    {
+      "text": "1234567890123456789",
+      "value": null
+    },
+    {
+      "text": "123456.123456789012",
+      "value": "123456.123456789012"
+    },
+    {
+      "text": "1234567.123456789012",
+      "value": null
+    },
+    {
+      "text": "-1",
+      "value": null
+    },
+    {
+      "text": "0.900000000000000000000000000000",
+      "value": "0.9"
+    },
+    {
+      "text": "0.90000000000000000000000000000000",
       "value": null
     }
   ],
@@ -414,6 +509,27 @@
       "rateToBase": "1.000001",
       "baseCurrency": "USD",
       "expected": 1000001000000000
+    },
+    {
+      "amountMinor": 1000,
+      "currency": "USD",
+      "rateToBase": "0.9200000000000000001",
+      "baseCurrency": "EUR",
+      "expected": 920
+    },
+    {
+      "amountMinor": 1000,
+      "currency": "USD",
+      "rateToBase": "1.000000000000000000000000000000",
+      "baseCurrency": "EUR",
+      "expected": 1000
+    },
+    {
+      "amountMinor": 1000000000000000,
+      "currency": "USD",
+      "rateToBase": "0.333333333333333333333333333333",
+      "baseCurrency": "EUR",
+      "expected": 333333333333333
     }
   ],
   "split": [
