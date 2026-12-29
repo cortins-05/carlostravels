@@ -10,7 +10,11 @@ import com.cortins.carlostravels.domain.EntityType
 import com.cortins.carlostravels.domain.Family
 import com.cortins.carlostravels.domain.Invitation
 import com.cortins.carlostravels.domain.Ledger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -302,6 +306,56 @@ class ServerEndToEndTest {
         a.network.free = true
         a.syncOk()
         assertEquals(0, a.connection.state.value.pending)
+    }
+
+    @Test
+    fun `a very slow connection is not given up`() = runBlocking {
+        val a = first()
+        a.trip()
+        a.syncOk()
+        a.photo(uuid("slow"), originalBytes = 1_000_000)
+        proxy.delayMillis = 40
+        a.syncOk()
+        assertEquals(0, a.connection.state.value.pending)
+    }
+
+    @Test
+    fun `changes made with the app in the background ask the system to send them`() = runBlocking {
+        val a = first()
+        a.trip()
+        a.syncOk()
+        assertTrue(a.scheduler.started)
+        proxy.down = true
+        a.network.set(connected = false)
+        val before = proxy.received.get()
+        a.note("n", "sin red")
+        a.expense("e", 100)
+        a.repository.delete(EntityType.NOTE, TRIP, "n")
+        // Saving needed nothing from the network and left the work for later.
+        assertEquals(before, proxy.received.get())
+        withTimeout(5_000) { while (a.scheduler.changes == 0) delay(20) }
+        a.connection.refresh()
+        assertEquals(2, a.connection.state.value.pending)
+    }
+
+    @Test
+    fun `while the app is open the network coming back is enough`() = runBlocking {
+        val a = first()
+        a.trip()
+        a.syncOk()
+        proxy.down = true
+        a.network.set(connected = false)
+        a.note("n", "sin red")
+        val watching = launch(Dispatchers.Default) { a.connection.watch() }
+        proxy.down = false
+        a.network.set(connected = true)
+        withTimeout(10_000) {
+            do {
+                delay(50)
+                a.network.set(connected = true)
+            } while (a.repository.outbox().isNotEmpty())
+        }
+        watching.cancel()
     }
 
     @Test

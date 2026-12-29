@@ -95,6 +95,9 @@ class TlsProxy(private val target: Int) : AutoCloseable {
     @Volatile var down = false
     @Volatile var captive = false
 
+    /** A pause for every piece that goes up: a slow roaming connection. */
+    @Volatile var delayMillis = 0L
+
     /** Cuts the line once this many bytes in total have gone up; -1 means never. */
     @Volatile var cutAfter = -1L
 
@@ -152,6 +155,7 @@ class TlsProxy(private val target: Int) : AutoCloseable {
                 if (up) {
                     val total = received.addAndGet(count.toLong())
                     onBytes(total)
+                    if (delayMillis > 0) Thread.sleep(delayMillis)
                     if (cutAfter in 0 until total) {
                         down = true
                         break

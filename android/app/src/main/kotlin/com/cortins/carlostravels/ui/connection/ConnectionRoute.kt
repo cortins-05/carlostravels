@@ -119,10 +119,15 @@ fun ConnectionRoute(container: AppContainer, onClose: () -> Unit, resume: Boolea
         }
     }
 
+    /** Renewing a permission only syncs again; the first time there is also a family to settle. */
+    suspend fun agreed() {
+        if (state.kind == Kind.DRIVE && page == Page.Home) connection.sync() else signedIn()
+    }
+
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         attempt {
             container.googleAuth.consented(result.data)
-            signedIn()
+            agreed()
         }
     }
 
@@ -186,10 +191,8 @@ fun ConnectionRoute(container: AppContainer, onClose: () -> Unit, resume: Boolea
                     val screen = container.googleAuth.consent()
                     if (screen != null) {
                         consent.launch(IntentSenderRequest.Builder(screen.intentSender).build())
-                    } else if (state.kind == Kind.DRIVE && page == Page.Home) {
-                        connection.sync()
                     } else {
-                        signedIn()
+                        agreed()
                     }
                 }
             },
