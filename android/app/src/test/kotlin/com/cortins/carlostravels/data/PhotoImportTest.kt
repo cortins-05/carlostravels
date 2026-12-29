@@ -286,6 +286,84 @@ class PhotoImportTest {
         return runBlocking { container.repository.tripStateNow("t")!! } to failed
     }
 
+    private fun age(hours: Int) = File(context.filesDir, ".").walkTopDown().filter { it.isFile }
+        .forEach { it.setLastModified(System.currentTimeMillis() - hours * 3_600_000L) }
+
+    private fun abandoned(): List<File> {
+        val id = java.util.UUID.randomUUID().toString()
+        return listOf("media/$id.jpg", "thumbs/$id.jpg", "originals/$id.heic").map {
+            File(context.filesDir, it).apply {
+                parentFile!!.mkdirs()
+                writeText("left by a process that died")
+            }
+        }
+    }
+
+    @Test
+    fun `files of a photo that was never recorded are removed, and nothing else ever is`() {
+        val container = context.container
+        val (state, _) = add("one.jpg" to quadrants(), "two.jpg" to quadrants())
+        val kept = storedFiles()
+        assertEquals(6, kept.size)
+        val old = abandoned()
+        age(hours = 48)
+        val recent = abandoned()
+        val foreign = File(context.filesDir, "media/not-one-of-ours.jpg").apply { writeText("x") }
+        foreign.setLastModified(1_000)
+
+        assertEquals(3, runBlocking { container.removeUnrecordedMedia() })
+        assertTrue(old.none { it.exists() })
+        // Too new to tell from an import that is still running.
+        assertTrue(recent.all { it.exists() })
+        assertTrue(foreign.exists())
+        assertTrue(storedFiles().containsAll(kept))
+
+        // A deleted photo and a replaced one keep their files: the app never deletes an original.
+        runBlocking {
+            val first = state.photos.first()
+            container.repository.delete(EntityType.PHOTO, "t", first.id)
+            val second = state.photos.last()
+            container.repository.put(EntityType.PHOTO, "t", second.id, second.value.copy(mediaId = "elsewhere"))
+        }
+        age(hours = 24 * 400)
+        // Only the three that were too new before.
+        assertEquals(3, runBlocking { container.removeUnrecordedMedia() })
+        assertTrue(recent.none { it.exists() })
+        assertTrue(storedFiles().containsAll(kept))
+        assertEquals(kept.size + 1, storedFiles().size)
+    }
+
+    @Test
+    fun `nothing is removed when the database is not the one the photos were written for`() {
+        val container = context.container
+        add("one.jpg" to quadrants())
+        abandoned()
+        age(hours = 48)
+        val all = storedFiles()
+        // A damaged database was set aside: the new one knows no photo at all.
+        container.settings.setDatabaseDamaged(true)
+        assertEquals(0, runBlocking { container.removeUnrecordedMedia() })
+        container.settings.setDatabaseDamaged(false)
+        val aside = File(context.getDatabasePath("carlos-travels.db").parentFile, "carlos-travels.db.damaged-1")
+        aside.writeText("x")
+        assertEquals(0, runBlocking { container.removeUnrecordedMedia() })
+        assertEquals(all, storedFiles())
+        aside.delete()
+        // A clock set back makes files look as if they came from the future.
+        File(context.filesDir, ".").walkTopDown().filter { it.isFile }
+            .forEach { it.setLastModified(System.currentTimeMillis() + 86_400_000L * 30) }
+        assertEquals(0, runBlocking { container.removeUnrecordedMedia() })
+        assertEquals(all, storedFiles())
+    }
+
+    @Test
+    fun `a log with nothing in it says nothing about the files`() {
+        abandoned()
+        age(hours = 48)
+        assertEquals(0, runBlocking { context.container.removeUnrecordedMedia() })
+        assertEquals(3, storedFiles().size)
+    }
+
     @Test
     fun `one bad file among several does not stop the others`() {
         val (state, failed) = add(
