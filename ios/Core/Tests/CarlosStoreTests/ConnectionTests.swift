@@ -41,7 +41,7 @@ struct OAuthAndDrive: HTTPClient {
             .queryItems?.first { $0.name == "state" }?.value ?? ""
         let callback = try #require(URL(
             string: "com.googleusercontent.apps.123-abc:/oauth2redirect?state=\(state)&code=c"))
-        try await phone.connection.tokens.finish(request, callback: callback)
+        try await phone.connection.signIn(request, callback: callback)
     }
 
     @Test func driveFromOfflineToSharedAndBack() async throws {

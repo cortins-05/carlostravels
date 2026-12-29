@@ -344,22 +344,6 @@ public final class Store: Sendable {
         }
     }
 
-    /// The group becomes the one kept where it has just been connected: same trips, same settings.
-    public func replaceGroup(_ old: String, with new: Family) throws {
-        try database.write { db in
-            try db.execute(
-                sql: "UPDATE groups SET id = ?, name = ? WHERE id = ?", arguments: [new.id, new.name, old])
-            if old == new.id { return }
-            try db.execute(sql: "UPDATE tripGroups SET groupId = ? WHERE groupId = ?", arguments: [new.id, old])
-            try db.execute(
-                sql: "UPDATE meta SET key = ? || substr(key, ?) WHERE substr(key, 1, ?) = ?",
-                arguments: [
-                    Self.groupKey(new.id, ""), Self.groupKey(old, "").count + 1, Self.groupKey(old, "").count,
-                    Self.groupKey(old, ""),
-                ])
-        }
-    }
-
     /// The group of each trip that has one. A group that was left is no longer listed, so its
     /// trips are without group until it is joined again.
     public func tripGroups() throws -> [String: String] {
@@ -376,19 +360,29 @@ public final class Store: Sendable {
         return try trips().filter { owners[$0.id] == group }
     }
 
-    /// Puts a trip without group into one. A trip of a group does not change.
+    /// The trips that never were in a group, the only ones that can still be put in one.
+    public func movableTrips() throws -> Set<String> {
+        try database.read { db in
+            Set(try String.fetchAll(
+                db, sql: """
+                    SELECT DISTINCT tripId FROM entities
+                    WHERE entity = 'trip' AND tripId NOT IN (SELECT tripId FROM tripGroups)
+                    """))
+        }
+    }
+
+    /// Puts a trip that never had a group into one. Once done it stays there: a trip kept from
+    /// a group that was left only goes back to that one.
     public func move(trip tripId: String, to group: String) throws {
         try database.write { db in
-            let owner = try String.fetchOne(
-                db, sql: "SELECT id FROM groups WHERE id = (SELECT groupId FROM tripGroups WHERE tripId = ?)",
-                arguments: [tripId])
+            let taken = try Bool.fetchOne(
+                db, sql: "SELECT EXISTS (SELECT 1 FROM tripGroups WHERE tripId = ?)", arguments: [tripId])
             let exists = try Bool.fetchOne(
                 db, sql: "SELECT EXISTS (SELECT 1 FROM groups WHERE id = ?)", arguments: [group])
-            guard owner == nil, exists == true else { return }
+            guard taken == false, exists == true else { return }
             try db.execute(
-                sql: "INSERT OR REPLACE INTO tripGroups (tripId, groupId) VALUES (?, ?)",
-                arguments: [tripId, group])
-            // The new group has seen nothing of it.
+                sql: "INSERT INTO tripGroups (tripId, groupId) VALUES (?, ?)", arguments: [tripId, group])
+            // The group has seen nothing of it.
             try db.execute(sql: "UPDATE events SET outbox = 1 WHERE tripId = ?", arguments: [tripId])
             try Self.forgetMarks(db, tripId)
         }

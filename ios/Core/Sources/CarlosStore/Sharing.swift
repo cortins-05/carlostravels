@@ -48,7 +48,7 @@ public final class Sharing: @unchecked Sendable {
                 group: group, store: store, files: files, secrets: secrets, http: http, network: network,
                 scheduler: scheduler, deviceName: deviceName, tokenEndpoint: tokenEndpoint, driveBase: driveBase,
                 serverURL: serverURL, now: now, changed: changed,
-                moved: { [weak sharing] old, new in sharing?.move(old, new) })
+                sibling: { [weak sharing] in sharing?.connection($0) })
         }
         moveConvertedKeys()
     }
@@ -72,10 +72,6 @@ public final class Sharing: @unchecked Sendable {
             connections[group] = made
             return made
         }
-    }
-
-    private func move(_ old: String, _ new: String) {
-        lock.withLock { connections[new] = connections.removeValue(forKey: old) }
     }
 
     private var groups: [TravelGroup] { (try? store.groups()) ?? [] }

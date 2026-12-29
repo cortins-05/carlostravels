@@ -17,7 +17,7 @@ import Testing
             .queryItems?.first { $0.name == "state" }?.value ?? ""
         let callback = try #require(URL(
             string: "com.googleusercontent.apps.123-abc:/oauth2redirect?state=\(state)&code=c"))
-        try await phone.connection.tokens.finish(request, callback: callback)
+        try await phone.connection.signIn(request, callback: callback)
         try await phone.connection.connectDrive(family)
         return phone
     }
@@ -42,7 +42,7 @@ import Testing
         #expect(drive.items.values.contains { $0.properties["kind"] == "original" && !drive.gone($0) })
     }
 
-    @Test func joiningAnotherFamilyQueuesEverythingForIt() async throws {
+    @Test func connectingToAnotherFamilyAddsItAsItsOwnGroup() async throws {
         let folder = try temporaryFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let phone = try await connected(folder, FakeDrive())
@@ -50,13 +50,13 @@ import Testing
         try phone.note("t", "n", "de antes")
         await phone.connection.sync()
         #expect(await phone.connection.state().pending == 0)
-        phone.scheduler.asked = []
         let other = Family(id: "33333333-3333-4333-8333-333333333333", name: "Otra")
         try await phone.connection.connectDrive(other)
-        // The group goes on under the new identity, with its trip and everything to send again.
-        #expect(try phone.store.groups().map(\.id) == [other.id])
-        #expect(try phone.store.trips(group: other.id).map(\.id) == ["t"])
-        #expect(await phone.sharing.connection(other.id).state().pending > 0)
+        // It is another group: the one here keeps its trip and stays where it was.
+        #expect(try phone.store.groups().map(\.id) == [Phone.home.id, other.id])
+        #expect(try phone.store.trips(group: Phone.home.id).map(\.id) == ["t"])
+        #expect(await phone.sharing.connection(other.id).state().kind == .drive)
+        #expect(await phone.connection.state().pending == 0)
     }
 
     @Test func nothingIsSaidToBeSentBeforeCounting() async throws {

@@ -51,7 +51,7 @@ private struct TwoAccounts: HTTPClient {
         let code = group.kind == .friends ? "friends" : "family"
         let callback = try #require(URL(
             string: "com.googleusercontent.apps.123-abc:/oauth2redirect?state=\(state)&code=\(code)"))
-        try await connection.tokens.finish(request, callback: callback)
+        try await connection.signIn(request, callback: callback)
         try await connection.connectDrive(group.family)
     }
 
@@ -159,6 +159,16 @@ private struct TwoAccounts: HTTPClient {
         defer { try? FileManager.default.removeItem(at: w.folder) }
         let driveBefore = w.http.friends.items.count
 
+        // Not even a local group can lose what was never sent.
+        let fresh = try #require(try w.a.sharing.create(name: "Nueva", kind: .friends))
+        try w.a.trip("trip-fresh", group: fresh.id)
+        #expect(await w.a.sharing.leave(fresh.id, removeTrips: true) == false)
+        #expect(await w.a.sharing.leave(fresh.id, removeTrips: false))
+        try w.a.store.move(trip: "trip-fresh", to: home.id)
+        #expect(try w.a.store.tripGroups()["trip-fresh"] == nil)
+        #expect(try w.a.store.movableTrips().isEmpty)
+        try w.a.store.delete(EntityType.trip, tripId: "trip-fresh", id: "trip-fresh")
+
         // Keeping the trips: they stay on the phone, without group, and travel nowhere.
         #expect(await w.a.sharing.leave(pals.id, removeTrips: false))
         #expect(try w.a.store.groups() == [home])
@@ -177,11 +187,11 @@ private struct TwoAccounts: HTTPClient {
 
         // Removing them is refused while something has not been sent.
         let mediaId = try w.a.photo("trip-pals", bytes: 500)
-        #expect(await w.a.sharing.connection(pals.id).unsent() != nil)
+        #expect(await w.a.sharing.connection(pals.id).unsent().photos == 1)
         #expect(await w.a.sharing.leave(pals.id, removeTrips: true) == false)
         #expect(try w.a.store.groups().count == 2)
         await w.a.sharing.sync()
-        #expect(await w.a.sharing.connection(pals.id).unsent() == nil)
+        #expect(await w.a.sharing.connection(pals.id).unsent().nothing)
         let driveFull = w.http.friends.items.count
         #expect(await w.a.sharing.leave(pals.id, removeTrips: true))
         #expect(try trips(w.a) == ["trip-home"])

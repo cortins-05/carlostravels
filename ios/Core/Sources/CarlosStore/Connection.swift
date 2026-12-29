@@ -44,6 +44,21 @@ public protocol SyncScheduler: Sendable {
     func stop()
 }
 
+/// What has not reached the mailbox, as counted before leaving a group.
+public struct Unsent: Sendable, Equatable {
+    public var changes: Int
+    public var photos: Int
+    public var originals: Int
+
+    public init(changes: Int = 0, photos: Int = 0, originals: Int = 0) {
+        self.changes = changes
+        self.photos = photos
+        self.originals = originals
+    }
+
+    public var nothing: Bool { changes == 0 && photos == 0 && originals == 0 }
+}
+
 /// Where the trips of one group are shared, and the running of it. Everything local works
 /// without this class: a failure here is recorded and shown, never thrown at the screens that
 /// edit trips. Every group has its own, with its own keys, account and place in the mailbox.
@@ -60,8 +75,7 @@ public actor Connection {
         static let used = "conn.used", quota = "conn.quota"
     }
 
-    /// Changes only when connecting finds the group under another identity.
-    private var group: String
+    private let group: String
     private let store: Store
     private let files: MediaFiles
     private let secrets: any SecretStore
@@ -69,6 +83,11 @@ public actor Connection {
     private let network: any NetworkStatus
     private let scheduler: any SyncScheduler
     public nonisolated let tokens: GoogleTokens
+    /// A sign-in just made, for which no account is noted yet.
+    private var offered: GoogleTokens?
+    private let tokenEndpoint: URL
+    /// The connection of another group of this phone.
+    private let sibling: @Sendable (String) -> Connection?
     private let deviceName: String
     private let driveBase: URL
     private let serverURL: @Sendable (String) -> URL
@@ -79,7 +98,6 @@ public actor Connection {
     private var tracker: SyncTracker?
     private var progressObserver: @Sendable (SyncProgress) -> Void = { _ in }
     private let changed: @Sendable () -> Void
-    private let moved: @Sendable (String, String) -> Void
     private var busy = false
     private var waiters: [CheckedContinuation<Void, Never>] = []
 
@@ -91,11 +109,12 @@ public actor Connection {
         serverURL: @escaping @Sendable (String) -> URL = { URL(string: $0)! },
         now: @escaping @Sendable () -> Int64 = { Store.systemNow() },
         changed: @escaping @Sendable () -> Void = {},
-        moved: @escaping @Sendable (String, String) -> Void = { _, _ in }
+        sibling: @escaping @Sendable (String) -> Connection? = { _ in nil }
     ) {
         self.group = group
         self.changed = changed
-        self.moved = moved
+        self.sibling = sibling
+        self.tokenEndpoint = tokenEndpoint
         self.store = store
         self.files = files
         self.secrets = secrets
@@ -243,7 +262,27 @@ public actor Connection {
         ServerAPI(base: serverURL(address), http: http, token: token)
     }
 
-    private var driveAPI: DriveAPI { DriveAPI(http: http, tokens: tokens, base: driveBase) }
+    private var driveAPI: DriveAPI { DriveAPI(http: http, tokens: offered ?? tokens, base: driveBase) }
+
+    // MARK: Signing in
+
+    private var offeredName: String { Self.secretName(GoogleTokens.refreshName, group) + ".new" }
+
+    /// Ends the sign-in the browser started. The account is only kept for the group once it is
+    /// connected, so that looking around with another account changes nothing.
+    public func signIn(_ request: OAuthRequest, callback: URL) async throws {
+        let store = store
+        let made = GoogleTokens(
+            secrets: secrets, name: offeredName, http: http,
+            clientId: { (try? store.meta(Self.clientIdKey)).flatMap { $0 } }, endpoint: tokenEndpoint)
+        try await made.finish(request, callback: callback)
+        offered = made
+    }
+
+    public func discardSignIn() {
+        offered = nil
+        secrets.write(offeredName, nil)
+    }
 
     /// A new one for each use; nil when this phone shares with nobody.
     private func transport() throws -> (any SyncTransport)? {
@@ -321,22 +360,12 @@ public actor Connection {
         try await serverAPI(address, token: nil).info()
     }
 
-    /// The identity the group takes from where it has just been connected.
-    private func become(_ family: Family) async throws {
-        let old = group
-        if family.id != old, try store.group(family.id) != nil { throw SyncError(.familyExists) }
-        try store.replaceGroup(old, with: family)
-        if family.id == old { return }
-        group = family.id
-        secrets.write(Self.secretName(Self.tokenName, old), nil)
-        await tokens.move(to: Self.secretName(GoogleTokens.refreshName, group))
-        moved(old, group)
-    }
-
-    /// Exchanges a single use code for this phone's own key. The group becomes the server's one.
-    /// `invited` is the family named by an invitation, when there was one.
+    /// Exchanges a single use code for this phone's own key. `invited` is the family named by an
+    /// invitation, when there was one. A typed code may turn out to be of another group of that
+    /// server: then it is that one this phone joins, and this one stays as it was.
     @discardableResult
     public func connectServer(_ address: String, code typed: String, invited: Family? = nil) async throws -> Family {
+        guard invited == nil || invited?.id == group else { throw SyncError(.badRequest) }
         await lock()
         defer { unlock() }
         // As printed by the server, in groups with hyphens; spaces or lowercase are fine too.
@@ -344,8 +373,7 @@ public actor Connection {
         let api = serverAPI(address, token: nil)
         try await api.info()
         let current = family
-        if kind == .server, server == address, let current, invited.map({ $0.id == current.id }) ?? true,
-           try await stillPaired(address) {
+        if kind == .server, server == address, let current, try await stillPaired(address) {
             return current
         }
         let paired: Paired
@@ -357,12 +385,8 @@ public actor Connection {
             guard let current else { throw SyncError(.needsFamily) }
             paired = try await api.pair(code: code, deviceId: store.deviceId, deviceName: deviceName, family: current)
         }
-        await leave(next: address)
         let joined = Family(id: paired.familyId, name: paired.familyName)
-        try await become(joined)
-        guard secrets.write(tokenName, paired.token) else { throw SyncError(.phoneFull) }
-        use(.server, server: address)
-        try connected()
+        try await other(joined).adoptServer(address, token: paired.token, as: joined, locking: joined.id != group)
         return joined
     }
 
@@ -376,25 +400,58 @@ public actor Connection {
         }
     }
 
-    /// The families already kept in the Google account that has just agreed, without those that
-    /// are other groups of this phone.
-    public func driveFamilies() async throws -> [Family] {
-        let others = Set(try store.groups().map(\.id)).subtracting([group])
-        return try await DriveTransport.families(driveAPI).filter { !others.contains($0.id) }
-    }
+    /// The families already kept in the Google account that has just agreed.
+    public func driveFamilies() async throws -> [Family] { try await DriveTransport.families(driveAPI) }
 
-    public func connectDrive(_ family: Family) async throws {
+    /// Keeps `target` in that account: this group, or one found there.
+    public func connectDrive(_ target: Family) async throws {
         await lock()
         defer { unlock() }
         let account = try await driveAPI.account()
         // Proves that the API is enabled and files can be listed before anything changes.
         _ = try await DriveTransport.families(driveAPI)
+        let refresh = offered == nil ? nil : secrets.read(offeredName)
+        try await other(target).adoptDrive(account, refresh: refresh, as: target, locking: target.id != group)
+        discardSignIn()
+    }
+
+    private func other(_ target: Family) throws -> Connection {
+        if target.id == group { return self }
+        guard let found = sibling(target.id) else { throw SyncError(.unknown) }
+        return found
+    }
+
+    /// `locking` when asked by another group's connection, which holds only its own turn.
+    private func adoptServer(_ address: String, token: String, as named: Family, locking: Bool) async throws {
+        if locking { await lock() }
+        defer { if locking { unlock() } }
+        await leave(next: address)
+        guard secrets.write(tokenName, token) else { throw SyncError(.phoneFull) }
+        use(.server, server: address)
+        try keep(named)
+        try connected()
+    }
+
+    private func adoptDrive(_ account: String?, refresh: String?, as named: Family, locking: Bool) async throws {
+        if locking { await lock() }
+        defer { if locking { unlock() } }
         await leave(next: nil)
-        try await become(family)
+        if let refresh {
+            guard secrets.write(Self.secretName(GoogleTokens.refreshName, group), refresh) else {
+                throw SyncError(.phoneFull)
+            }
+            await tokens.clear()
+        }
         secrets.write(tokenName, nil)
         use(.drive)
         set([Key.account: account])
+        try keep(named)
         try connected()
+    }
+
+    /// Adds the group when it was not one of this phone yet.
+    private func keep(_ named: Family) throws {
+        try store.addGroup(TravelGroup(id: named.id, name: named.name))
     }
 
     private func connected() throws {
@@ -413,6 +470,7 @@ public actor Connection {
     }
 
     private func forget() async {
+        discardSignIn()
         secrets.write(tokenName, nil)
         await tokens.forget()
         set([Key.account: nil])
@@ -422,21 +480,16 @@ public actor Connection {
         if !others.contains(where: { Self.kind(store, $0.id) != .local }) { scheduler.stop() }
     }
 
-    /// What leaving the group and removing its trips would lose: nil when everything of them is
-    /// confirmed by the mailbox, otherwise how many things are not.
-    public func unsent() -> Int? {
+    /// What would be lost by taking the trips of this group off this phone.
+    public func unsent() -> Unsent {
         do {
-            let trips = try store.trips(group: group).count
-            if kind == .local {
-                let waiting = try store.outbox(group: group)
-                return trips == 0 && waiting.isEmpty ? nil : max(trips, 1)
-            }
             let engine = engine(InMemoryTransport())
             try engine.prepare()
-            let count = try engine.pending()
-            return count == 0 ? nil : count
+            let items = try engine.remaining().filter(\.up)
+            func count(_ load: SyncLoad) -> Int { items.count { $0.load == load } }
+            return Unsent(changes: count(.changes), photos: count(.photos), originals: count(.originals))
         } catch {
-            return 1
+            return Unsent(changes: 1)
         }
     }
 
@@ -446,7 +499,7 @@ public actor Connection {
     public func leaveGroup(removeTrips: Bool) async -> Bool {
         await lock()
         defer { unlock() }
-        if removeTrips && unsent() != nil { return false }
+        if removeTrips && !unsent().nothing { return false }
         await leave(next: nil)
         await forget()
         guard let pictures = try? store.removeGroup(group, removeTrips: removeTrips) else { return false }

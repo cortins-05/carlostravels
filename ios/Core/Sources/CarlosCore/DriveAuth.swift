@@ -102,7 +102,7 @@ public struct OAuthRequest: Sendable {
 public actor GoogleTokens: TokenProvider {
     public static let refreshName = "googleRefreshToken"
     /// Where this account's refresh token is kept: each group has its own.
-    private var name: String
+    private let name: String
     private let secrets: any SecretStore
     private let http: any HTTPClient
     private let endpoint: URL
@@ -196,13 +196,8 @@ public actor GoogleTokens: TokenProvider {
         if access?.value == token { access = nil }
     }
 
-    /// The group took another identity: its token follows.
-    public func move(to new: String) {
-        if new == name { return }
-        secrets.write(new, secrets.read(name))
-        secrets.write(name, nil)
-        name = new
-    }
+    /// The token was replaced from outside: the access token of the old one is of no use.
+    public func clear() { access = nil }
 
     /// Forgets the account on this phone.
     public func forget() {
