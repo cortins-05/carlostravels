@@ -11,6 +11,8 @@ public struct PendingReceipt: Sendable, Hashable, Identifiable {
     /// The successful reading to propose, when there is one.
     public var proposal: ReceiptReading?
     public var proposalId: String?
+    /// What a failed reading did make out, for whoever fills the ticket by hand.
+    public var partial: ReceiptReading?
     public var id: String { receipt.id }
 }
 
@@ -34,7 +36,9 @@ public enum Receipts {
                 let best = own.filter { $0.value.ok }.max { HLC.isNewer($1.hlc, than: $0.hlc) }
                 let state: PendingReceipt.State =
                     best != nil ? .ready : (own.isEmpty ? .waiting : .failed)
-                return PendingReceipt(receipt: receipt, state: state, proposal: best?.value, proposalId: best?.id)
+                let partial = best == nil ? own.max { HLC.isNewer($1.hlc, than: $0.hlc) }?.value : nil
+                return PendingReceipt(
+                    receipt: receipt, state: state, proposal: best?.value, proposalId: best?.id, partial: partial)
             }
     }
 
@@ -70,13 +74,17 @@ public struct ReceiptProposal: Sendable, Hashable {
     public var suggestedCategory: String?
     /// Read apart from the main fields; nil when that did not work.
     public var items: [ExpenseItem]?
+    /// The total stands next to a word that says it is the total.
+    public var totalByWord: Bool
+    /// Two readings disagree about the total: the person has to look.
+    public var doubtfulTotal: Bool
 
     /// A reading is only useful, and only marked ok, when it found the total.
     public var ok: Bool { amountMinor != nil }
 
     public init(merchant: String? = nil, date: String? = nil, amountMinor: Int64? = nil,
                 currency: String? = nil, category: String? = nil, suggestedCategory: String? = nil,
-                items: [ExpenseItem]? = nil) {
+                items: [ExpenseItem]? = nil, totalByWord: Bool = false, doubtfulTotal: Bool = false) {
         self.merchant = merchant
         self.date = date
         self.amountMinor = amountMinor
@@ -84,38 +92,8 @@ public struct ReceiptProposal: Sendable, Hashable {
         self.category = category
         self.suggestedCategory = suggestedCategory
         self.items = items
-    }
-
-    /// Discards from the model's answer anything that does not validate. The total must also
-    /// appear in the recognised text, so that an invented figure is never proposed.
-    public static func validated(
-        merchant: String?, date: String?, total: String?, currency: String?, category: String?,
-        recognizedText: String, baseCurrency: String, suggestedCategory: String? = nil,
-        categories: Categories = Categories()
-    ) -> ReceiptProposal {
-        func clean(_ value: String?) -> String? {
-            guard let value = value?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !value.isEmpty, value.lowercased() != "null" else { return nil }
-            return value
-        }
-        let code = clean(currency)?.uppercased()
-        let validCurrency = code.flatMap { Money.isCurrency($0) ? $0 : nil }
-        let used = validCurrency ?? baseCurrency
-        var amount = clean(total).flatMap { Money.parse($0, currency: used) }
-        if let found = amount, found <= 0 || !amounts(in: recognizedText, currency: used).contains(found) {
-            amount = nil
-        }
-        let day = clean(date).flatMap { text -> String? in
-            guard let parsed = CalendarDay(text), (2000...2100).contains(parsed.year) else { return nil }
-            return parsed.text
-        }
-        return ReceiptProposal(
-            merchant: clean(merchant).map { String($0.prefix(80)) },
-            date: day,
-            amountMinor: amount,
-            currency: validCurrency,
-            category: categories.id(for: clean(category)),
-            suggestedCategory: clean(suggestedCategory).flatMap(Categories.clean))
+        self.totalByWord = totalByWord
+        self.doubtfulTotal = doubtfulTotal
     }
 
     /// Longest breakdown asked of a reader.
@@ -175,7 +153,7 @@ public struct ReceiptProposal: Sendable, Hashable {
     static func amounts(in text: String, currency: String) -> Set<Int64> {
         var result: Set<Int64> = []
         var token = ""
-        for character in text + " " {
+        for character in TicketText.normalise(text) + " " {
             if (character.isASCII && character.isNumber) || character == "," || character == "." {
                 token.append(character)
             } else if !token.isEmpty {
@@ -185,5 +163,15 @@ public struct ReceiptProposal: Sendable, Hashable {
             }
         }
         return result
+    }
+}
+
+extension ReceiptProposal {
+    /// What a stored reading says, to fill a form with it.
+    public init(_ reading: ReceiptReading, doubtfulTotal: Bool = false) {
+        self.init(
+            merchant: reading.merchant, date: reading.date, amountMinor: reading.amountMinor,
+            currency: reading.currency, category: reading.category,
+            suggestedCategory: reading.suggestedCategory, items: reading.items, doubtfulTotal: doubtfulTotal)
     }
 }

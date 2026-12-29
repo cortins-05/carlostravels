@@ -360,13 +360,16 @@ public actor DriveTransport: SyncTransport {
         let answers: Set<Int> = [200, 201, 308, 404, 410]
         let size = try fileSize(source)
         let digest = try Digest256.file(source, using: Insecure.MD5.self)
+        // A session ends in the folder and account it was opened for: one deleted meanwhile, or
+        // that of another account, must not receive the rest.
+        let mark = "\(digest):\(parent)"
         let key = "driveUpload:" + properties.map(\.1).joined(separator: "/")
         var expired = 0
         while true {
             if !mayContinue() { throw SyncError(.waitingWifi) }
             var session: URL?
             let saved = try await sessions.load(key)?.split(separator: " ", maxSplits: 1).map(String.init)
-            if let saved, saved.count == 2, saved[0] == digest { session = URL(string: saved[1]) }
+            if let saved, saved.count == 2, saved[0] == mark { session = URL(string: saved[1]) }
             var state: Progress
             if let session {
                 state = try progress(try await api.send(
@@ -383,7 +386,7 @@ public actor DriveTransport: SyncTransport {
                       location.host == api.base.host, location.scheme == api.base.scheme
                 else { throw SyncError(.notOurServer) }
                 session = location.absoluteURL
-                try await sessions.save(key, "\(digest) \(location.absoluteString)")
+                try await sessions.save(key, "\(mark) \(location.absoluteString)")
                 state = .offset(0)
             }
             var stuck = 0

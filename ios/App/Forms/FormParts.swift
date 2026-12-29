@@ -54,18 +54,57 @@ struct DayPicker: View {
 struct CurrencyPicker: View {
     let title: String
     @Binding var selection: String
+    /// Those of the trip, before the common ones.
+    var first: [String] = []
 
     private static let common = [
         "EUR", "USD", "GBP", "CHF", "JPY", "MAD", "SEK", "NOK", "DKK", "PLN", "CZK", "HUF",
         "TRY", "CAD", "AUD", "MXN", "BRL", "ARS", "THB", "CNY", "KWD",
     ]
 
+    private var codes: [String] {
+        var seen: Set<String> = [""]
+        let all = first + Self.common
+        return (all.contains(selection) ? all : [selection] + all).filter { seen.insert($0).inserted }
+    }
+
     var body: some View {
         Picker(title, selection: $selection) {
-            ForEach(Self.common.contains(selection) ? Self.common : [selection] + Self.common, id: \.self) { code in
+            // Nothing chosen is shown as such: no currency is taken for granted.
+            if selection.isEmpty { Text("Elegir").tag("") }
+            ForEach(codes, id: \.self) { code in
                 Text(code).tag(code)
             }
         }
+    }
+}
+
+/// Who read the ticket; touching it shows why, in a few words that can be sent in a screenshot.
+struct ReadingLine: View {
+    let note: ReadingNote
+    @State var open = false
+
+    private var text: String {
+        switch note.kind {
+        case .model: "Leído por la IA del móvil"
+        case .basic: "La IA no pudo leerlo; lo ha rellenado el lector básico"
+        case .busy: "La IA está ocupada"
+        }
+    }
+
+    var body: some View {
+        Button { open.toggle() } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(text)
+                if open, let reason = note.reason { Text("Motivo técnico: \(reason)") }
+            }
+            .appFont(.body, 13).foregroundStyle(Theme.muted)
+            .frame(maxWidth: .infinity, minHeight: note.reason == nil ? nil : 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(note.reason == nil)
+        .accessibilityHint(note.reason == nil ? "" : "Ver el motivo técnico")
     }
 }
 

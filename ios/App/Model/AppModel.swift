@@ -40,10 +40,17 @@ struct FormShot: Identifiable {
     let ext: String
 }
 
+struct ArrivedDay: Equatable {
+    var tripId: String
+    var day: String
+}
+
 @MainActor
 @Observable
 final class AppModel {
     private(set) var dayQuestions: [DayQuestion] = []
+    /// The day where photos have just arrived, for the diary to open on it.
+    var arrivedDay: ArrivedDay?
     let store: Store
     let files: MediaFiles
 
@@ -69,9 +76,15 @@ final class AppModel {
     @ObservationIgnored var motion = MotionMemory()
     /// The ticket being read right now.
     var readingReceiptId: String?
+    /// Who read each ticket and why not, to tell the person. Kept on this iPhone only.
+    private(set) var readingNotes: [String: String] =
+        UserDefaults.standard.dictionary(forKey: "readingNotes") as? [String: String] ?? [:]
     /// Changes each time a ticket is confirmed, to stamp it.
     private(set) var stamp: Int?
 
+    @ObservationIgnored let exchangeRates = ExchangeRates(
+        load: { UserDefaults.standard.string(forKey: "rate:" + $0) },
+        store: { UserDefaults.standard.set($1, forKey: "rate:" + $0) })
     @ObservationIgnored private lazy var receiptQueue = ReceiptQueue(model: self)
     @ObservationIgnored private var importTask: Task<Void, Never>?
     @ObservationIgnored private let network = PathNetwork()
@@ -310,6 +323,7 @@ final class AppModel {
             await previous?.value
             var failed = 0
             var questions: [DayQuestion] = []
+            var first: String?
             for (index, item) in items.enumerated() {
                 importProgress = "Añadiendo foto \(index + 1) de \(items.count)"
                 do {
@@ -323,6 +337,11 @@ final class AppModel {
                         imported, tripId: tripId, authorId: author, day: day, place: place,
                         keepOriginalOnFailure: false)
                     if let recorded {
+                        // The diary opens where the first one landed.
+                        if first == nil {
+                            first = recorded.day
+                            arrivedDay = ArrivedDay(tripId: tripId, day: recorded.day)
+                        }
                         if let said = recorded.said { questions.append(.init(id: recorded.id, tripId: tripId, said: said)) }
                     } else {
                         failed += 1
@@ -383,6 +402,7 @@ final class AppModel {
         }
         if changes.isEmpty { return }
         save { try changes.map { try .put(EntityType.photo, tripId: tripId, id: $0.0, $0.1) } }
+        if let day = days.values.first { arrivedDay = ArrivedDay(tripId: tripId, day: day) }
     }
 
     /// A shot of the in-app camera: the photo library gets the same bytes. The photo is saved
@@ -443,7 +463,7 @@ final class AppModel {
     private func record(
         _ imported: ImportedPhoto, tripId: String, authorId: String, day: String, place: PhotoPlace?,
         keepOriginalOnFailure: Bool
-    ) -> (id: String, said: String?)? {
+    ) -> (id: String, day: String, said: String?)? {
         let now = Store.systemNow()
         let landing: PhotoDay.Landing
         var said: String?
@@ -472,10 +492,24 @@ final class AppModel {
                 mediaId: imported.mediaId,
                 originalExtension: keepOriginalOnFailure ? nil : imported.original.ext)
         }
-        return saved ? (id, said) : nil
+        return saved ? (id, landing.day, said) : nil
     }
 
     // MARK: Tickets
+
+    func noteReading(_ receiptId: String, _ result: ReadResult) {
+        guard let note = ReadingNote.after(result, before: readingNotes[receiptId]) else { return }
+        readingNotes[receiptId] = note
+        UserDefaults.standard.set(readingNotes, forKey: "readingNotes")
+    }
+
+    func readingNote(_ receiptId: String) -> (note: ReadingNote, doubtfulTotal: Bool)? {
+        readingNotes[receiptId].flatMap(ReadingNote.decode)
+    }
+
+    func rereadTicket(tripId: String, receiptId: String) {
+        receiptQueue.reread(tripId: tripId, receiptId: receiptId)
+    }
 
     /// Creates a `receipt` from a picture; only the reduced version is kept.
     /// False when nothing was saved: the caller must keep the picture.

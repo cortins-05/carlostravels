@@ -3,30 +3,6 @@ import Foundation
 import FoundationModels
 import Vision
 
-enum ReadResult: Sendable {
-    case read(ReceiptProposal)
-    /// The reader looked at the ticket and could not make it out. Counts as an attempt.
-    case failed(ReceiptProposal?)
-    /// The model is not ready right now. Does not count.
-    case deferred
-}
-
-@Generable
-struct GeneratedReceipt {
-    @Guide(description: "Name of the shop or restaurant, or nil")
-    var merchant: String?
-    @Guide(description: "Date as YYYY-MM-DD, or nil")
-    var date: String?
-    @Guide(description: "Final amount paid with a dot for decimals and no thousands separator, or nil")
-    var total: String?
-    @Guide(description: "ISO 4217 currency code, or nil")
-    var currency: String?
-    @Guide(description: "Exactly one of the listed categories, or nil")
-    var category: String?
-    @Guide(description: "Only when no listed category fits: a short new category name in Spanish; otherwise nil")
-    var suggestedCategory: String?
-}
-
 @Generable
 struct GeneratedLine {
     @Guide(description: "What was bought, as written")
@@ -47,48 +23,72 @@ struct GeneratedLines {
     var lines: [GeneratedLine]
 }
 
-/// Vision document recognition followed by the on-device model. Only on phones with Apple
-/// Intelligence; the others leave tickets for another phone.
+/// The text written on a ticket. It works on every iPhone, with or without Apple Intelligence.
+enum ReceiptOCR {
+    /// What each recogniser sees, the one that knows the writing of the ticket first. Both are
+    /// kept: nothing the Latin one reads is lost. Empty when nothing can be recognised.
+    static func texts(_ image: URL) async -> [String] {
+        let latin = await recognise(image, ["es-ES", "en-US", "fr-FR", "de-DE", "it-IT", "pt-BR"])
+        let eastern = await recognise(image, ["zh-Hans", "zh-Hant", "ja-JP", "en-US"])
+        return [latin, eastern].compactMap { $0 }.filter { !$0.isEmpty }
+            .sorted { eastAsian($0) > eastAsian($1) }
+    }
+
+    private static func eastAsian(_ text: String) -> Int {
+        text.filter { TicketText.hasCjk(String($0)) }.count
+    }
+
+    private static func recognise(_ image: URL, _ languages: [String]) async -> String? {
+        var request = RecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        // Correction turns codes and names into words.
+        request.usesLanguageCorrection = false
+        request.recognitionLanguages = languages.map { Locale.Language(identifier: $0) }
+        guard let observations = try? await request.perform(on: image) else { return nil }
+        return observations.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+    }
+}
+
+/// The on-device model, with nothing about tickets in it.
+private struct DeviceModel: TicketModel {
+    func ask(_ prompt: String, maxTokens: Int) async throws -> String {
+        do {
+            let session = LanguageModelSession()
+            return try await session.respond(
+                to: prompt, options: GenerationOptions(temperature: 0, maximumResponseTokens: maxTokens)
+            ).content
+        } catch let error as LanguageModelSession.GenerationError {
+            // Short technical names, which say nothing of the ticket.
+            switch error {
+            case .assetsUnavailable: throw ModelFailure("assetsUnavailable", later: true)
+            case .rateLimited: throw ModelFailure("rateLimited", later: true)
+            case .concurrentRequests: throw ModelFailure("concurrentRequests", later: true)
+            case .exceededContextWindowSize: throw ModelFailure("exceededContextWindowSize")
+            case .guardrailViolation: throw ModelFailure("guardrailViolation")
+            case .unsupportedLanguageOrLocale: throw ModelFailure("unsupportedLanguageOrLocale")
+            case .decodingFailure: throw ModelFailure("decodingFailure")
+            default: throw ModelFailure("generationError")
+            }
+        } catch is CancellationError {
+            throw ModelFailure("cancelled", later: true)
+        }
+    }
+}
+
+/// Text recognition followed by the on-device model. The model is only on phones with Apple
+/// Intelligence; the others fill the form from the text and leave tickets for another phone.
 enum ReceiptReader {
     static var isAvailable: Bool { SystemLanguageModel.default.isAvailable }
 
     static func read(_ image: URL, baseCurrency: String, categories: Categories) async -> ReadResult {
-        guard isAvailable else { return .deferred }
-        do {
-            let observations = try await RecognizeDocumentsRequest().perform(on: image)
-            let text = observations.map { $0.document.text.transcript }.joined(separator: "\n")
-            guard !text.isEmpty else { return .failed(nil) }
-            let session = LanguageModelSession(instructions: """
-                You read shop and restaurant receipts from their OCR text. Copy only what is written. \
-                Use nil for anything you cannot read with certainty. Never guess.
-                """)
-            // The on-device context is small: the header and the totals are what matter.
-            let excerpt = text.count > 3500 ? String(text.prefix(1500)) + "\n" + String(text.suffix(2000)) : text
-            // Names, not ids: the ids of the own categories mean nothing to the model.
-            let names = categories.active.map(\.value.name).joined(separator: ", ")
-            let answer = try await session.respond(
-                to: "Categories: \(names)\nReceipt text:\n\(excerpt)", generating: GeneratedReceipt.self,
-                options: GenerationOptions(temperature: 0)
-            ).content
-            var proposal = ReceiptProposal.validated(
-                merchant: answer.merchant, date: answer.date, total: answer.total,
-                currency: answer.currency, category: answer.category,
-                recognizedText: text, baseCurrency: baseCurrency,
-                suggestedCategory: answer.suggestedCategory, categories: categories)
-            guard proposal.ok else { return .failed(proposal) }
-            proposal.items = await lines(
-                text, currency: proposal.currency ?? baseCurrency, categories: categories)
-            return .read(proposal)
-        } catch is CancellationError {
-            return .deferred
-        } catch let error as LanguageModelSession.GenerationError {
-            switch error {
-            case .assetsUnavailable, .rateLimited, .concurrentRequests: return .deferred
-            default: return .failed(nil)
-            }
-        } catch {
-            return .failed(nil)
-        }
+        guard isAvailable else { return .deferred(nil) }
+        let texts = await ReceiptOCR.texts(image)
+        let result = await TicketReading(model: DeviceModel())
+            .read(texts: texts, baseCurrency: baseCurrency, categories: categories)
+        guard case .read(var proposal, let note) = result else { return result }
+        proposal.items = await lines(
+            texts[0], currency: proposal.currency ?? baseCurrency, categories: categories)
+        return .read(proposal, note)
     }
 
     /// Asked apart, with a fresh context and a bounded answer: whatever goes wrong here, the
@@ -97,12 +97,13 @@ enum ReceiptReader {
         do {
             let session = LanguageModelSession(instructions: """
                 You list the items of a shop or restaurant receipt from its OCR text. Copy only what \
-                is written. Never add up amounts and never invent a line.
+                is written, in any language; RMB and yuan mean CNY. A card payment slip has no \
+                purchases: then list nothing. Never add up amounts and never invent a line.
                 """)
             // The items follow the header; what does not fit stays in the total.
             let names = categories.active.map(\.value.name).joined(separator: ", ")
             let answer = try await session.respond(
-                to: "Categories: \(names)\nReceipt text:\n\(text.prefix(3000))", generating: GeneratedLines.self,
+                to: "Categories: \(names)\nReceipt text:\n\(text.prefix(1800))", generating: GeneratedLines.self,
                 options: GenerationOptions(temperature: 0, maximumResponseTokens: 1800)
             ).content
             return ReceiptProposal.validatedLines(

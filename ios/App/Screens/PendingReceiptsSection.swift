@@ -17,8 +17,8 @@ struct PendingReceiptsSection: View {
                 }
                 if !ReceiptReader.isAvailable {
                     Text(model.sharing.kind == .local
-                        ? "Este iPhone no lee tickets y los viajes no se comparten: rellénalos a mano."
-                        : "Este iPhone no lee tickets: rellénalos a mano o deja que los lea otro móvil de la familia que pueda.")
+                        ? "Este iPhone no tiene IA: al rellenar un ticket se lee el texto de la foto. Revisa los datos."
+                        : "Este iPhone no tiene IA: al rellenar un ticket se lee el texto de la foto. Queda pendiente para que también pueda leerlo otro móvil de la familia.")
                         .appFont(.body, 13).foregroundStyle(Theme.muted)
                 }
             }
@@ -30,7 +30,7 @@ struct PendingReceiptsSection: View {
     private func status(_ state: PendingReceipt.State) -> String {
         switch state {
         case .waiting:
-            ReceiptReader.isAvailable ? "Pendiente de leer" : "Sin leer: rellénalo a mano"
+            ReceiptReader.isAvailable ? "Pendiente de leer" : "Sin leer por la IA"
         case .ready: "Listo para confirmar"
         case .failed: "No se ha podido leer"
         }
@@ -45,6 +45,9 @@ struct PendingReceiptsSection: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(status(item.state)).appFont(.bold, 15).foregroundStyle(Theme.ink)
                 Text(CalendarDay.full(item.receipt.value.day)).appFont(.body, 13).foregroundStyle(Theme.muted)
+                if model.readingReceiptId != item.id, let note = model.readingNote(item.id)?.note {
+                    ReadingLine(note: note)
+                }
                 if item.state == .ready {
                     action("Revisar y confirmar") {
                         sheet = .expense(ExpenseDraft(receipt: item.receipt, proposal: item.proposal))
@@ -52,6 +55,11 @@ struct PendingReceiptsSection: View {
                 }
                 action("Rellenar a mano") {
                     sheet = .expense(ExpenseDraft(receipt: item.receipt, proposal: nil))
+                }
+                if item.state != .waiting, ReceiptReader.isAvailable, model.readingReceiptId == nil {
+                    action("Volver a leer") {
+                        model.rereadTicket(tripId: item.receipt.tripId, receiptId: item.id)
+                    }
                 }
                 action("Descartar ticket") {
                     model.delete(EntityType.receipt, tripId: item.receipt.tripId, id: item.receipt.id)

@@ -47,7 +47,7 @@ struct TicketCapture: View {
                         } footer: {
                             Text(ReceiptReader.isAvailable
                                 ? "Se leerá en este iPhone y tú confirmarás el gasto."
-                                : "Este iPhone no lee tickets: quedará pendiente y puedes rellenarlo a mano.")
+                                : "Este iPhone no tiene IA: quedará pendiente y, al rellenarlo, se leerá el texto de la foto.")
                         }
                     }
                     if working { ProgressView("Guardando el ticket") }
