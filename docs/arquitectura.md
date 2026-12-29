@@ -50,7 +50,7 @@ CarlosTravels/
 }
 ```
 
-- `entity`: `trip`, `member`, `photo`, `note`, `place`, `expense`.
+- `entity`: `trip`, `member`, `photo`, `note`, `place`, `expense`, `receipt`, `receiptReading`.
 - `op`: `put` (estado completo de la entidad) o `delete`.
 - `hlc`: reloj lógico híbrido: milisegundos UTC con 15 cifras, contador con 4 cifras y `deviceId`. Se compara como texto. Gana el mayor, por entidad completa.
 - Un `v` desconocido no se aplica ni se descarta: se avisa de que hay que actualizar la app.
@@ -68,6 +68,8 @@ Instantes en milisegundos UTC. Fechas de calendario como `AAAA-MM-DD`. Los ident
 | `note` | `authorId`, `text`, `createdAt`, `day` |
 | `place` | `authorId`, `name`, `lat`, `lng`, `visitedAt`, `day`, `comment?` |
 | `expense` | `authorId`, `payerId`, `title`, `amountMinor`, `currency`, `rateToBase`, `category`, `day`, `participantIds`, `receiptMediaId?` |
+| `receipt` | `mediaId`, `authorId`, `createdAt`, `day` |
+| `receiptReading` | `receiptId`, `readerDeviceId`, `readAt`, `ok`, `merchant?`, `date?`, `amountMinor?`, `currency?`, `category?` |
 
 ## Dinero
 
@@ -81,9 +83,23 @@ Instantes en milisegundos UTC. Fechas de calendario como `AAAA-MM-DD`. Los ident
 
 `ReceiptReader` devuelve comercio, fecha, importe, moneda y categoría, todos opcionales.
 
-- Android: Gemini Nano mediante ML Kit GenAI Prompt si está disponible; si no, OCR en el móvil con reglas.
-- iOS: OCR de Vision y Foundation Models si el dispositivo lo admite; si no, OCR con reglas.
+- Android: Gemini Nano mediante ML Kit GenAI Prompt si está disponible. El OCR con reglas queda como ayuda cuando ningún móvil del grupo tiene IA.
+- iOS: OCR de Vision y Foundation Models si el dispositivo lo admite.
+- Dispositivos sin IA (por ejemplo, iPhone 14): no leen el ticket, lo delegan en otro móvil del grupo.
 - Los datos dudosos quedan vacíos; no se inventan.
+
+### Lectura delegada
+
+1. Un móvil sin IA, o cuya lectura falla, guarda la foto y crea un `receipt`. Se sincroniza como lo demás.
+2. Al abrir la app en un móvil con IA, este lee los `receipt` pendientes que aún no tengan una lectura correcta y crea un `receiptReading` por cada uno. Solo trabaja con la app en primer plano.
+3. La propuesta vuelve al sincronizar. La confirma quien subió el ticket o cualquier otro miembro, y entonces se crea el `expense` con `receiptMediaId`.
+
+- **Pendiente:** el `receipt` no está borrado y ningún `expense` vigente tiene su `mediaId` en `receiptMediaId`. El estado se deduce; no se guarda, para que dos móviles no se pisen.
+- Un mismo móvil no reintenta más de 2 veces un ticket con `ok: false`.
+- Si hay varias lecturas correctas, se propone la de `hlc` mayor.
+- Los tickets pendientes **no suman** en los totales; se muestra cuántos quedan.
+- En cualquier momento se puede completar a mano sin esperar a otro móvil.
+- Si dos personas confirman a la vez el mismo ticket, se avisa del posible duplicado; no se borra nada solo.
 
 ## Mapas
 
