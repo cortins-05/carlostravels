@@ -1,6 +1,6 @@
 # Desglose de tickets
 
-Estado: **definido, sin implementar**. Va en la versión siguiente a la 0.1.0.
+Estado: en desarrollo. Va en la versión siguiente a la 0.1.0.
 
 Además del total, un gasto puede llevar las líneas del ticket.
 
