@@ -66,7 +66,7 @@ sealed interface UiEvent {
 /** Manual dependency injection: one instance per process. */
 class AppContainer(private val context: Context) {
     val settings = Settings(context)
-    private val database = KeepingOpenHelperFactory.open(context, "carlos-travels.db") {
+    private val database = KeepingOpenHelperFactory.open(context, DATABASE) {
         settings.setDatabaseDamaged(true)
     }
     val repository = TripRepository(database, settings.deviceId)
@@ -108,6 +108,7 @@ class AppContainer(private val context: Context) {
         scope.launch(Dispatchers.IO) {
             images.cleanUpPartial()
             retryUnsavedPhotos()
+            removeUnrecordedMedia()
         }
     }
 
@@ -243,6 +244,26 @@ class AppContainer(private val context: Context) {
                 }
                 if (failed > 0) events.trySend(UiEvent.PhotosFailed(failed))
             }
+        }
+    }
+
+    /**
+     * Files of photos that were never recorded because the process died halfway. Never when the
+     * database is not the one those files were written for: after a damaged one was set aside,
+     * every photo would look abandoned.
+     */
+    suspend fun removeUnrecordedMedia(): Int {
+        val folder = context.getDatabasePath(DATABASE).parentFile
+        val setAside = folder?.list().orEmpty().any { KeepingOpenHelperFactory.DAMAGED in it }
+        if (setAside || settings.databaseDamaged.value) return 0
+        return try {
+            val mentioned = repository.mentionedIds() ?: return 0
+            if (settings.databaseDamaged.value) 0 else images.removeUnrecorded(mentioned)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("CarlosTravels", "Cannot look for abandoned files", e)
+            0
         }
     }
 
@@ -541,5 +562,6 @@ class AppContainer(private val context: Context) {
 
     private companion object {
         const val UNSAVED_FOLDER = "unsaved"
+        const val DATABASE = "carlos-travels.db"
     }
 }

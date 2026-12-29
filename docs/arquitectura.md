@@ -118,6 +118,7 @@ Cada foto tiene dos versiones:
 Reglas:
 
 - El original se copia al almacenamiento privado al añadir la foto y se conserva **hasta confirmar que está subido** y que su tamaño y su resumen coinciden. Después se puede liberar.
+- Si el proceso muere entre copiar los archivos de una foto y anotarla, esos archivos quedan sin dueño. Al arrancar se borran solo los que cumplen todo esto: su nombre es un identificador de la app, ese identificador no aparece en ningún evento del registro (tampoco en los de fotos borradas o cambiadas), llevan más de un día, el registro no está vacío y nunca se ha apartado una base de datos dañada en ese móvil.
 - Primero se suben los eventos y las versiones reducidas; los originales van después y, por defecto, solo por wifi.
 - Los demás móviles descargan el original solo cuando alguien pulsa "Ver en calidad original" o "Guardar original". Se comprueba `sha256` al descargar.
 - Si no hay original (o aún no se ha subido), la app lo dice; nunca presenta la reducida como si fuera el original.
