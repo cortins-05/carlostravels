@@ -1,0 +1,106 @@
+# Arquitectura
+
+App privada y nativa para viajes en grupo. Android en Kotlin y Jetpack Compose; iOS en Swift y SwiftUI.
+Este documento es el contrato entre las dos apps: si cambia el formato de sincronización, cambia aquí primero.
+
+## Principios
+
+1. **Primero en local.** Todo se guarda en el móvil y funciona sin internet. Sincronizar es un añadido.
+2. **Sin servidor propio.** El buzón es Google Drive. `SyncTransport` es una interfaz para poder cambiarlo por un servidor pequeño sin tocar el resto.
+3. **La IA propone, la persona confirma.** Ningún gasto leído de una factura se guarda sin confirmación.
+4. **Nada se pierde.** Borrar es una marca, no una eliminación física.
+
+## Sincronización con Google Drive
+
+- Todos los móviles entran con la **misma cuenta de Google de la familia**. Permiso: únicamente `drive.file`.
+- La identidad de cada persona (nombre y color) se elige en la app y no depende de la cuenta de Google.
+- **Por verificar con dispositivos reales:** que los clientes OAuth de Android y de iOS, dentro del mismo proyecto de Google Cloud, vean los mismos archivos con `drive.file`.
+
+Estructura:
+
+```
+CarlosTravels/
+  trips/<tripId>/
+    events/<deviceId>-<seq de 8 cifras>.json   lote inmutable de eventos
+    media/<mediaId>.jpg                        foto o ticket
+```
+
+- Cada dispositivo escribe solo sus propios lotes y nunca modifica uno ya subido. Así no hay conflictos de escritura.
+- El tipo y los identificadores se repiten en `appProperties` (`kind`, `tripId`, `deviceId`, `seq`, `mediaId`) para poder buscar sin recorrer carpetas.
+- Drive admite carpetas y archivos con el mismo nombre: se debe tolerar que existan duplicados. Se busca por `appProperties`, no por ruta, y volver a aplicar un lote no cambia nada.
+
+### Lote de eventos
+
+```json
+{
+  "v": 1,
+  "deviceId": "uuid",
+  "seq": 12,
+  "events": [
+    {
+      "id": "uuid",
+      "entity": "expense",
+      "entityId": "uuid",
+      "tripId": "uuid",
+      "op": "put",
+      "hlc": "001767225600000-0003-<deviceId>",
+      "data": {}
+    }
+  ]
+}
+```
+
+- `entity`: `trip`, `member`, `photo`, `note`, `place`, `expense`.
+- `op`: `put` (estado completo de la entidad) o `delete`.
+- `hlc`: reloj lógico híbrido: milisegundos UTC con 15 cifras, contador con 4 cifras y `deviceId`. Se compara como texto. Gana el mayor, por entidad completa.
+- Un `v` desconocido no se aplica ni se descarta: se avisa de que hay que actualizar la app.
+- Los campos desconocidos se ignoran.
+
+### Entidades (`data`)
+
+Instantes en milisegundos UTC. Fechas de calendario como `AAAA-MM-DD`. Los identificadores son UUID en minúsculas.
+
+| Entidad | Campos |
+|---|---|
+| `trip` | `name`, `startDate`, `endDate`, `baseCurrency`, `closedAt?` |
+| `member` | `name`, `color` |
+| `photo` | `mediaId`, `authorId`, `takenAt`, `day`, `lat?`, `lng?`, `caption?`, `width`, `height` |
+| `note` | `authorId`, `text`, `createdAt`, `day` |
+| `place` | `authorId`, `name`, `lat`, `lng`, `visitedAt`, `day`, `comment?` |
+| `expense` | `authorId`, `payerId`, `title`, `amountMinor`, `currency`, `rateToBase`, `category`, `day`, `participantIds`, `receiptMediaId?` |
+
+## Dinero
+
+- Importes en **unidades menores enteras** según los decimales ISO 4217 de la moneda. Nunca coma flotante.
+- `rateToBase` es un decimal en texto (unidades de moneda base por unidad de moneda original); `"1"` si coinciden.
+- Conversión a moneda base: redondeo medio hacia arriba a la unidad menor.
+- Reparto a partes iguales. Las unidades sobrantes van de una en una a los participantes ordenados por identificador, para que todos los móviles den lo mismo.
+- Los saldos suman siempre cero. Para saldar: el mayor deudor paga al mayor acreedor y se repite; en empate, por identificador.
+
+## Facturas
+
+`ReceiptReader` devuelve comercio, fecha, importe, moneda y categoría, todos opcionales.
+
+- Android: Gemini Nano mediante ML Kit GenAI Prompt si está disponible; si no, OCR en el móvil con reglas.
+- iOS: OCR de Vision y Foundation Models si el dispositivo lo admite; si no, OCR con reglas.
+- Los datos dudosos quedan vacíos; no se inventan.
+
+## Mapas
+
+MapLibre Native con OpenFreeMap (estilo Liberty adaptado a los colores de la app). Hay que mostrar siempre la atribución a OpenFreeMap, OpenMapTiles y OpenStreetMap. La descarga de zonas respeta los límites de OpenFreeMap.
+
+## Diseño
+
+Propuesta A, "Cuaderno". Colores: `#EAF2EE` fondo, `#16302B` texto, `#0B5D53` principal, `#B01E52` acción, `#F4D35E` notas, `#CDE5F0` gastos.
+Tipografías: Bricolage Grotesque (títulos), Nunito Sans (texto) y Caveat (detalles manuscritos).
+Zonas táctiles de 48 dp como mínimo y soporte de letra grande del sistema.
+
+## Repositorio
+
+```
+android/   app de Android
+ios/       app de iPhone
+docs/      documentación
+```
+
+Trabajo directo en `main` con Conventional Commits. Ningún secreto, clave de firma ni token en el repositorio.
