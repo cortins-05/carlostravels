@@ -52,7 +52,7 @@ CarlosTravels/
 }
 ```
 
-- `entity`: `trip`, `member`, `photo`, `note`, `place`, `expense`, `receipt`, `receiptReading`.
+- `entity`: `trip`, `member`, `photo`, `note`, `place`, `expense`, `receipt`, `receiptReading`, `category`.
 - `op`: `put` (estado completo de la entidad) o `delete`.
 - `hlc`: reloj lógico híbrido: milisegundos UTC con 15 cifras, contador con 4 cifras y `deviceId`. Se compara como texto. Gana el mayor, por entidad completa.
 - Un `v` desconocido no se aplica ni se descarta: se avisa de que hay que actualizar la app.
@@ -82,6 +82,7 @@ Instantes en milisegundos UTC. Fechas de calendario como `AAAA-MM-DD`. Los ident
 | `expense` | `authorId`, `payerId`, `title`, `amountMinor`, `currency`, `rateToBase`, `category`, `day`, `participantIds`, `receiptMediaId?` |
 | `receipt` | `mediaId`, `authorId`, `createdAt`, `day` |
 | `receiptReading` | `receiptId`, `readerDeviceId`, `readAt`, `ok`, `merchant?`, `date?`, `amountMinor?`, `currency?`, `category?` |
+| `category` | `name`, `icon`, `color`, `replacedBy?`. Se identifica por viaje e id, porque las seis de siempre tienen el mismo id en todos los viajes. Ver `docs/categorias.md` |
 
 Aclaraciones:
 
