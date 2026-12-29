@@ -5,7 +5,8 @@ import UIKit
 
 private let notShared = "Los viajes todavía no se comparten entre móviles: falta conectar la sincronización."
 
-/// "Mi familia": create it and invite, or join with a QR code or a link.
+/// "Mi familia", the one place for settings: what belongs to the family (create it, invite, join)
+/// and what stays on this phone.
 struct FamilyView: View {
     @Environment(AppModel.self) var model
     @Environment(\.dismiss) var dismiss
@@ -13,40 +14,30 @@ struct FamilyView: View {
     @State var pasted = ""
     @State var inviting = false
     @State var scanning = false
+    @AppStorage(Appearance.storageKey) var appearance = Appearance.automatic.rawValue
 
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         NavigationStack {
-            Form {
-                Group {
-                    if let family = model.family {
-                        Section("Tu familia") {
-                            Text(family.name).appFont(.title, 24).foregroundStyle(Theme.ink)
-                            Button {
-                                inviting = true
-                            } label: {
-                                Label("Invitar", systemImage: "qrcode").frame(minHeight: 44)
-                            }
-                        }
-                    } else {
-                        Section {
-                            TextField("Nombre de la familia", text: $name)
-                            Button("Crear familia") { model.createFamily(name: name) }
-                                .disabled(!Invitation.isValidName(trimmedName))
-                                .frame(minHeight: 44)
-                        } header: {
-                            Text("Crear")
-                        } footer: {
-                            Text("Hasta 40 caracteres. Hazlo solo en el primer móvil; los demás se unen.")
-                        }
-                    }
-                    joinSection
-                    Section { Text(notShared).foregroundStyle(Theme.muted) }
+            ScrollView {
+                VStack(spacing: 18) {
+                    ScreenHeader(title: "Mi familia", subtitle: "Quién comparte el cuaderno y cómo lo ves tú")
+                    heading("Nuestra familia")
+                    familyCard
+                    joinCard
+                    Text(notShared).appFont(.body, 14).foregroundStyle(Theme.muted)
+                        .multilineTextAlignment(.center)
+                    heading("En este móvil")
+                    appearanceCard
+                    dataCard
+                    aboutCard
                 }
-                .listRowBackground(Theme.cardRaised)
+                .foregroundStyle(Theme.ink)
+                .padding(20)
             }
-            .themedForm()
+            .background(Theme.paper)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Mi familia")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -61,26 +52,144 @@ struct FamilyView: View {
         }
     }
 
-    private var joinSection: some View {
-        Section("Unirse") {
+    private func heading(_ text: String) -> some View {
+        Text(text).appFont(.hand, 26).foregroundStyle(Theme.berryAccent)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder
+    private var familyCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let family = model.family {
+                Text(family.name).appFont(.title, 24)
+                Button {
+                    inviting = true
+                } label: {
+                    Label("Invitar", systemImage: "qrcode").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(ActionButtonStyle())
+            } else {
+                CardTitle("Crear")
+                field(TextField("Nombre de la familia", text: $name))
+                Button {
+                    model.createFamily(name: name)
+                } label: {
+                    Text("Crear familia").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(ActionButtonStyle())
+                .disabled(!Invitation.isValidName(trimmedName))
+                .opacity(Invitation.isValidName(trimmedName) ? 1 : 0.5)
+                Text("Hasta 40 caracteres. Hazlo solo en el primer móvil; los demás se unen.")
+                    .appFont(.body, 13).foregroundStyle(Theme.muted)
+            }
+        }
+        .notebookCard()
+    }
+
+    private var joinCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            CardTitle("Unirse")
             Button {
                 scanning = true
             } label: {
-                Label("Escanear un código QR", systemImage: "qrcode.viewfinder").frame(minHeight: 44)
+                Label("Escanear un código QR", systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity)
             }
-            TextField("Enlace de invitación", text: $pasted, axis: .vertical)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .keyboardType(.URL)
+            .buttonStyle(ActionButtonStyle(fill: Theme.teal))
+            field(
+                TextField("Enlace de invitación", text: $pasted, axis: .vertical)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .keyboardType(.URL))
             PasteButton(payloadType: String.self) { @Sendable strings in
                 guard let link = strings.first else { return }
                 Task { @MainActor in pasted = link }
             }
             .accessibilityLabel("Pegar el enlace de invitación")
-            Button("Continuar con el enlace") { model.receive(link: pasted) }
-                .disabled(pasted.isEmpty)
-                .frame(minHeight: 44)
+            Button {
+                model.receive(link: pasted)
+            } label: {
+                Text("Continuar con el enlace").appFont(.bold, 15).foregroundStyle(Theme.tealAccent)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.pressable)
+            .disabled(pasted.isEmpty)
+            .opacity(pasted.isEmpty ? 0.5 : 1)
         }
+        .notebookCard()
+    }
+
+    private func field(_ content: some View) -> some View {
+        content.appFont(.body, 16)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 48)
+            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private var appearanceCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CardTitle("Apariencia")
+            ForEach(Appearance.allCases, id: \.rawValue) { option in
+                choice(option)
+            }
+        }
+        .notebookCard()
+    }
+
+    private func choice(_ option: Appearance) -> some View {
+        let selected = Appearance(stored: appearance) == option
+        return Button {
+            appearance = option.rawValue
+        } label: {
+            VStack(spacing: 0) {
+                HStack {
+                    Text(option.spanishName).appFont(selected ? .bold : .body, 16)
+                    Spacer()
+                    if selected {
+                        Image(systemName: "checkmark").font(.headline).foregroundStyle(Theme.tealAccent)
+                    }
+                }
+                .frame(minHeight: 48)
+                Theme.dotted.frame(height: 1)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var dataCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            CardTitle("Dónde están tus datos")
+            Text("Los viajes, las fotos y los gastos se guardan solo en este iPhone. Si borras la app, se borran con ella.")
+                .appFont(.body, 15)
+        }
+        .notebookCard()
+    }
+
+    private var aboutCard: some View {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? ""
+        let build = info?["CFBundleVersion"] as? String ?? ""
+        return VStack(alignment: .leading, spacing: 0) {
+            CardTitle("Acerca de")
+            HStack {
+                Text("Versión").appFont(.body, 15)
+                Spacer()
+                Text("\(version) (\(build))").appFont(.bold, 15)
+            }
+            .frame(minHeight: 44)
+            .accessibilityElement(children: .combine)
+            Theme.dotted.frame(height: 1)
+            NavigationLink {
+                AttributionsView()
+            } label: {
+                LinkRow(title: "Atribuciones")
+            }
+            .buttonStyle(.pressable)
+        }
+        .notebookCard()
     }
 }
 

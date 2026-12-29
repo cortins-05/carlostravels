@@ -164,3 +164,40 @@ extension View {
         scrollContentBackground(.hidden).background(Theme.paper)
     }
 }
+
+extension View {
+    /// A sheet of the notebook lying on the paper.
+    func notebookCard() -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(Theme.card)
+            .shadow(color: Theme.shadow.opacity(0.14), radius: 8, y: 6)
+    }
+}
+
+struct CardTitle: View {
+    let title: String
+    init(_ title: String) { self.title = title }
+
+    var body: some View {
+        Text(title).appFont(.title, 19).accessibilityAddTraits(.isHeader).padding(.bottom, 4)
+    }
+}
+
+/// A row of a card that opens another page.
+struct LinkRow: View {
+    let title: String
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(title).appFont(.bold, 15)
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(Theme.muted).accessibilityHidden(true)
+            }
+            .frame(minHeight: 48)
+            Theme.dotted.frame(height: 1)
+        }
+        .contentShape(Rectangle())
+    }
+}

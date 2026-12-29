@@ -32,14 +32,22 @@ final class ScreenshotTests: XCTestCase {
     @MainActor func testRecuerdoOscuro() { capture("recuerdo", waiting: 3, dark: true) }
     @MainActor func testDesgloseOscuro() { breakdown(dark: true) }
 
-    @MainActor func testViajesYAjustesOscuro() {
-        let app = launch("viajes", dark: true)
-        let settings = app.buttons["settings"]
-        XCTAssertTrue(settings.waitForExistence(timeout: 60), "no se abre la lista de viajes")
-        keep(app, "viajes-oscuro")
-        settings.tap()
-        XCTAssertTrue(app.navigationBars["Ajustes"].waitForExistence(timeout: 10), "no se abre Ajustes")
-        keep(app, "ajustes-oscuro")
+    @MainActor func testViajesYFamilia() { family(dark: false) }
+    @MainActor func testViajesYFamiliaOscuro() { family(dark: true) }
+
+    /// The list of trips and "Mi familia", top and bottom.
+    @MainActor private func family(dark: Bool) {
+        let app = launch("viajes", dark: dark)
+        let suffix = dark ? "-oscuro" : ""
+        let family = app.buttons["Mi familia"]
+        XCTAssertTrue(family.waitForExistence(timeout: 60), "no se abre la lista de viajes")
+        keep(app, "viajes" + suffix)
+        family.tap()
+        XCTAssertTrue(app.navigationBars["Mi familia"].waitForExistence(timeout: 10), "no se abre Mi familia")
+        keep(app, "familia" + suffix)
+        app.swipeUp()
+        app.swipeUp()
+        keep(app, "familia-movil" + suffix)
     }
 
     /// The theme goes in the arguments, which `UserDefaults` reads before what is stored.
