@@ -46,6 +46,13 @@ class ModelLinesTest {
     }
 
     @Test
+    fun `punctuation around a name does not hide a total`() {
+        val answer = "TOTAL:|1.32\n *Total* |1.32\n\"IVA:\"|0.12\n- Efectivo -|5.00\n¡Cambio!|3.68\n" +
+            "[TOTAL A PAGAR]|1.32\nCafé (solo)|1|1.20"
+        assertEquals(listOf("Café (solo)/1/120/null"), parse(answer).short())
+    }
+
+    @Test
     fun `prose and nonsense give nothing`() {
         for (answer in listOf("", "NONE", "I cannot read this receipt.", "{\"items\": null}", "|||||", "|---|---|")) {
             assertEquals(answer, emptyList<ReceiptItem>(), parse(answer))
