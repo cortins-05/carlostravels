@@ -42,6 +42,7 @@ fun NoteEditor(
     onSave: (Note) -> Unit,
     onDelete: (() -> Unit)?,
     onClose: () -> Unit,
+    tripDays: List<String> = emptyList(),
 ) {
     var text by rememberSaveable { mutableStateOf(initial.text) }
     var day by rememberSaveable { mutableStateOf(initial.day) }
@@ -49,7 +50,7 @@ fun NoteEditor(
     BackHandler(onBack = close)
     EditorScreen(stringResource(if (editing) R.string.edit_note else R.string.new_note), close, onDelete) {
         Field(text, { text = it.take(2000) }, stringResource(R.string.note_text), singleLine = false)
-        DateField(stringResource(R.string.day), day, { day = it })
+        DateField(stringResource(R.string.day), day, { day = it }, tripDays = tripDays)
         PrimaryButton(
             stringResource(R.string.save),
             onClick = {
@@ -71,6 +72,7 @@ fun PlaceEditor(
     onSave: (Place) -> Unit,
     onDelete: (() -> Unit)?,
     onClose: () -> Unit,
+    tripDays: List<String> = emptyList(),
 ) {
     var name by rememberSaveable { mutableStateOf(initial.name) }
     var comment by rememberSaveable { mutableStateOf(initial.comment.orEmpty()) }
@@ -106,7 +108,7 @@ fun PlaceEditor(
             SecondaryButton(stringResource(R.string.open_in_maps), { openInMaps(context, point.lat, point.lng) })
         }
         Field(comment, { comment = it.take(500) }, stringResource(R.string.place_comment))
-        DateField(stringResource(R.string.day), day, { day = it })
+        DateField(stringResource(R.string.day), day, { day = it }, tripDays = tripDays)
         PrimaryButton(
             stringResource(R.string.save),
             onClick = {
@@ -141,6 +143,7 @@ fun PhotoEditor(
     onClose: () -> Unit,
     /** Brings the original from where the family shares; null when this phone shares with nobody. */
     onFetchOriginal: (() -> Unit)? = null,
+    tripDays: List<String> = emptyList(),
 ) {
     var caption by rememberSaveable { mutableStateOf(initial.caption.orEmpty()) }
     var day by rememberSaveable { mutableStateOf(initial.day) }
@@ -164,6 +167,8 @@ fun PhotoEditor(
     )
     BackHandler(onBack = close)
     EditorScreen(stringResource(R.string.photo), close, onDelete) {
+        // Above the picture: a photo on the wrong day is put right as soon as it is opened.
+        DateField(stringResource(R.string.day), day, { day = it }, tripDays = tripDays)
         val ratio = if (initial.width > 0 && initial.height > 0) initial.width.toFloat() / initial.height else 1f
         MediaImage(
             initial.mediaId,
@@ -173,7 +178,7 @@ fun PhotoEditor(
             contentScale = ContentScale.Fit,
         )
         Text(
-            "$author · ${Dates.full(initial.day)} · ${Dates.time(initial.takenAt)}",
+            "$author · ${Dates.time(initial.takenAt)}",
             style = Type.small, color = Theme.colors.muted,
         )
         when (original) {
@@ -195,7 +200,6 @@ fun PhotoEditor(
             OriginalState.NONE -> Text(stringResource(R.string.original_none), style = Type.small, color = Theme.colors.muted)
         }
         Field(caption, { caption = it.take(120) }, stringResource(R.string.caption), capitalization = KeyboardCapitalization.Sentences)
-        DateField(stringResource(R.string.day), day, { day = it })
         if (point == null) {
             Text(stringResource(R.string.no_location), style = Type.small, color = Theme.colors.muted)
             SecondaryButton(stringResource(R.string.add_location), { picking = true }, icon = AppIcons.Pin)

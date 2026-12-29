@@ -334,4 +334,6 @@
     <string name="attribution_fonts">Tipografías Bricolage Grotesque, Nunito Sans y Caveat (SIL Open Font License).</string>
     <string name="previous_day">Día anterior</string>
     <string name="next_day">Día siguiente</string>
+    <string name="change_day">Cambiar día</string>
+    <string name="other_date">Otra fecha</string>
 </resources>

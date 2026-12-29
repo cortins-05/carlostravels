@@ -286,7 +286,10 @@ fun ExpenseEditor(
         if (selected.isEmpty()) {
             Text(stringResource(R.string.participants_required), style = Type.small, color = Theme.colors.berryAccent)
         }
-        DateField(stringResource(R.string.day), day, { touch("day"); day = it }, Modifier.field(2))
+        DateField(
+            stringResource(R.string.day), day, { touch("day"); day = it }, Modifier.field(2),
+            tripDays = TripState.dateRange(state.trip.value.startDate, state.trip.value.endDate),
+        )
         if (!linesValid) {
             Text(stringResource(R.string.lines_incomplete), style = Type.small, color = Theme.colors.berryAccent)
         }

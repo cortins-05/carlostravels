@@ -368,6 +368,7 @@ private fun EditorContent(
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
 
+    val tripDays = TripState.dateRange(state.trip.value.startDate, state.trip.value.endDate)
     fun new(id: String?) = if (id == null) listOf(newEntityId) else emptyList()
 
     /** The form stays open, with what was typed, unless the data is really stored. */
@@ -428,6 +429,7 @@ private fun EditorContent(
                 onSave = { save(new(id), it.day.takeIf { day -> day != record?.value?.day }) { container.repository.put(EntityType.NOTE, tripId, id ?: newEntityId, it) } },
                 onDelete = record?.let { { delete(EntityType.NOTE, it.id) } },
                 onClose = close,
+                tripDays = tripDays,
             )
         }
 
@@ -442,6 +444,7 @@ private fun EditorContent(
                 onSave = { save(new(id), it.day.takeIf { day -> day != record?.value?.day }) { container.repository.put(EntityType.PLACE, tripId, id ?: newEntityId, it) } },
                 onDelete = record?.let { { delete(EntityType.PLACE, it.id) } },
                 onClose = close,
+                tripDays = tripDays,
             )
         }
 
@@ -483,6 +486,7 @@ private fun EditorContent(
                     onSave = { save(lands = it.day.takeIf { day -> day != photo.day }) { container.repository.put(EntityType.PHOTO, tripId, record.id, it) } },
                     onDelete = { delete(EntityType.PHOTO, record.id) },
                     onClose = close,
+                    tripDays = tripDays,
                 )
             }
         }
