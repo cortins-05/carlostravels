@@ -24,6 +24,7 @@ struct ExpensesView: View {
                         .appFont(.bold, 14)
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .foregroundStyle(Theme.onSun)
                         .background(Theme.sun, in: RoundedRectangle(cornerRadius: 8))
                 }
                 bill
@@ -42,7 +43,7 @@ struct ExpensesView: View {
                 } label: {
                     Label("Añadir gasto a mano", systemImage: "plus").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(ActionButtonStyle(fill: .white, text: Theme.teal))
+                .buttonStyle(ActionButtonStyle(fill: Theme.card, text: Theme.tealAccent))
             }
             .padding(20)
         }
@@ -63,7 +64,7 @@ struct ExpensesView: View {
             }
             if !state.pending.isEmpty {
                 Text("Tickets pendientes sin sumar: \(state.pending.count)").appFont(.bold, 13)
-                    .foregroundStyle(Theme.berry)
+                    .foregroundStyle(Theme.berryAccent)
             }
             if state.expenses.isEmpty {
                 Text("Aún no hay gastos.").appFont(.body, 15).foregroundStyle(Theme.muted)
@@ -81,8 +82,8 @@ struct ExpensesView: View {
         }
         .foregroundStyle(Theme.ink)
         .padding(16)
-        .background(.white)
-        .shadow(color: Theme.ink.opacity(0.14), radius: 8, y: 6)
+        .background(Theme.card)
+        .shadow(color: Theme.shadow.opacity(0.14), radius: 8, y: 6)
         .animation(Motion.remove, value: state.expenses.map(\.id))
     }
 
@@ -141,8 +142,8 @@ struct ExpensesView: View {
         }
         .foregroundStyle(Theme.ink)
         .padding(16)
-        .background(.white)
-        .shadow(color: Theme.ink.opacity(0.14), radius: 8, y: 6)
+        .background(Theme.card)
+        .shadow(color: Theme.shadow.opacity(0.14), radius: 8, y: 6)
     }
 
     private func totalRow(_ name: String, _ amount: Int64, member: Member? = nil) -> some View {
@@ -173,7 +174,7 @@ struct ExpensesView: View {
                 .accessibilityElement(children: .combine)
             }
         }
-        .foregroundStyle(Theme.ink)
+        .foregroundStyle(Theme.onSun)
         .padding(16)
         .background(Theme.sun, in: RoundedRectangle(cornerRadius: 4))
     }
@@ -198,7 +199,7 @@ private struct ExpenseLine: View {
                     VStack(alignment: .trailing) {
                         Text("\(state.name(of: expense.payerId)) · \(amount)").appFont(.bold, 14)
                         if Ledger.baseAmount(expense, baseCurrency: state.trip.value.baseCurrency) == nil {
-                            Text("sin cambio válido").appFont(.bold, 13).foregroundStyle(Theme.berry)
+                            Text("sin cambio válido").appFont(.bold, 13).foregroundStyle(Theme.berryAccent)
                         }
                     }
                 }

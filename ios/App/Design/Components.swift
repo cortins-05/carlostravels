@@ -20,7 +20,7 @@ struct ScreenHeader: View {
 /// The berry pill of the design.
 struct ActionButtonStyle: ButtonStyle {
     var fill: Color = Theme.berry
-    var text: Color = .white
+    var text: Color = Theme.onFill
 
     func makeBody(configuration: Configuration) -> some View {
         Pill(configuration: configuration, fill: fill, text: text)
@@ -56,10 +56,11 @@ struct MemberDot: View {
         let color = Color(hex: member.color)
         Text(String(member.name.prefix(1)).uppercased())
             .font(Font(AppFace.bold.uiFont(size: size * 0.48) as CTFont))
-            .foregroundStyle(selected ? Color.white : color)
+            .foregroundStyle(selected ? Theme.onFill : color)
             .frame(width: size, height: size)
-            .background(selected ? color : Color.white, in: Circle())
+            .background(selected ? color : Theme.onFill, in: Circle())
             .overlay { Circle().stroke(color, lineWidth: 2) }
+            .overlay { Circle().inset(by: -1.5).stroke(Theme.memberRing, lineWidth: 1) }
             .accessibilityLabel(member.name)
     }
 }
@@ -86,12 +87,12 @@ struct Polaroid<Content: View>: View {
     var body: some View {
         VStack(spacing: 2) {
             content
-            Text(caption).appFont(.hand, 19).foregroundStyle(Theme.ink).lineLimit(2)
+            Text(caption).appFont(.hand, 19).foregroundStyle(Theme.onPhotoFrame).lineLimit(2)
                 .multilineTextAlignment(.center)
         }
         .padding([.top, .horizontal], 7)
         .padding(.bottom, 4)
-        .background(.white)
+        .background(Theme.photoFrame)
         .overlay(alignment: .top) {
             if taped {
                 Tape().offset(y: -9)
@@ -100,7 +101,7 @@ struct Polaroid<Content: View>: View {
                     .animation(Motion.tape.delay(MotionTiming.afterSheet + MotionTiming.photo), value: landed)
             }
         }
-        .shadow(color: Theme.ink.opacity(0.18), radius: 7, y: 6)
+        .shadow(color: Theme.shadow.opacity(0.18), radius: 7, y: 6)
         .rotationEffect(.degrees(angle))
     }
 }
@@ -113,7 +114,7 @@ struct EmptyState<Actions: View>: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: symbol).font(.system(size: 40)).foregroundStyle(Theme.teal)
+            Image(systemName: symbol).font(.system(size: 40)).foregroundStyle(Theme.tealAccent)
                 .accessibilityHidden(true)
             Text(title).appFont(.title, 22).foregroundStyle(Theme.ink)
             Text(message).appFont(.body, 16).foregroundStyle(Theme.muted)
@@ -141,9 +142,10 @@ struct ColorSwatches: View {
                     selection = hex
                 } label: {
                     Circle().fill(Color(hex: hex)).frame(width: 40, height: 40)
+                        .overlay { Circle().stroke(Theme.memberRing, lineWidth: 1) }
                         .overlay {
                             if selection == hex {
-                                Image(systemName: "checkmark").font(.headline).foregroundStyle(.white)
+                                Image(systemName: "checkmark").font(.headline).foregroundStyle(Theme.onFill)
                             }
                         }
                         .frame(width: 48, height: 48)
@@ -153,5 +155,12 @@ struct ColorSwatches: View {
                 .accessibilityAddTraits(selection == hex ? .isSelected : [])
             }
         }
+    }
+}
+
+extension View {
+    /// The rows of a form or list, over the paper.
+    func themedForm() -> some View {
+        scrollContentBackground(.hidden).background(Theme.paper)
     }
 }

@@ -204,11 +204,11 @@ struct DoneStamp: View {
         Entrance(.stamp, fresh: true, delay: MotionTiming.afterSheet) { _ in
             Text("Hecho")
                 .appFont(.title, 44)
-                .foregroundStyle(Theme.berry)
+                .foregroundStyle(Theme.berryAccent)
                 .padding(.horizontal, 24)
                 .padding(.vertical, 8)
-                .background(.white.opacity(0.92), in: RoundedRectangle(cornerRadius: 10))
-                .overlay { RoundedRectangle(cornerRadius: 10).stroke(Theme.berry, lineWidth: 4) }
+                .background(Theme.cardRaised.opacity(0.92), in: RoundedRectangle(cornerRadius: 10))
+                .overlay { RoundedRectangle(cornerRadius: 10).stroke(Theme.berryAccent, lineWidth: 4) }
                 .rotationEffect(.degrees(-8))
         }
         .opacity(visible ? 1 : 0)
@@ -233,7 +233,7 @@ struct ScanLine: ViewModifier {
                     ProgressView()
                 } else {
                     GeometryReader { area in
-                        Rectangle().fill(Theme.berry)
+                        Rectangle().fill(Theme.berryAccent)
                             .frame(height: 2)
                             .phaseAnimator([false, true]) { line, down in
                                 line.offset(y: down ? area.size.height - 2 : 0)

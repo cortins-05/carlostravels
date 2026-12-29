@@ -21,7 +21,7 @@ struct FirstRunView: View {
                     .appFont(.bold, 20)
                     .textContentType(.givenName)
                     .padding(14)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 12))
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
                 Text("Tu color").appFont(.bold, 16).foregroundStyle(Theme.ink)
                 ColorSwatches(selection: $color)
                 Button("Empezar") {
@@ -36,7 +36,7 @@ struct FirstRunView: View {
                 } label: {
                     Label("Mi familia", systemImage: "person.3").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(ActionButtonStyle(fill: .white, text: Theme.teal))
+                .buttonStyle(ActionButtonStyle(fill: Theme.card, text: Theme.tealAccent))
             }
             .padding(24)
         }

@@ -27,6 +27,7 @@ struct QRScanner: View {
             }
             Button("Cancelar") { dismiss() }
                 .frame(minWidth: 96, minHeight: 48)
+                .foregroundStyle(Theme.teal)
                 .background(.white, in: Capsule())
                 .padding()
         }

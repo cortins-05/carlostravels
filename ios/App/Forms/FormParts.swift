@@ -63,13 +63,17 @@ struct EditScaffold<Content: View>: View {
     var body: some View {
         NavigationStack {
             Form {
-                content
-                if let deleteLabel {
-                    Section {
-                        Button(deleteLabel, role: .destructive) { confirming = true }
+                Group {
+                    content
+                    if let deleteLabel {
+                        Section {
+                            Button(deleteLabel, role: .destructive) { confirming = true }
+                        }
                     }
                 }
+                .listRowBackground(Theme.cardRaised)
             }
+            .themedForm()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -79,6 +83,7 @@ struct EditScaffold<Content: View>: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Guardar") { if save() { dismiss() } }.disabled(!canSave)
+                        .tint(Theme.teal)
                 }
             }
             .confirmationDialog("¿Seguro que quieres borrarlo?", isPresented: $confirming, titleVisibility: .visible) {

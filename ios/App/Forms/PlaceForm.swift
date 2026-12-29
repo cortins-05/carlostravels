@@ -64,7 +64,7 @@ struct PlaceForm: View {
                 Button(locating ? "Buscando..." : "Usar mi ubicación", action: locate).disabled(locating)
                 if locationFailed {
                     Text("No se ha podido obtener tu ubicación. Toca el mapa para elegir el punto.")
-                        .foregroundStyle(Theme.berry)
+                        .foregroundStyle(Theme.berryAccent)
                 }
             } header: {
                 Text("Toca el mapa para marcar el sitio")

@@ -7,15 +7,13 @@ final class ScreenshotTests: XCTestCase {
     }
 
     @MainActor
-    private func capture(_ screen: String, waiting seconds: TimeInterval) {
-        let app = XCUIApplication()
-        app.launchArguments = ["-sampleData", "-noAnimations", "-screen", screen]
-        app.launch()
+    private func capture(_ screen: String, waiting seconds: TimeInterval, dark: Bool = false) {
+        let app = launch(screen, dark: dark)
         XCTAssertTrue(app.buttons["tab-\(screen)"].waitForExistence(timeout: 60), "no se abre \(screen)")
         // Pictures and, on the map, tiles load after the screen appears.
         Thread.sleep(forTimeInterval: seconds)
         let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = screen
+        attachment.name = dark ? "\(screen)-oscuro" : screen
         attachment.lifetime = .keepAlways
         add(attachment)
         app.terminate()
@@ -27,14 +25,39 @@ final class ScreenshotTests: XCTestCase {
     @MainActor func testRecuerdo() { capture("recuerdo", waiting: 3) }
 
     /// The breakdown of one expense, one of its lines open, and the totals it feeds.
-    @MainActor func testDesglose() {
+    @MainActor func testDesglose() { breakdown(dark: false) }
+
+    @MainActor func testDiarioOscuro() { capture("diario", waiting: 3, dark: true) }
+    @MainActor func testGastosOscuro() { capture("gastos", waiting: 2, dark: true) }
+    @MainActor func testRecuerdoOscuro() { capture("recuerdo", waiting: 3, dark: true) }
+    @MainActor func testDesgloseOscuro() { breakdown(dark: true) }
+
+    @MainActor func testViajesYAjustesOscuro() {
+        let app = launch("viajes", dark: true)
+        let settings = app.buttons["settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 60), "no se abre la lista de viajes")
+        keep(app, "viajes-oscuro")
+        settings.tap()
+        XCTAssertTrue(app.navigationBars["Ajustes"].waitForExistence(timeout: 10), "no se abre Ajustes")
+        keep(app, "ajustes-oscuro")
+    }
+
+    /// The theme goes in the arguments, which `UserDefaults` reads before what is stored.
+    @MainActor private func launch(_ screen: String, dark: Bool, extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-sampleData", "-noAnimations", "-breakdown", "-screen", "gastos"]
+        app.launchArguments = ["-appearance", dark ? "dark" : "light", "-sampleData", "-noAnimations"]
+            + extra + ["-screen", screen]
         app.launch()
+        return app
+    }
+
+    @MainActor private func breakdown(dark: Bool) {
+        let app = launch("gastos", dark: dark, extra: ["-breakdown"])
+        let suffix = dark ? "-oscuro" : ""
         let expense = app.buttons["expense-Comida en Belém"]
         XCTAssertTrue(expense.waitForExistence(timeout: 60), "no está el gasto")
         app.swipeUp()
-        keep(app, "gastos-totales")
+        keep(app, "gastos-totales" + suffix)
         app.swipeDown()
         expense.tap()
         let breakdown = app.buttons["breakdown"]
@@ -42,9 +65,9 @@ final class ScreenshotTests: XCTestCase {
         breakdown.tap()
         let line = app.buttons.matching(identifier: "line").firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 10), "no se abre el desglose")
-        keep(app, "desglose")
+        keep(app, "desglose" + suffix)
         line.tap()
-        keep(app, "desglose-linea")
+        keep(app, "desglose-linea" + suffix)
     }
 
     @MainActor private func keep(_ app: XCUIApplication, _ name: String) {

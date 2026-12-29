@@ -1,9 +1,11 @@
+import CarlosCore
 import SwiftUI
 
 @main
 struct CarlosTravelsApp: App {
     @Environment(\.scenePhase) var scenePhase
     @State var model = AppModel.make()
+    @AppStorage(Appearance.storageKey) var appearance = Appearance.automatic.rawValue
 
     var body: some Scene {
         WindowGroup {
@@ -23,7 +25,8 @@ struct CarlosTravelsApp: App {
                         message: "No se ha podido leer el almacenamiento. Libera espacio en el iPhone y vuelve a abrir la app.")
                 }
             }
-            .tint(Theme.teal)
+            .tint(Theme.tealAccent)
+            .background(AppearanceApplier(appearance: Appearance(stored: appearance)))
             .environment(\.locale, Locale(identifier: "es_ES"))
         }
     }

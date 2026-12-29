@@ -120,7 +120,8 @@ private struct OriginalViewer: View {
             Button("Cerrar") { dismiss() }
                 .appFont(.bold, 17)
                 .frame(minWidth: 72, minHeight: 48)
-                .background(.white, in: Capsule())
+                .foregroundStyle(Theme.teal)
+                .background(Theme.onFill, in: Capsule())
                 .padding()
         }
         .task {
