@@ -2,6 +2,7 @@ package com.cortins.carlostravels.data
 
 import com.cortins.carlostravels.domain.Category
 import com.cortins.carlostravels.domain.CategorySet
+import com.cortins.carlostravels.domain.ReceiptProposal
 import com.cortins.carlostravels.receipts.ModelAnswer
 import com.cortins.carlostravels.receipts.ModelFailure
 import com.cortins.carlostravels.receipts.ReadResult
@@ -109,5 +110,16 @@ class TicketReadingTest {
         val note = ReadingNote(ReadingNote.Kind.BASIC, "respuesta sin importe")
         assertEquals(note to true, ReadingNote.decode(note.encode(true)))
         assertNull(ReadingNote.decode("nonsense"))
+    }
+
+    @Test
+    fun `reading again without success keeps the doubt about the total still proposed`() {
+        val model = ReadingNote(ReadingNote.Kind.MODEL)
+        val busy = ReadingNote(ReadingNote.Kind.BUSY, "BUSY")
+        val doubtful = ReadingNote.after(ReadResult.Read(ReceiptProposal(amountMinor = 1, doubtfulTotal = true), model), null)
+        val later = ReadingNote.after(ReadResult.Deferred(busy), doubtful)!!
+        assertEquals(busy to true, ReadingNote.decode(later))
+        val sure = ReadingNote.after(ReadResult.Read(ReceiptProposal(amountMinor = 1), model), later)!!
+        assertEquals(model to false, ReadingNote.decode(sure))
     }
 }

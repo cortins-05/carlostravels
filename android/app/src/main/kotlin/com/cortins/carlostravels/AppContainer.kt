@@ -40,6 +40,7 @@ import com.cortins.carlostravels.receipts.ModelDownload
 import com.cortins.carlostravels.receipts.ModelStatus
 import com.cortins.carlostravels.receipts.OcrReceiptReader
 import com.cortins.carlostravels.receipts.ReadResult
+import com.cortins.carlostravels.receipts.ReadingNote
 import com.cortins.carlostravels.receipts.ReceiptProcessor
 import com.cortins.carlostravels.receipts.ReceiptReader
 import com.cortins.carlostravels.receipts.linesOf
@@ -543,9 +544,7 @@ class AppContainer(private val context: Context) {
 
     /** Keeps what happened with a reading, to tell the person. */
     private fun noteReading(receiptId: String, result: ReadResult) {
-        val note = result.note ?: return
-        val doubtful = (result as? ReadResult.Read)?.proposal?.doubtfulTotal == true
-        settings.setReadingNote(receiptId, note.encode(doubtful))
+        ReadingNote.after(result, settings.readingNotes.value[receiptId])?.let { settings.setReadingNote(receiptId, it) }
     }
 
     /** "Volver a leer": the ticket is read again, by the person's choice. */
