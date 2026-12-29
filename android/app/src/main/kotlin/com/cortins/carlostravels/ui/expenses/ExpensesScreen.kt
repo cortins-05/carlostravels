@@ -61,6 +61,7 @@ import com.cortins.carlostravels.ui.components.MediaImage
 import com.cortins.carlostravels.ui.components.PrimaryButton
 import com.cortins.carlostravels.ui.components.ScreenTitle
 import com.cortins.carlostravels.ui.components.SecondaryButton
+import com.cortins.carlostravels.ui.components.atMostShare
 import com.cortins.carlostravels.ui.motion.CountingAmount
 import com.cortins.carlostravels.ui.motion.Entrance
 import com.cortins.carlostravels.ui.motion.LocalReducedMotion
@@ -249,6 +250,8 @@ private fun Bill(state: TripState, name: (String) -> String, onOpen: (String) ->
                     "${name(expense.value.payerId)} · " +
                         (Ledger.baseAmount(expense.value, base)?.let { Money.formatNumber(it, base) } ?: unconvertible),
                     style = Type.bold.copy(fontSize = 14.sp),
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.atMostShare(0.6f),
                 )
             }
         }
