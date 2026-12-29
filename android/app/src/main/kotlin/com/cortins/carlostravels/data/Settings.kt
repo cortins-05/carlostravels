@@ -45,6 +45,17 @@ class Settings(context: Context) {
         familyFlow.value = family
     }
 
+    private val damagedFlow = MutableStateFlow(prefs.getBoolean(DAMAGED, false))
+
+    /** True from the moment the database was found damaged until the person has read about it. */
+    val databaseDamaged: StateFlow<Boolean> = damagedFlow
+
+    fun setDatabaseDamaged(damaged: Boolean) {
+        // Written at once: the app may be about to stop.
+        prefs.edit(commit = true) { putBoolean(DAMAGED, damaged) }
+        damagedFlow.value = damaged
+    }
+
     /** Ticket shots that could not be saved, kept until the person says what to do with them. */
     fun unsavedTickets(): List<UnsavedTicket> = prefs.getStringSet(UNSAVED_TICKETS, null).orEmpty()
         .mapNotNull {
@@ -79,5 +90,6 @@ class Settings(context: Context) {
         const val FAMILY_ID = "familyId"
         const val FAMILY_NAME = "familyName"
         const val UNSAVED_TICKETS = "unsavedTickets"
+        const val DAMAGED = "databaseDamaged"
     }
 }

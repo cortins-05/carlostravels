@@ -4,12 +4,11 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import androidx.annotation.StringRes
-import androidx.room.Room
 import com.cortins.carlostravels.data.Change
 import com.cortins.carlostravels.data.Settings
 import com.cortins.carlostravels.data.TripRepository
 import com.cortins.carlostravels.data.UnsavedTicket
-import com.cortins.carlostravels.data.db.AppDatabase
+import com.cortins.carlostravels.data.db.KeepingOpenHelperFactory
 import com.cortins.carlostravels.data.media.Gallery
 import com.cortins.carlostravels.data.media.ImageStore
 import com.cortins.carlostravels.data.media.ImportedImage
@@ -65,7 +64,9 @@ sealed interface UiEvent {
 /** Manual dependency injection: one instance per process. */
 class AppContainer(private val context: Context) {
     val settings = Settings(context)
-    private val database = Room.databaseBuilder(context, AppDatabase::class.java, "carlos-travels.db").build()
+    private val database = KeepingOpenHelperFactory.open(context, "carlos-travels.db") {
+        settings.setDatabaseDamaged(true)
+    }
     val repository = TripRepository(database, settings.deviceId)
     val images = ImageStore(context)
     private val gallery = Gallery(context)
