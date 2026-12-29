@@ -58,7 +58,7 @@ struct PendingReceiptsSection: View {
             Spacer(minLength: 0)
         }
         .padding(12)
-        .background(.white, in: RoundedRectangle(cornerRadius: 10))
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
     }
 
     private func action(_ title: String, perform: @escaping () -> Void) -> some View {

@@ -5,13 +5,27 @@ struct TripListView: View {
     @Environment(AppModel.self) var model
     @State var creating = false
     @State var showingFamily = false
+    @State var showingSettings = false
 
     var body: some View {
         @Bindable var model = model
         NavigationStack(path: $model.path) {
             ScrollView {
                 VStack(spacing: 14) {
-                    ScreenHeader(title: "Tus viajes", subtitle: "Hola, \(model.profile?.name ?? "")")
+                    HStack(alignment: .top) {
+                        ScreenHeader(title: "Tus viajes", subtitle: "Hola, \(model.profile?.name ?? "")")
+                        Button {
+                            showingSettings = true
+                        } label: {
+                            Image(systemName: "gearshape").font(.system(size: 22, weight: .semibold))
+                                .foregroundStyle(Theme.tealAccent)
+                                .frame(width: 48, height: 48)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityLabel("Ajustes")
+                        .accessibilityIdentifier("settings")
+                    }
                     if model.trips.isEmpty {
                         EmptyState(
                             symbol: "suitcase", title: "Todavía no hay viajes",
@@ -33,7 +47,7 @@ struct TripListView: View {
                     } label: {
                         Label("Mi familia", systemImage: "person.3")
                     }
-                    .buttonStyle(ActionButtonStyle(fill: .white, text: Theme.teal))
+                    .buttonStyle(ActionButtonStyle(fill: Theme.card, text: Theme.tealAccent))
                     Text("Tus viajes se guardan solo en este iPhone: todavía no se comparten con otros móviles. Si borras la app, se borran con ella.")
                         .appFont(.body, 13).foregroundStyle(Theme.muted)
                         .multilineTextAlignment(.center)
@@ -45,6 +59,7 @@ struct TripListView: View {
             .navigationDestination(for: String.self) { _ in TripView() }
             .sheet(isPresented: $creating) { TripFormView(editing: false) }
             .sheet(isPresented: $showingFamily) { FamilyView() }
+            .sheet(isPresented: $showingSettings) { SettingsView() }
         }
         .onChange(of: model.path, initial: true) { _, path in
             model.open(path.last)
@@ -66,7 +81,7 @@ private struct TripRow: View {
             Image(systemName: "chevron.right").foregroundStyle(Theme.muted).accessibilityHidden(true)
         }
         .padding(16)
-        .background(.white, in: RoundedRectangle(cornerRadius: 12))
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }

@@ -15,24 +15,28 @@ struct AddSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Foto") {
-                    // `.current` keeps the file as it is: HEIC is not converted.
-                    PhotosPicker(selection: $selection, matching: .images, preferredItemEncoding: .current) {
-                        Label("Elegir de la galería", systemImage: "photo.on.rectangle")
+                Group {
+                    Section("Foto") {
+                        // `.current` keeps the file as it is: HEIC is not converted.
+                        PhotosPicker(selection: $selection, matching: .images, preferredItemEncoding: .current) {
+                            Label("Elegir de la galería", systemImage: "photo.on.rectangle")
+                        }
+                        Button {
+                            location.requestPermission()
+                            takingPhoto = true
+                        } label: {
+                            row("Hacer una foto", "camera")
+                        }
                     }
-                    Button {
-                        location.requestPermission()
-                        takingPhoto = true
-                    } label: {
-                        row("Hacer una foto", "camera")
+                    Section {
+                        Button { sheet = .note(nil, day: day) } label: { row("Nota", "note.text") }
+                        Button { sheet = .place(nil, day: day) } label: { row("Lugar", "mappin.and.ellipse") }
+                        Button { sheet = .expense(ExpenseDraft(day: day)) } label: { row("Gasto", "eurosign.circle") }
                     }
                 }
-                Section {
-                    Button { sheet = .note(nil, day: day) } label: { row("Nota", "note.text") }
-                    Button { sheet = .place(nil, day: day) } label: { row("Lugar", "mappin.and.ellipse") }
-                    Button { sheet = .expense(ExpenseDraft(day: day)) } label: { row("Gasto", "eurosign.circle") }
-                }
+                .listRowBackground(Theme.cardRaised)
             }
+            .themedForm()
             .navigationTitle("Añadir al diario")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

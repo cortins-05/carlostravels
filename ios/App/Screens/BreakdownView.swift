@@ -41,7 +41,7 @@ struct BreakdownView: View {
                 slip
                 if total != nil, !items.isEmpty, difference != 0 {
                     Text("Sin desglosar: \(Money.format(difference, currency: currency))")
-                        .appFont(.hand, 24).foregroundStyle(Theme.berry)
+                        .appFont(.hand, 24).foregroundStyle(Theme.berryAccent)
                         .monospacedDigit()
                         .rotationEffect(.degrees(-2))
                         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -80,7 +80,7 @@ struct BreakdownView: View {
                 expanded = item.id
             } label: {
                 Label("Añadir línea", systemImage: "plus")
-                    .appFont(.bold, 15).foregroundStyle(Theme.teal)
+                    .appFont(.bold, 15).foregroundStyle(Theme.tealAccent)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .contentShape(Rectangle())
             }
@@ -99,9 +99,9 @@ struct BreakdownView: View {
         }
         .foregroundStyle(Theme.ink)
         .padding(16)
-        .background(.white)
+        .background(Theme.card)
         .overlay(alignment: .top) { Tape().offset(y: -9) }
-        .shadow(color: Theme.ink.opacity(0.14), radius: 8, y: 6)
+        .shadow(color: Theme.shadow.opacity(0.14), radius: 8, y: 6)
         .animation(Motion.remove, value: items.map(\.id))
         .onAppear { model.motion.markPlayed(playKey) }
     }
@@ -119,7 +119,7 @@ struct BreakdownView: View {
                         Text((value.quantity.map { "\($0) × " } ?? "") + (value.name.isEmpty ? "Línea nueva" : value.name))
                             .appFont(.body, 15)
                             .multilineTextAlignment(.leading)
-                        HStack(spacing: 3) {
+                        HStack(spacing: 5) {
                             ForEach(people.filter { chosen.contains($0.id) }) { person in
                                 MemberDot(member: person.value, size: 22)
                             }
@@ -130,7 +130,7 @@ struct BreakdownView: View {
                         Text(Money.formatNumber(value.amountMinor, currency: currency))
                             .appFont(.bold, 15).monospacedDigit()
                         if value.amountMinor == 0 {
-                            Text("Revisar").appFont(.hand, 19).foregroundStyle(Theme.berry)
+                            Text("Revisar").appFont(.hand, 19).foregroundStyle(Theme.berryAccent)
                         }
                     }
                 }
@@ -164,7 +164,7 @@ struct BreakdownView: View {
                 .accessibilityElement(children: .combine)
             }
         }
-        .foregroundStyle(Theme.ink)
+        .foregroundStyle(Theme.onSun)
         .padding(16)
         .background(Theme.sun, in: RoundedRectangle(cornerRadius: 4))
     }
@@ -228,7 +228,7 @@ private struct LineEditor: View {
                 }
             }
             Button("Borrar línea", role: .destructive, action: delete)
-                .appFont(.bold, 15).foregroundStyle(Theme.berry)
+                .appFont(.bold, 15).foregroundStyle(Theme.berryAccent)
                 .frame(minHeight: 44)
                 .buttonStyle(.pressable)
         }
@@ -251,11 +251,11 @@ private struct LineEditor: View {
 
     private func pill(_ text: String, selected: Bool) -> some View {
         Text(text).appFont(.bold, 14)
-            .foregroundStyle(selected ? Color.white : Theme.teal)
+            .foregroundStyle(selected ? Theme.onFill : Theme.tealAccent)
             .padding(.horizontal, 14)
             .frame(minHeight: 44)
-            .background(selected ? Theme.teal : Color.white, in: Capsule())
-            .overlay { Capsule().stroke(Theme.teal, lineWidth: 2) }
+            .background(selected ? Theme.teal : Theme.card, in: Capsule())
+            .overlay { Capsule().stroke(Theme.tealAccent, lineWidth: 2) }
     }
 
     /// At least one person keeps every line; choosing everyone is the same as not choosing.

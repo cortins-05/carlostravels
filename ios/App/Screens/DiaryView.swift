@@ -136,8 +136,8 @@ struct DiaryView: View {
             }
             .frame(minWidth: 82, maxWidth: 120, minHeight: 48)
             .foregroundStyle(Theme.ink)
-            .background(isSelected ? Theme.paper : Color(uiColor: Theme.tabIdle), in: RoundedRectangle(cornerRadius: 10))
-            .overlay(alignment: .bottom) { if isSelected { Theme.berry.frame(height: 3) } }
+            .background(isSelected ? Theme.paper : Theme.tabIdle, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(alignment: .bottom) { if isSelected { Theme.berryAccent.frame(height: 3) } }
         }
         .buttonStyle(.pressable)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -151,7 +151,7 @@ struct DiaryView: View {
             Text(place.map { "\(weekday) en \($0)" } ?? weekday).appFont(.title, 24).foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
-            Text("página \(index) de \(state.days.count)").appFont(.hand, 21).foregroundStyle(Theme.berry)
+            Text("página \(index) de \(state.days.count)").appFont(.hand, 21).foregroundStyle(Theme.berryAccent)
         }
     }
 
@@ -237,9 +237,9 @@ private struct NoteCard: View {
     var body: some View {
         Button(action: open) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(note.text).appFont(.hand, 23).foregroundStyle(Theme.ink)
+                Text(note.text).appFont(.hand, 23).foregroundStyle(Theme.onSun)
                 Text("Nota de \(author) · \(clockText(note.createdAt))").appFont(.bold, 13)
-                    .foregroundStyle(Theme.muted)
+                    .foregroundStyle(Theme.onSunMuted)
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -262,9 +262,9 @@ private struct PlaceCard: View {
             Button(action: open) {
                 HStack(spacing: 12) {
                     Image(systemName: "mappin")
-                        .foregroundStyle(Theme.teal)
+                        .foregroundStyle(Theme.tealAccent)
                         .frame(width: 44, height: 44)
-                        .overlay { Circle().stroke(Theme.teal, style: StrokeStyle(lineWidth: 2, dash: [4])) }
+                        .overlay { Circle().stroke(Theme.tealAccent, style: StrokeStyle(lineWidth: 2, dash: [4])) }
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(place.name).appFont(.bold, 16).foregroundStyle(Theme.ink)
@@ -293,8 +293,8 @@ private struct PlaceCard: View {
             .accessibilityLabel("Abrir \(place.name) en un mapa")
         }
         .padding(12)
-        .background(.white)
-        .overlay { RoundedRectangle(cornerRadius: 6).stroke(Theme.teal, lineWidth: 2) }
+        .background(Theme.card)
+        .overlay { RoundedRectangle(cornerRadius: 6).stroke(Theme.tealAccent, lineWidth: 2) }
     }
 }
 
@@ -317,7 +317,7 @@ private struct ExpenseCard: View {
                     Text(Money.format(expense.amountMinor, currency: expense.currency))
                         .appFont(.title, 22).foregroundStyle(Theme.ink)
                     if Ledger.baseAmount(expense, baseCurrency: state.trip.value.baseCurrency) == nil {
-                        Text("sin cambio válido").appFont(.bold, 13).foregroundStyle(Theme.berry)
+                        Text("sin cambio válido").appFont(.bold, 13).foregroundStyle(Theme.berryAccent)
                     }
                 }
             }

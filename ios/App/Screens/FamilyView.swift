@@ -19,30 +19,34 @@ struct FamilyView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let family = model.family {
-                    Section("Tu familia") {
-                        Text(family.name).appFont(.title, 24).foregroundStyle(Theme.ink)
-                        Button {
-                            inviting = true
-                        } label: {
-                            Label("Invitar", systemImage: "qrcode").frame(minHeight: 44)
+                Group {
+                    if let family = model.family {
+                        Section("Tu familia") {
+                            Text(family.name).appFont(.title, 24).foregroundStyle(Theme.ink)
+                            Button {
+                                inviting = true
+                            } label: {
+                                Label("Invitar", systemImage: "qrcode").frame(minHeight: 44)
+                            }
+                        }
+                    } else {
+                        Section {
+                            TextField("Nombre de la familia", text: $name)
+                            Button("Crear familia") { model.createFamily(name: name) }
+                                .disabled(!Invitation.isValidName(trimmedName))
+                                .frame(minHeight: 44)
+                        } header: {
+                            Text("Crear")
+                        } footer: {
+                            Text("Hasta 40 caracteres. Hazlo solo en el primer móvil; los demás se unen.")
                         }
                     }
-                } else {
-                    Section {
-                        TextField("Nombre de la familia", text: $name)
-                        Button("Crear familia") { model.createFamily(name: name) }
-                            .disabled(!Invitation.isValidName(trimmedName))
-                            .frame(minHeight: 44)
-                    } header: {
-                        Text("Crear")
-                    } footer: {
-                        Text("Hasta 40 caracteres. Hazlo solo en el primer móvil; los demás se unen.")
-                    }
+                    joinSection
+                    Section { Text(notShared).foregroundStyle(Theme.muted) }
                 }
-                joinSection
-                Section { Text(notShared).foregroundStyle(Theme.muted) }
+                .listRowBackground(Theme.cardRaised)
             }
+            .themedForm()
             .navigationTitle("Mi familia")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -97,7 +101,7 @@ private struct InviteView: View {
                     ) { _ in
                         Image(uiImage: code).interpolation(.none).resizable().scaledToFit()
                             .padding(20)
-                            .background(.white, in: RoundedRectangle(cornerRadius: 16))
+                            .background(Theme.onFill, in: RoundedRectangle(cornerRadius: 16))
                             .accessibilityLabel("Código QR de la invitación a \(family.name)")
                     }
                 }

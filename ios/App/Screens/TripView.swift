@@ -78,8 +78,8 @@ struct TripView: View {
                 Text(text).appFont(.bold, 14)
             }
             .padding(12)
-            .background(.white, in: Capsule())
-            .shadow(radius: 4)
+            .background(Theme.cardRaised, in: Capsule())
+            .shadow(color: Theme.shadow.opacity(0.3), radius: 4)
         }
     }
 
@@ -109,7 +109,7 @@ private struct TabBar: View {
         }
         .padding(.horizontal, 8)
         .padding(.top, 8)
-        .background(.white)
+        .background(Theme.card)
         .overlay(alignment: .top) { Theme.line.frame(height: 1) }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
@@ -125,8 +125,11 @@ private struct TabBar: View {
                 Text(title).appFont(.bold, 13)
             }
             .frame(maxWidth: .infinity, minHeight: 54)
-            .foregroundStyle(selected ? Color.white : Theme.muted)
+            .foregroundStyle(selected ? Theme.onFill : Theme.muted)
             .background(selected ? Theme.teal : Color.clear, in: RoundedRectangle(cornerRadius: 14))
+            .overlay {
+                if selected { RoundedRectangle(cornerRadius: 14).stroke(Theme.selectedRing, lineWidth: 1.5) }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)

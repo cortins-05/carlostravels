@@ -139,7 +139,7 @@ struct ExpenseForm: View {
                 Label(items.isEmpty ? "Añadir desglose" : "Ver desglose", systemImage: "list.bullet.rectangle")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(ActionButtonStyle(fill: .white, text: Theme.teal))
+            .buttonStyle(ActionButtonStyle(fill: Theme.cardRaised, text: Theme.tealAccent))
             .accessibilityIdentifier("breakdown")
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
@@ -154,7 +154,7 @@ struct ExpenseForm: View {
                 let difference = amountMinor - items.reduce(0) { $0 + $1.amountMinor }
                 if difference != 0 {
                     Text("Sin desglosar: \(Money.format(difference, currency: currency))")
-                        .appFont(.hand, 19).foregroundStyle(Theme.berry)
+                        .appFont(.hand, 19).foregroundStyle(Theme.berryAccent)
                 }
             }
         }

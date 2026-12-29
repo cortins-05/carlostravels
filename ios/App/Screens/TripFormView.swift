@@ -52,20 +52,24 @@ struct TripFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Viaje") {
-                    TextField("Nombre del viaje", text: $name)
-                    DatePicker("Desde", selection: $start, displayedComponents: .date)
-                    DatePicker("Hasta", selection: $end, in: start..., displayedComponents: .date)
-                    CurrencyPicker(title: "Moneda de las cuentas", selection: $currency)
-                        .disabled(currencyLocked)
-                }
-                membersSection
-                if editing {
-                    Section {
-                        Button("Borrar el viaje", role: .destructive) { confirmingDelete = true }
+                Group {
+                    Section("Viaje") {
+                        TextField("Nombre del viaje", text: $name)
+                        DatePicker("Desde", selection: $start, displayedComponents: .date)
+                        DatePicker("Hasta", selection: $end, in: start..., displayedComponents: .date)
+                        CurrencyPicker(title: "Moneda de las cuentas", selection: $currency)
+                            .disabled(currencyLocked)
+                    }
+                    membersSection
+                    if editing {
+                        Section {
+                            Button("Borrar el viaje", role: .destructive) { confirmingDelete = true }
+                        }
                     }
                 }
+                .listRowBackground(Theme.cardRaised)
             }
+            .themedForm()
             .navigationTitle(editing ? "Editar viaje" : "Nuevo viaje")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -75,6 +79,7 @@ struct TripFormView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Guardar") { save() }.disabled(!valid)
+                        .tint(Theme.teal)
                 }
             }
             .confirmationDialog("¿Borrar este viaje?", isPresented: $confirmingDelete, titleVisibility: .visible) {
@@ -90,6 +95,7 @@ struct TripFormView: View {
             ForEach($members) { $member in
                 HStack {
                     Circle().fill(Color(hex: member.color)).frame(width: 20, height: 20)
+                        .overlay { Circle().stroke(Theme.memberRing, lineWidth: 1) }
                         .accessibilityHidden(true)
                     TextField("Nombre", text: $member.name)
                     if member.id == myId {
@@ -102,7 +108,7 @@ struct TripFormView: View {
                             Image(systemName: "minus.circle.fill").frame(width: 44, height: 44)
                         }
                         .buttonStyle(.borderless)
-                        .foregroundStyle(Theme.berry)
+                        .foregroundStyle(Theme.berryAccent)
                         .accessibilityLabel("Quitar a \(member.name)")
                     }
                 }

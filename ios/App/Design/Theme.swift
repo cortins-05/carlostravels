@@ -1,3 +1,4 @@
+import CarlosCore
 import CoreText
 import SwiftUI
 import UIKit
@@ -16,21 +17,46 @@ extension Color {
     init(hex: String) { self.init(uiColor: UIColor(hex: hex)) }
 }
 
+/// The colours of `Palette`, which follow the theme of the window. A view that needs to know the
+/// theme (the map) reads `@Environment(\.colorScheme)`: it is already the one chosen in Settings.
 enum Theme {
-    static let paper = Color(hex: "#EAF2EE")
-    static let ink = Color(hex: "#16302B")
-    static let teal = Color(hex: "#0B5D53")
-    static let berry = Color(hex: "#B01E52")
-    static let sun = Color(hex: "#F4D35E")
-    static let sky = Color(hex: "#CDE5F0")
-    static let muted = Color(hex: "#455F59")
-    static let tabIdle = UIColor(hex: "#CFE0D9")
-    static let line = Color(hex: "#C5D8D0")
-    static let dotted = Color(hex: "#B9CCC5")
+    static let paper = color(Palette.paper)
+    static let card = color(Palette.card)
+    static let cardRaised = color(Palette.cardRaised)
+    static let ink = color(Palette.ink)
+    static let muted = color(Palette.muted)
+    static let teal = color(Palette.teal)
+    static let tealAccent = color(Palette.tealAccent)
+    static let berry = color(Palette.berry)
+    static let berryAccent = color(Palette.berryAccent)
+    static let sun = color(Palette.sun)
+    static let onSun = color(Palette.onSun)
+    static let onSunMuted = color(Palette.onSunMuted)
+    static let sunOnTeal = color(Palette.sunOnTeal)
+    static let sky = color(Palette.sky)
+    static let photoFrame = color(Palette.photoFrame)
+    static let onPhotoFrame = color(Palette.onPhotoFrame)
+    static let line = color(Palette.line)
+    static let dotted = color(Palette.dotted)
+    static let tabIdle = color(Palette.tabIdle)
+    static let onFill = color(Palette.onFill)
+    static let shadow = color(Palette.shadow)
 
-    static let memberColors = [
-        "#0B5D53", "#B01E52", "#2E6FA7", "#8A4FBF", "#A34E0E", "#3D6B2C", "#22262B", "#8C2F39",
-    ]
+    /// Only in the dark theme: a light edge for what is filled with a member or brand colour.
+    static let memberRing = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark ? UIColor(hex: Palette.ink.dark) : .clear
+    })
+    static let selectedRing = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark ? UIColor(hex: Palette.tealAccent.dark) : .clear
+    })
+
+    static let memberColors = Palette.memberColors
+
+    private static func color(_ shade: Shade) -> Color {
+        let light = UIColor(hex: shade.light)
+        let dark = UIColor(hex: shade.dark)
+        return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+    }
 }
 
 enum AppFace {
