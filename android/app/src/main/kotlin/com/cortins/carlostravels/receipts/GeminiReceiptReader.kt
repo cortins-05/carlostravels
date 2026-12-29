@@ -158,8 +158,9 @@ class GeminiReceiptReader(
     private fun names(categories: CategorySet) = categories.active.joinToString { categories[it].name }
 
     private fun linesPrompt(currency: String, categories: CategorySet) = """
-        This is a photo of a shop or restaurant receipt in $currency. List what was bought, one
-        purchase per line of text and nothing else, as
+        This is a photo of a receipt in $currency, in any language; RMB and yuan mean CNY. A card
+        payment slip has no purchases: then answer nothing. List what was bought, one purchase
+        per line of text and nothing else, as
         name|quantity|amount|category
         name is written as on the receipt. amount is the price of the whole line, with a dot for
         decimals; discounts are negative. category is one of: ${names(categories)}.

@@ -38,6 +38,14 @@ class ReceiptsTest {
     }
 
     @Test
+    fun `what a failed reading did make out is kept for the form`() {
+        val failures = listOf(reading("older", "d1", false, 10), reading("newer", "d1", false, 11))
+        assertEquals("newer", Receipts.pending(listOf(receipt), failures, emptyList()).single().partial?.merchant)
+        val read = failures + reading("good", "d2", true, 5)
+        assertNull(Receipts.pending(listOf(receipt), read, emptyList()).single().partial)
+    }
+
+    @Test
     fun `a successful reading beats later failures`() {
         val readings = listOf(reading("good", "d1", true, 10), reading("bad", "d2", false, 20))
         assertEquals(PendingReceipt.State.READY, Receipts.pending(listOf(receipt), readings, emptyList()).single().state)
