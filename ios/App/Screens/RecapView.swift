@@ -1,0 +1,185 @@
+import CarlosCore
+import SwiftUI
+import UIKit
+
+struct SharedFile: Identifiable {
+    let url: URL
+    var id: URL { url }
+}
+
+private struct ShareSheet: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+struct RecapView: View {
+    let state: TripState
+    @Binding var sheet: TripSheet?
+    @Environment(AppModel.self) var model
+    @State var exporting = false
+    @State var shared: SharedFile?
+    @State var showingAll = false
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 20) {
+                header
+                if state.photos.isEmpty {
+                    EmptyState(
+                        symbol: "photo.on.rectangle.angled", title: "El collage está por hacer",
+                        message: "Las fotos del viaje aparecerán aquí.") {
+                        Button("Añadir fotos") { sheet = .add(day: state.days.first ?? "") }
+                            .buttonStyle(ActionButtonStyle())
+                    }
+                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 12))
+                } else {
+                    collage
+                    Button(state.photos.count == 1 ? "Ver la foto" : "Ver las \(state.photos.count) fotos") {
+                        showingAll = true
+                    }
+                    .buttonStyle(ActionButtonStyle(fill: Theme.sun, text: Theme.ink))
+                }
+                stats
+            }
+            .padding(20)
+        }
+        .background(Theme.teal)
+        .sheet(isPresented: $showingAll) { AllPhotos(state: state) }
+        .sheet(item: $shared) { ShareSheet(url: $0.url) }
+    }
+
+    private var header: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading) {
+                Text("Nuestro recuerdo").appFont(.hand, 24).foregroundStyle(Theme.sun)
+                Text(state.trip.value.name).appFont(.title, 40).foregroundStyle(.white)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            Spacer()
+            Button(action: export) {
+                Group {
+                    if exporting {
+                        ProgressView()
+                    } else {
+                        Image(systemName: "square.and.arrow.up").foregroundStyle(Theme.teal)
+                    }
+                }
+                .frame(width: 48, height: 48)
+                .background(.white, in: Circle())
+            }
+            .disabled(exporting)
+            .accessibilityLabel("Compartir el recuerdo en PDF")
+        }
+    }
+
+    /// One picture per day, then the rest, up to six.
+    private var highlights: [CarlosCore.Record<Photo>] {
+        var seen: Set<String> = []
+        let first = state.photos.filter { seen.insert($0.value.day).inserted }
+        let ids = Set(first.map(\.id))
+        return Array((first + state.photos.filter { !ids.contains($0.id) }).prefix(6))
+    }
+
+    private var collage: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible())], spacing: 18) {
+            ForEach(Array(highlights.enumerated()), id: \.element.id) { index, photo in
+                Button {
+                    sheet = .photo(id: photo.id)
+                } label: {
+                    Polaroid(
+                        caption: photo.value.caption ?? CalendarDay.short(photo.value.day),
+                        angle: index.isMultiple(of: 2) ? -3 : 3, taped: index.isMultiple(of: 3)
+                    ) {
+                        Color.clear.aspectRatio(1.1, contentMode: .fit)
+                            .overlay { LocalImage(url: model.files.thumbnail(photo.value.mediaId)) }
+                            .clipped()
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Foto del \(CalendarDay.full(photo.value.day))")
+            }
+        }
+    }
+
+    private var stats: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 24) { statItems }
+            VStack(spacing: 10) { statItems }
+        }
+        .foregroundStyle(Theme.ink)
+        .padding(16)
+        .frame(maxWidth: .infinity)
+        .background(.white, in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    @ViewBuilder
+    private var statItems: some View {
+        let base = state.trip.value.baseCurrency
+        stat("\(state.places.count)", state.places.count == 1 ? "lugar" : "lugares")
+        stat("\(state.days.count)", state.days.count == 1 ? "día" : "días")
+        stat(
+            Money.format(state.totals.totalMinor, currency: base),
+            state.totals.perPersonMinor.map { "\(Money.format($0, currency: base)) cada uno" } ?? "en total")
+    }
+
+    private func stat(_ value: String, _ label: String) -> some View {
+        VStack {
+            Text(value).appFont(.title, 24)
+            Text(label).appFont(.bold, 13)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func export() {
+        exporting = true
+        let files = model.files
+        let state = state
+        Task {
+            do {
+                shared = SharedFile(url: try await PDFExporter.export(state, files: files))
+            } catch {
+                model.report("No se ha podido crear el PDF. Comprueba que queda espacio libre.")
+            }
+            exporting = false
+        }
+    }
+}
+
+private struct AllPhotos: View {
+    let state: TripState
+    @Environment(AppModel.self) var model
+    @Environment(\.dismiss) var dismiss
+    @State var opened: CarlosCore.Record<Photo>?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 4)], spacing: 4) {
+                    ForEach(model.tripState?.photos ?? state.photos) { photo in
+                        Button {
+                            opened = photo
+                        } label: {
+                            Color.clear.aspectRatio(1, contentMode: .fit)
+                                .overlay { LocalImage(url: model.files.thumbnail(photo.value.mediaId), maxPixel: 360) }
+                                .clipped()
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Foto del \(CalendarDay.full(photo.value.day))")
+                    }
+                }
+                .padding(4)
+            }
+            .navigationTitle("Fotos")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } }
+            }
+            .sheet(item: $opened) { PhotoDetail(photoId: $0.id) }
+        }
+    }
+}

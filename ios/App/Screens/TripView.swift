@@ -1,0 +1,129 @@
+import CarlosCore
+import SwiftUI
+
+enum TripSheet: Identifiable {
+    case add(day: String)
+    case note(CarlosCore.Record<Note>?, day: String)
+    case place(CarlosCore.Record<Place>?, day: String)
+    case expense(ExpenseDraft)
+    case photo(id: String)
+    case ticket
+    case editTrip
+
+    var id: String {
+        switch self {
+        case .add: "add"
+        case .note(let record, _): "note-\(record?.id ?? "new")"
+        case .place(let record, _): "place-\(record?.id ?? "new")"
+        case .expense(let draft): "expense-\(draft.recordId ?? draft.receipt?.id ?? "new")"
+        case .photo(let id): "photo-\(id)"
+        case .ticket: "ticket"
+        case .editTrip: "trip"
+        }
+    }
+}
+
+struct TripView: View {
+    @Environment(AppModel.self) var model
+    @State var sheet: TripSheet?
+    @State var day = ""
+
+    var body: some View {
+        Group {
+            if let state = model.tripState {
+                screen(state)
+            } else {
+                Theme.paper
+            }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Editar") { sheet = .editTrip }
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { TabBar() }
+        .overlay(alignment: .top) { progress }
+        .sheet(item: $sheet) { item in sheetContent(item) }
+        #if DEBUG
+        .onAppear {
+            // The screenshots show the page of the design, the second day.
+            if day.isEmpty, ProcessInfo.processInfo.arguments.contains("-sampleData") { day = "2026-10-10" }
+        }
+        #endif
+    }
+
+    @ViewBuilder
+    private func screen(_ state: TripState) -> some View {
+        switch model.tab {
+        case .diario: DiaryView(state: state, day: $day, sheet: $sheet)
+        case .mapa: MapScreen(state: state, sheet: $sheet)
+        case .gastos: ExpensesView(state: state, sheet: $sheet)
+        case .recuerdo: RecapView(state: state, sheet: $sheet)
+        }
+    }
+
+    @ViewBuilder
+    private var progress: some View {
+        if let text = model.importProgress {
+            HStack(spacing: 10) {
+                ProgressView()
+                Text(text).appFont(.bold, 14)
+            }
+            .padding(12)
+            .background(.white, in: Capsule())
+            .shadow(radius: 4)
+        }
+    }
+
+    @ViewBuilder
+    private func sheetContent(_ item: TripSheet) -> some View {
+        switch item {
+        case .add(let day): AddSheet(day: day, sheet: $sheet)
+        case .note(let record, let day): NoteForm(record: record, day: day)
+        case .place(let record, let day): PlaceForm(record: record, day: day)
+        case .expense(let draft): ExpenseForm(draft: draft)
+        case .photo(let id): PhotoDetail(photoId: id)
+        case .ticket: TicketCapture()
+        case .editTrip: TripFormView(editing: true)
+        }
+    }
+}
+
+private struct TabBar: View {
+    @Environment(AppModel.self) var model
+
+    var body: some View {
+        HStack(spacing: 4) {
+            item(.diario, "Diario", "book.closed")
+            item(.mapa, "Mapa", "map")
+            item(.gastos, "Gastos", "eurosign")
+            item(.recuerdo, "Recuerdo", "star")
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, 8)
+        .background(.white)
+        .overlay(alignment: .top) { Theme.line.frame(height: 1) }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
+    private func item(_ tab: TripTab, _ title: String, _ symbol: String) -> some View {
+        let selected = model.tab == tab
+        return Button {
+            model.tab = tab
+        } label: {
+            VStack(spacing: 2) {
+                Image(systemName: symbol).font(.system(size: 20, weight: .semibold))
+                    .frame(height: 24)
+                Text(title).appFont(.bold, 13)
+            }
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .foregroundStyle(selected ? Color.white : Theme.muted)
+            .background(selected ? Theme.teal : Color.clear, in: RoundedRectangle(cornerRadius: 14))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("tab-\(tab.rawValue)")
+    }
+}

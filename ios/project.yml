@@ -1,0 +1,75 @@
+name: CarlosTravels
+options:
+  minimumXcodeGenVersion: 2.45.0
+  developmentLanguage: es
+  deploymentTarget:
+    iOS: "26.0"
+packages:
+  Core:
+    path: Core
+  MapLibre:
+    url: https://github.com/maplibre/maplibre-gl-native-distribution
+    exactVersion: 7.1.0
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  CarlosTravels:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes:
+          - Info.plist
+    dependencies:
+      - package: Core
+        product: CarlosCore
+      - package: Core
+        product: CarlosStore
+      - package: MapLibre
+        product: MapLibre
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Carlos Travels
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIUserInterfaceStyle: Light
+        UIAppFonts:
+          - BricolageGrotesque.ttf
+          - NunitoSans.ttf
+          - Caveat.ttf
+        NSCameraUsageDescription: Carlos Travels usa la cámara para hacer las fotos del viaje y fotografiar tickets.
+        NSPhotoLibraryUsageDescription: Carlos Travels usa las fotos que eliges para añadirlas al diario del viaje.
+        NSPhotoLibraryAddUsageDescription: Carlos Travels guarda en tu fototeca las fotos que haces con la app y los originales que le pidas.
+        NSLocationWhenInUseUsageDescription: Carlos Travels usa tu ubicación para situar en el mapa las fotos que haces y los lugares que añades.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cortins.carlostravels
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  CarlosTravelsUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UITests
+    dependencies:
+      - target: CarlosTravels
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cortins.carlostravels.uitests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  CarlosTravels:
+    build:
+      targets:
+        CarlosTravels: all
+        CarlosTravelsUITests: [test]
+    test:
+      targets:
+        - CarlosTravelsUITests

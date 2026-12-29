@@ -1,0 +1,167 @@
+import CarlosCore
+import CarlosStore
+import SwiftUI
+
+/// What the expense form starts with: an existing expense, a ticket, or nothing.
+struct ExpenseDraft {
+    var recordId: String?
+    var expense: Expense?
+    var receipt: CarlosCore.Record<Receipt>?
+    var proposal: ReceiptReading?
+    var day: String
+
+    init(day: String) { self.day = day }
+
+    init(record: CarlosCore.Record<Expense>) {
+        recordId = record.id
+        expense = record.value
+        day = record.value.day
+    }
+
+    init(receipt: CarlosCore.Record<Receipt>, proposal: ReceiptReading?) {
+        self.receipt = receipt
+        self.proposal = proposal
+        day = proposal?.date ?? receipt.value.day
+    }
+}
+
+struct ExpenseForm: View {
+    let draft: ExpenseDraft
+    @Environment(AppModel.self) var model
+    @State var title = ""
+    @State var amount = ""
+    @State var currency = "EUR"
+    @State var rate = ""
+    @State var category = ""
+    @State var day = ""
+    @State var payerId = ""
+    @State var participants: Set<String> = []
+    @State var loaded = false
+
+    private var base: String { model.tripState?.trip.value.baseCurrency ?? "EUR" }
+    private var amountMinor: Int64? { Money.parse(amount, currency: currency) }
+    private var rateText: String? { currency == base ? "1" : Money.parseRate(rate) }
+    private var trimmed: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var mediaId: String? { draft.receipt?.value.mediaId ?? draft.expense?.receiptMediaId }
+
+    private var canSave: Bool {
+        !trimmed.isEmpty && (amountMinor ?? 0) > 0 && rateText != nil && !payerId.isEmpty
+            && !participants.isEmpty && !category.isEmpty
+    }
+
+    var body: some View {
+        EditScaffold(
+            title: draft.recordId != nil ? "Gasto" : (draft.receipt != nil ? "Confirmar ticket" : "Nuevo gasto"),
+            canSave: canSave, deleteLabel: draft.recordId == nil ? nil : "Borrar el gasto",
+            save: save, delete: delete
+        ) {
+            if let mediaId {
+                Section("Ticket") {
+                    TicketImage(url: model.files.reduced(mediaId))
+                }
+            }
+            amountSection
+            peopleSection
+        }
+        .onAppear(perform: load)
+    }
+
+    private var amountSection: some View {
+        Section {
+            TextField("Concepto", text: $title)
+            TextField("Importe", text: $amount).keyboardType(.decimalPad)
+            CurrencyPicker(title: "Moneda", selection: $currency)
+            if currency != base {
+                TextField("Cuántos \(base) es 1 \(currency)", text: $rate).keyboardType(.decimalPad)
+            }
+            Picker("Categoría", selection: $category) {
+                if category.isEmpty { Text("Elegir").tag("") }
+                ForEach(ExpenseCategory.allCases, id: \.rawValue) { item in
+                    Text(item.spanishName).tag(item.rawValue)
+                }
+            }
+            DayPicker(title: "Día", day: $day)
+        } footer: {
+            if draft.proposal != nil {
+                Text("Leído del ticket. Compruébalo antes de guardar: lo dudoso está en blanco.")
+            }
+        }
+    }
+
+    private var peopleSection: some View {
+        Section("Quién") {
+            Picker("Pagó", selection: $payerId) {
+                ForEach(model.tripState?.members ?? []) { member in
+                    Text(member.value.name).tag(member.id)
+                }
+            }
+            ForEach(model.tripState?.members ?? []) { member in
+                Toggle("Participa \(member.value.name)", isOn: Binding(
+                    get: { participants.contains(member.id) },
+                    set: { on in
+                        if on { participants.insert(member.id) } else { participants.remove(member.id) }
+                    }))
+            }
+        }
+    }
+
+    private func load() {
+        guard !loaded, let state = model.tripState else { return }
+        loaded = true
+        day = draft.day
+        currency = base
+        payerId = state.myMemberId
+        participants = Set(state.members.map(\.id))
+        if let expense = draft.expense {
+            title = expense.title
+            currency = expense.currency
+            amount = Money.input(expense.amountMinor, currency: expense.currency)
+            rate = expense.currency == base ? "" : expense.rateToBase
+            category = expense.category
+            payerId = expense.payerId
+            participants = Set(expense.participantIds)
+        } else if let proposal = draft.proposal {
+            title = proposal.merchant ?? ""
+            currency = proposal.currency ?? base
+            amount = proposal.amountMinor.map { Money.input($0, currency: currency) } ?? ""
+            category = proposal.category ?? ""
+            payerId = draft.receipt?.value.authorId ?? state.myMemberId
+        } else {
+            if let author = draft.receipt?.value.authorId { payerId = author }
+            category = ExpenseCategory.other.rawValue
+        }
+    }
+
+    private func save() -> Bool {
+        guard let state = model.tripState, let amountMinor, let rateText else { return false }
+        let expense = Expense(
+            authorId: draft.expense?.authorId ?? state.myMemberId, payerId: payerId, title: trimmed,
+            amountMinor: amountMinor, currency: currency, rateToBase: rateText, category: category,
+            day: day, participantIds: participants.sorted(), receiptMediaId: mediaId)
+        return model.save {
+            [try .put(EntityType.expense, tripId: state.trip.id, id: draft.recordId ?? newID(), expense)]
+        }
+    }
+
+    private func delete() -> Bool {
+        guard let id = draft.recordId, let tripId = model.openTripId else { return false }
+        return model.delete(EntityType.expense, tripId: tripId, id: id)
+    }
+}
+
+private struct TicketImage: View {
+    let url: URL
+    @State var image: UIImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 320)
+                    .accessibilityLabel("Foto del ticket")
+            } else {
+                Text("La foto del ticket no está en este iPhone.").foregroundStyle(Theme.muted)
+            }
+        }
+        .task(id: url) { image = await ImageLoader.load(url, maxPixel: 1400) }
+    }
+}

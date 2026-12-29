@@ -1,0 +1,129 @@
+import Foundation
+
+/// A ticket that no live expense refers to yet. Derived, never stored.
+public struct PendingReceipt: Sendable, Hashable, Identifiable {
+    public enum State: String, Sendable {
+        case waiting, ready, failed
+    }
+
+    public var receipt: Record<Receipt>
+    public var state: State
+    /// The successful reading to propose, when there is one.
+    public var proposal: ReceiptReading?
+    public var proposalId: String?
+    public var id: String { receipt.id }
+}
+
+public enum Receipts {
+    public static let maxFailedAttemptsPerDevice = 2
+
+    public static func pending(
+        receipts: [Record<Receipt>], readings: [Record<ReceiptReading>], expenses: [Record<Expense>]
+    ) -> [PendingReceipt] {
+        let confirmed = Set(expenses.compactMap { $0.value.receiptMediaId })
+        let byReceipt = Dictionary(grouping: readings, by: { $0.value.receiptId })
+        return receipts
+            .filter { !confirmed.contains($0.value.mediaId) }
+            .sorted {
+                $0.value.createdAt != $1.value.createdAt
+                    ? $0.value.createdAt < $1.value.createdAt
+                    : Ledger.ordered($0.id, $1.id)
+            }
+            .map { receipt in
+                let own = byReceipt[receipt.id] ?? []
+                let best = own.filter { $0.value.ok }.max { HLC.isNewer($1.hlc, than: $0.hlc) }
+                let state: PendingReceipt.State =
+                    best != nil ? .ready : (own.isEmpty ? .waiting : .failed)
+                return PendingReceipt(receipt: receipt, state: state, proposal: best?.value, proposalId: best?.id)
+            }
+    }
+
+    /// Next ticket this device should try to read: pending, without a successful reading, failed
+    /// here fewer than twice and not yet tried in this session.
+    public static func nextToRead(
+        pending: [PendingReceipt], readings: [Record<ReceiptReading>], deviceId: String,
+        skip: Set<String> = []
+    ) -> PendingReceipt? {
+        pending.first { item in
+            item.state != .ready && !skip.contains(item.id)
+                && readings.filter {
+                    $0.value.receiptId == item.id && $0.value.readerDeviceId == deviceId && !$0.value.ok
+                }.count < maxFailedAttemptsPerDevice
+        }
+    }
+
+    /// Ticket media ids confirmed by more than one live expense.
+    public static func duplicatedConfirmations(_ expenses: [Record<Expense>]) -> Set<String> {
+        let counts = Dictionary(grouping: expenses.compactMap { $0.value.receiptMediaId }, by: { $0 })
+        return Set(counts.filter { $0.value.count > 1 }.keys)
+    }
+}
+
+/// What a reader proposes for a ticket. Every field is optional: doubtful data stays empty.
+public struct ReceiptProposal: Sendable, Hashable {
+    public var merchant: String?
+    public var date: String?
+    /// Minor units of `currency`, or of the trip's base currency when no currency was seen.
+    public var amountMinor: Int64?
+    public var currency: String?
+    public var category: String?
+
+    /// A reading is only useful, and only marked ok, when it found the total.
+    public var ok: Bool { amountMinor != nil }
+
+    public init(merchant: String? = nil, date: String? = nil, amountMinor: Int64? = nil,
+                currency: String? = nil, category: String? = nil) {
+        self.merchant = merchant
+        self.date = date
+        self.amountMinor = amountMinor
+        self.currency = currency
+        self.category = category
+    }
+
+    /// Discards from the model's answer anything that does not validate. The total must also
+    /// appear in the recognised text, so that an invented figure is never proposed.
+    public static func validated(
+        merchant: String?, date: String?, total: String?, currency: String?, category: String?,
+        recognizedText: String, baseCurrency: String
+    ) -> ReceiptProposal {
+        func clean(_ value: String?) -> String? {
+            guard let value = value?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !value.isEmpty, value.lowercased() != "null" else { return nil }
+            return value
+        }
+        let code = clean(currency)?.uppercased()
+        let validCurrency = code.flatMap { Money.isCurrency($0) ? $0 : nil }
+        let used = validCurrency ?? baseCurrency
+        var amount = clean(total).flatMap { Money.parse($0, currency: used) }
+        if let found = amount, found <= 0 || !amounts(in: recognizedText, currency: used).contains(found) {
+            amount = nil
+        }
+        let day = clean(date).flatMap { text -> String? in
+            guard let parsed = CalendarDay(text), (2000...2100).contains(parsed.year) else { return nil }
+            return parsed.text
+        }
+        let kind = clean(category)?.lowercased()
+        return ReceiptProposal(
+            merchant: clean(merchant).map { String($0.prefix(80)) },
+            date: day,
+            amountMinor: amount,
+            currency: validCurrency,
+            category: kind.flatMap { ExpenseCategory(rawValue: $0)?.rawValue })
+    }
+
+    /// Every number of the text that can be read as an amount of the currency.
+    static func amounts(in text: String, currency: String) -> Set<Int64> {
+        var result: Set<Int64> = []
+        var token = ""
+        for character in text + " " {
+            if (character.isASCII && character.isNumber) || character == "," || character == "." {
+                token.append(character)
+            } else if !token.isEmpty {
+                let trimmed = token.trimmingCharacters(in: CharacterSet(charactersIn: ",."))
+                if let value = Money.parse(trimmed, currency: currency) { result.insert(value) }
+                token = ""
+            }
+        }
+        return result
+    }
+}

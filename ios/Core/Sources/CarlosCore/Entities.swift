@@ -1,0 +1,218 @@
+import Foundation
+
+/// Entity names as they travel in events.
+public enum EntityType {
+    public static let trip = "trip"
+    public static let member = "member"
+    public static let photo = "photo"
+    public static let note = "note"
+    public static let place = "place"
+    public static let expense = "expense"
+    public static let receipt = "receipt"
+    public static let receiptReading = "receiptReading"
+}
+
+/// Category codes stored in `expense.category` and `receiptReading.category`.
+public enum ExpenseCategory: String, CaseIterable, Sendable {
+    case food, transport, lodging, activities, shopping, other
+
+    public var spanishName: String {
+        switch self {
+        case .food: "Comida"
+        case .transport: "Transporte"
+        case .lodging: "Alojamiento"
+        case .activities: "Actividades"
+        case .shopping: "Compras"
+        case .other: "Otros"
+        }
+    }
+}
+
+public struct Trip: Codable, Sendable, Hashable {
+    public var name: String
+    public var startDate: String
+    public var endDate: String
+    public var baseCurrency: String
+    public var closedAt: Int64?
+
+    public init(name: String, startDate: String, endDate: String, baseCurrency: String, closedAt: Int64? = nil) {
+        self.name = name
+        self.startDate = startDate
+        self.endDate = endDate
+        self.baseCurrency = baseCurrency
+        self.closedAt = closedAt
+    }
+}
+
+public struct Member: Codable, Sendable, Hashable {
+    public var name: String
+    /// "#RRGGBB"
+    public var color: String
+
+    public init(name: String, color: String) {
+        self.name = name
+        self.color = color
+    }
+}
+
+/// The untouched file the system delivered for a photo.
+public struct PhotoOriginal: Codable, Sendable, Hashable {
+    public var ext: String
+    public var mime: String
+    public var bytes: Int64
+    /// Lowercase hexadecimal.
+    public var sha256: String
+
+    public init(ext: String, mime: String, bytes: Int64, sha256: String) {
+        self.ext = ext
+        self.mime = mime
+        self.bytes = bytes
+        self.sha256 = sha256
+    }
+}
+
+public struct Photo: Codable, Sendable, Hashable {
+    public var mediaId: String
+    public var authorId: String
+    public var takenAt: Int64
+    public var day: String
+    public var lat: Double?
+    public var lng: Double?
+    public var caption: String?
+    public var width: Int
+    public var height: Int
+    public var original: PhotoOriginal?
+
+    public init(mediaId: String, authorId: String, takenAt: Int64, day: String, lat: Double? = nil,
+                lng: Double? = nil, caption: String? = nil, width: Int, height: Int,
+                original: PhotoOriginal? = nil) {
+        self.mediaId = mediaId
+        self.authorId = authorId
+        self.takenAt = takenAt
+        self.day = day
+        self.lat = lat
+        self.lng = lng
+        self.caption = caption
+        self.width = width
+        self.height = height
+        self.original = original
+    }
+}
+
+public struct Note: Codable, Sendable, Hashable {
+    public var authorId: String
+    public var text: String
+    public var createdAt: Int64
+    public var day: String
+
+    public init(authorId: String, text: String, createdAt: Int64, day: String) {
+        self.authorId = authorId
+        self.text = text
+        self.createdAt = createdAt
+        self.day = day
+    }
+}
+
+public struct Place: Codable, Sendable, Hashable {
+    public var authorId: String
+    public var name: String
+    public var lat: Double
+    public var lng: Double
+    public var visitedAt: Int64
+    public var day: String
+    public var comment: String?
+
+    public init(authorId: String, name: String, lat: Double, lng: Double, visitedAt: Int64, day: String,
+                comment: String? = nil) {
+        self.authorId = authorId
+        self.name = name
+        self.lat = lat
+        self.lng = lng
+        self.visitedAt = visitedAt
+        self.day = day
+        self.comment = comment
+    }
+}
+
+public struct Expense: Codable, Sendable, Hashable {
+    public var authorId: String
+    public var payerId: String
+    public var title: String
+    public var amountMinor: Int64
+    public var currency: String
+    public var rateToBase: String
+    public var category: String
+    public var day: String
+    public var participantIds: [String]
+    public var receiptMediaId: String?
+
+    public init(authorId: String, payerId: String, title: String, amountMinor: Int64, currency: String,
+                rateToBase: String = "1", category: String = "other", day: String,
+                participantIds: [String], receiptMediaId: String? = nil) {
+        self.authorId = authorId
+        self.payerId = payerId
+        self.title = title
+        self.amountMinor = amountMinor
+        self.currency = currency
+        self.rateToBase = rateToBase
+        self.category = category
+        self.day = day
+        self.participantIds = participantIds
+        self.receiptMediaId = receiptMediaId
+    }
+}
+
+public struct Receipt: Codable, Sendable, Hashable {
+    public var mediaId: String
+    public var authorId: String
+    public var createdAt: Int64
+    public var day: String
+
+    public init(mediaId: String, authorId: String, createdAt: Int64, day: String) {
+        self.mediaId = mediaId
+        self.authorId = authorId
+        self.createdAt = createdAt
+        self.day = day
+    }
+}
+
+public struct ReceiptReading: Codable, Sendable, Hashable {
+    public var receiptId: String
+    public var readerDeviceId: String
+    public var readAt: Int64
+    public var ok: Bool
+    public var merchant: String?
+    public var date: String?
+    public var amountMinor: Int64?
+    public var currency: String?
+    public var category: String?
+
+    public init(receiptId: String, readerDeviceId: String, readAt: Int64, ok: Bool,
+                merchant: String? = nil, date: String? = nil, amountMinor: Int64? = nil,
+                currency: String? = nil, category: String? = nil) {
+        self.receiptId = receiptId
+        self.readerDeviceId = readerDeviceId
+        self.readAt = readAt
+        self.ok = ok
+        self.merchant = merchant
+        self.date = date
+        self.amountMinor = amountMinor
+        self.currency = currency
+        self.category = category
+    }
+}
+
+/// A live entity together with its identity and the clock of the event that produced it.
+public struct Record<Value: Sendable & Hashable>: Sendable, Hashable, Identifiable {
+    public var id: String
+    public var tripId: String
+    public var value: Value
+    public var hlc: String
+
+    public init(id: String, tripId: String, value: Value, hlc: String = "") {
+        self.id = id
+        self.tripId = tripId
+        self.value = value
+        self.hlc = hlc
+    }
+}

@@ -1,0 +1,114 @@
+import SwiftUI
+
+struct ScreenHeader: View {
+    let title: String
+    let subtitle: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).appFont(.title, 32).foregroundStyle(Theme.ink)
+            Text(subtitle).appFont(.bold, 14).foregroundStyle(Theme.muted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// The berry pill of the design.
+struct ActionButtonStyle: ButtonStyle {
+    var fill: Color = Theme.berry
+    var text: Color = .white
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .appFont(.bold, 17)
+            .foregroundStyle(text)
+            .padding(.horizontal, 20)
+            .frame(minHeight: 52)
+            .background(fill, in: Capsule())
+            .opacity(configuration.isPressed ? 0.8 : 1)
+    }
+}
+
+/// Washi tape on top of a polaroid.
+struct Tape: View {
+    var body: some View {
+        Rectangle().fill(Theme.sun.opacity(0.9))
+            .frame(width: 64, height: 18)
+            .rotationEffect(.degrees(-4))
+            .accessibilityHidden(true)
+    }
+}
+
+struct Polaroid<Content: View>: View {
+    var caption: String
+    var angle: Double = 0
+    var taped = true
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(spacing: 2) {
+            content
+            Text(caption).appFont(.hand, 19).foregroundStyle(Theme.ink).lineLimit(2)
+                .multilineTextAlignment(.center)
+        }
+        .padding([.top, .horizontal], 7)
+        .padding(.bottom, 4)
+        .background(.white)
+        .overlay(alignment: .top) { if taped { Tape().offset(y: -9) } }
+        .shadow(color: Theme.ink.opacity(0.18), radius: 7, y: 6)
+        .rotationEffect(.degrees(angle))
+    }
+}
+
+struct EmptyState<Actions: View>: View {
+    let symbol: String
+    let title: String
+    let message: String
+    @ViewBuilder var actions: Actions
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: symbol).font(.system(size: 40)).foregroundStyle(Theme.teal)
+                .accessibilityHidden(true)
+            Text(title).appFont(.title, 22).foregroundStyle(Theme.ink)
+            Text(message).appFont(.body, 16).foregroundStyle(Theme.muted)
+            actions
+        }
+        .multilineTextAlignment(.center)
+        .padding(24)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+extension EmptyState where Actions == EmptyView {
+    init(symbol: String, title: String, message: String) {
+        self.init(symbol: symbol, title: title, message: message) { EmptyView() }
+    }
+}
+
+struct ColorSwatches: View {
+    @Binding var selection: String
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 52))], spacing: 8) {
+            ForEach(Array(Theme.memberColors.enumerated()), id: \.element) { index, hex in
+                Button {
+                    selection = hex
+                } label: {
+                    Circle().fill(Color(hex: hex)).frame(width: 40, height: 40)
+                        .overlay {
+                            if selection == hex {
+                                Image(systemName: "checkmark").font(.headline).foregroundStyle(.white)
+                            }
+                        }
+                        .frame(width: 48, height: 48)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Color \(index + 1)")
+                .accessibilityAddTraits(selection == hex ? .isSelected : [])
+            }
+        }
+    }
+}

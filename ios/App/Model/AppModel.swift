@@ -1,0 +1,203 @@
+import CarlosCore
+import CarlosStore
+import Foundation
+import Observation
+import PhotosUI
+import SwiftUI
+
+enum TripTab: String, CaseIterable {
+    case diario, mapa, gastos, recuerdo
+}
+
+@MainActor
+@Observable
+final class AppModel {
+    let store: Store
+    let files: MediaFiles
+
+    private(set) var profile: Profile?
+    private(set) var trips: [CarlosCore.Record<Trip>] = []
+    /// State of the open trip.
+    private(set) var tripState: TripState?
+    private(set) var openTripId: String?
+    /// Text shown while photos are being added.
+    private(set) var importProgress: String?
+    var tab: TripTab = .diario
+    var path: [String] = []
+    var showsError = false
+    private(set) var errorMessage = ""
+
+    @ObservationIgnored private lazy var receiptQueue = ReceiptQueue(model: self)
+    @ObservationIgnored private var importTask: Task<Void, Never>?
+
+    init(store: Store, files: MediaFiles) {
+        self.store = store
+        self.files = files
+        reload()
+    }
+
+    static func make() -> AppModel? {
+        do {
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-sampleData") {
+                return try SampleData.model()
+            }
+            #endif
+            let root = try FileManager.default.url(
+                for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            let files = MediaFiles(root: root)
+            try files.prepare()
+            files.clearStaging()
+            let store = try Store(path: root.appendingPathComponent("carlos.sqlite").path)
+            return AppModel(store: store, files: files)
+        } catch {
+            return nil
+        }
+    }
+
+    func report(_ message: String) {
+        errorMessage = message
+        showsError = true
+    }
+
+    func reload() {
+        do {
+            profile = try store.profile()
+            trips = try store.trips()
+            tripState = try openTripId.flatMap { try store.tripState($0) }
+        } catch {
+            report("No se han podido leer los datos.")
+        }
+    }
+
+    func open(_ tripId: String?) {
+        openTripId = tripId
+        reload()
+    }
+
+    /// Writes the changes in one transaction. False when nothing was saved.
+    @discardableResult
+    func save(_ changes: () throws -> [Change]) -> Bool {
+        do {
+            try store.write(try changes())
+        } catch {
+            report("No se ha podido guardar. Comprueba que queda espacio libre.")
+            return false
+        }
+        reload()
+        receiptQueue.wake()
+        return true
+    }
+
+    @discardableResult
+    func delete(_ entity: String, tripId: String, id: String) -> Bool {
+        save { [.delete(entity, tripId: tripId, id: id)] }
+    }
+
+    func saveProfile(_ profile: Profile) {
+        do {
+            try store.saveProfile(profile)
+        } catch {
+            report("No se ha podido guardar tu nombre.")
+        }
+        reload()
+    }
+
+    func setForeground(_ active: Bool) {
+        receiptQueue.setActive(active)
+    }
+
+    // MARK: Photos
+
+    /// Runs here, not in the sheet, so that closing the sheet does not cancel it.
+    func addPhotos(_ items: [PhotosPickerItem], tripId: String) {
+        guard !items.isEmpty, let author = tripState?.myMemberId else { return }
+        let previous = importTask
+        importTask = Task {
+            await previous?.value
+            var failed = 0
+            for (index, item) in items.enumerated() {
+                importProgress = "Añadiendo foto \(index + 1) de \(items.count)"
+                do {
+                    guard let picked = try await item.loadTransferable(type: PickedFile.self) else {
+                        failed += 1
+                        continue
+                    }
+                    let files = self.files
+                    let imported = try await PhotoImporter.importPhoto(picked, files: files)
+                    if !record(imported, tripId: tripId, authorId: author, keepOriginalOnFailure: false) {
+                        failed += 1
+                    }
+                } catch {
+                    failed += 1
+                }
+            }
+            importProgress = nil
+            if failed > 0 {
+                report("No se han podido añadir \(failed) fotos. Comprueba que queda espacio libre y vuelve a elegirlas.")
+            }
+        }
+    }
+
+    /// A shot of the in-app camera: the photo library gets the same bytes.
+    func addCameraShot(_ data: Data, ext: String, location: (lat: Double, lng: Double)?, tripId: String) {
+        guard let author = tripState?.myMemberId else { return }
+        Task {
+            importProgress = "Guardando la foto"
+            defer { importProgress = nil }
+            let inLibrary = await PhotoLibrary.save(data: data)
+            if !inLibrary {
+                report("La foto no se ha podido copiar a tu fototeca. Revisa el permiso en Ajustes.")
+            }
+            do {
+                let files = self.files
+                let picked = try await PhotoImporter.stage(data, ext: ext, files: files)
+                var imported = try await PhotoImporter.importPhoto(picked, files: files)
+                if imported.lat == nil, let location {
+                    imported.lat = location.lat
+                    imported.lng = location.lng
+                }
+                // Without a copy in the library, ours is the only one: it is never removed.
+                _ = record(imported, tripId: tripId, authorId: author, keepOriginalOnFailure: !inLibrary)
+            } catch {
+                report("No se ha podido guardar la foto. Comprueba que queda espacio libre.")
+            }
+        }
+    }
+
+    private func record(
+        _ imported: ImportedPhoto, tripId: String, authorId: String, keepOriginalOnFailure: Bool
+    ) -> Bool {
+        let photo = Photo(
+            mediaId: imported.mediaId, authorId: authorId, takenAt: imported.takenAt, day: imported.day,
+            lat: imported.lat, lng: imported.lng, width: imported.width, height: imported.height,
+            original: imported.original)
+        let saved = save { [try .put(EntityType.photo, tripId: tripId, id: newID(), photo)] }
+        if !saved {
+            files.discardFailedImport(
+                mediaId: imported.mediaId,
+                originalExtension: keepOriginalOnFailure ? nil : imported.original?.ext)
+        }
+        return saved
+    }
+
+    // MARK: Tickets
+
+    /// Creates a `receipt` from a picture; only the reduced version is kept.
+    func addTicket(_ source: PickedFile, tripId: String) async {
+        guard let author = tripState?.myMemberId else { return }
+        do {
+            let files = self.files
+            let image = try await PhotoImporter.importTicket(source, files: files)
+            let now = Store.systemNow()
+            let receipt = Receipt(
+                mediaId: image, authorId: author, createdAt: now,
+                day: CalendarDay(date: Date(), timeZone: .current).text)
+            if !save({ [try .put(EntityType.receipt, tripId: tripId, id: newID(), receipt)] }) {
+                files.discardFailedImport(mediaId: image, originalExtension: nil)
+            }
+        } catch {
+            report("No se ha podido guardar el ticket.")
+        }
+    }
+}
