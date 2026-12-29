@@ -122,7 +122,7 @@ Si usa su propio servidor, el enlace es de la versión 2:
 - `c`: código de emparejamiento, 32 caracteres `A-Z2-7`, de un solo uso y con caducidad.
 - Antes de unirse, la app muestra el servidor en grande y pregunta: un enlace ajeno podría hacer que el móvil copiara todo a otro sitio.
 
-**Propuesta, sin implementar:** `&i=<ID de cliente de iOS>` junto a `t=drive`.
+Junto a `t=drive` puede ir `&i=<ID de cliente de iOS>`, para no teclearlo en cada iPhone. Android lo ignora al unirse; debería guardarlo y repetirlo en sus invitaciones (`docs/vectores/invitaciones-ios.json`).
 
 - La página web solo ofrece abrir la app con `carlostravels://unirse?` y los mismos parámetros, y explica qué hacer si no se abre. Los datos van en el fragmento (`#`), que el navegador no envía al servidor. Sin analítica ni recursos externos.
 - La app admite las tres vías: escanear el QR, abrir el enlace y pegarlo.

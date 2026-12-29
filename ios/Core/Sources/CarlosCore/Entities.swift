@@ -67,10 +67,12 @@ public struct Photo: Codable, Sendable, Hashable {
     public var width: Int
     public var height: Int
     public var original: PhotoOriginal?
+    /// The place this photo was added to, when it was added from one.
+    public var placeId: String?
 
     public init(mediaId: String, authorId: String, takenAt: Int64, day: String, lat: Double? = nil,
                 lng: Double? = nil, caption: String? = nil, width: Int, height: Int,
-                original: PhotoOriginal? = nil) {
+                original: PhotoOriginal? = nil, placeId: String? = nil) {
         self.mediaId = mediaId
         self.authorId = authorId
         self.takenAt = takenAt
@@ -81,6 +83,7 @@ public struct Photo: Codable, Sendable, Hashable {
         self.width = width
         self.height = height
         self.original = original
+        self.placeId = placeId
     }
 }
 

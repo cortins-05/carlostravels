@@ -179,6 +179,18 @@ public final class Store: Sendable {
         }
     }
 
+    /// Everything in the log goes out again: the destination does not have it any more.
+    public func requeueAll() throws {
+        try database.write { db in try db.execute(sql: "UPDATE events SET outbox = 1") }
+    }
+
+    /// All in one transaction: a process death leaves either the old values or the new ones.
+    public func setMetas(_ values: [String: String]) throws {
+        try database.write { db in
+            for (key, value) in values { try Self.setMeta(db, key, value) }
+        }
+    }
+
     private static func meta(_ db: Database, _ key: String) throws -> String? {
         try String.fetchOne(db, sql: "SELECT value FROM meta WHERE key = ?", arguments: [key])
     }
