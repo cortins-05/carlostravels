@@ -1,10 +1,11 @@
 import CarlosCore
+import CarlosStore
 import SwiftUI
 
 struct TripListView: View {
     @Environment(AppModel.self) var model
     @State var creating = false
-    @State var showingFamily = false
+    @State var showingGroups = false
 
     var body: some View {
         @Bindable var model = model
@@ -17,9 +18,17 @@ struct TripListView: View {
                             symbol: "suitcase", title: "Todavía no hay viajes",
                             message: "Crea el primero y empieza el cuaderno.")
                     }
-                    ForEach(model.trips) { trip in
-                        NavigationLink(value: trip.id) { TripRow(trip: trip.value) }
-                            .buttonStyle(.plain)
+                    ForEach(sections, id: \.id) { section in
+                        // A single block needs no heading.
+                        if sections.count > 1 || model.groups.count > 1 {
+                            Text(verbatim: section.name).appFont(.hand, 26).foregroundStyle(Theme.berryAccent)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityAddTraits(.isHeader)
+                        }
+                        ForEach(section.trips) { trip in
+                            NavigationLink(value: trip.id) { TripRow(trip: trip.value) }
+                                .buttonStyle(.plain)
+                        }
                     }
                     Button {
                         creating = true
@@ -29,14 +38,14 @@ struct TripListView: View {
                     .buttonStyle(ActionButtonStyle())
                     .padding(.top, 8)
                     Button {
-                        showingFamily = true
+                        showingGroups = true
                     } label: {
-                        Label("Mi familia", systemImage: "person.3")
+                        Label("Grupos", systemImage: "person.3")
                     }
                     .buttonStyle(ActionButtonStyle(fill: Theme.card, text: Theme.tealAccent))
-                    Text(model.sharing.kind == .local
-                        ? "Tus viajes se guardan solo en este iPhone. Se pueden compartir desde Mi familia, en Conexión. Si borras la app, se borran con ella."
-                        : "Tus viajes se comparten con la familia. Lo que aún no se ha subido sigue solo en este iPhone.")
+                    Text(model.groups.contains { $0.state.kind != .local }
+                        ? "Los viajes de cada grupo que comparte van a su Drive o servidor. Lo que aún no se ha subido sigue solo en este iPhone."
+                        : "Tus viajes se guardan solo en este iPhone. Se pueden compartir desde Grupos. Si borras la app, se borran con ella.")
                         .appFont(.body, 13).foregroundStyle(Theme.muted)
                         .multilineTextAlignment(.center)
                         .padding(.top, 8)
@@ -47,11 +56,35 @@ struct TripListView: View {
             .modifier(SyncNotice())
             .navigationDestination(for: String.self) { _ in TripView() }
             .sheet(isPresented: $creating) { TripFormView(editing: false) }
-            .sheet(isPresented: $showingFamily) { FamilyView() }
+            .sheet(isPresented: $showingGroups) { GroupsView(firstRun: model.offersGroups) }
+            .onAppear {
+                if model.offersGroups { showingGroups = true }
+            }
+            .onChange(of: showingGroups) { _, shown in
+                if !shown { model.offersGroups = false }
+            }
         }
         .onChange(of: model.path, initial: true) { _, path in
             model.open(path.last)
         }
+    }
+
+    private struct TripSection {
+        var id: String
+        var name: String
+        var trips: [CarlosCore.Record<Trip>]
+    }
+
+    /// One block for each group with trips, and the ones without group at the end.
+    private var sections: [TripSection] {
+        var result = model.groups.map { status in
+            TripSection(
+                id: status.id, name: status.group.name,
+                trips: model.trips.filter { model.tripGroups[$0.id] == status.id })
+        }
+        result.append(TripSection(
+            id: "", name: "Sin grupo", trips: model.trips.filter { model.tripGroups[$0.id] == nil }))
+        return result.filter { !$0.trips.isEmpty }
     }
 }
 

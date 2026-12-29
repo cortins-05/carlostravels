@@ -27,6 +27,8 @@ struct TripFormView: View {
     @State var members: [MemberDraft] = []
     @State var removed: [String] = []
     @State var myId = ""
+    /// The group of a new trip, chosen only when there is more than one.
+    @State var groupId: String?
     @State var loaded = false
     @State var confirmingDelete = false
     @State var confirmingDiscard = false
@@ -59,6 +61,13 @@ struct TripFormView: View {
                         DatePicker("Hasta", selection: $end, in: start..., displayedComponents: .date)
                         CurrencyPicker(title: "Moneda de las cuentas", selection: $currency)
                             .disabled(currencyLocked)
+                        if !editing && model.groups.count > 1 {
+                            Picker("Grupo del viaje", selection: $groupId) {
+                                ForEach(model.groups) { status in
+                                    Text(verbatim: status.group.name).tag(Optional(status.id))
+                                }
+                            }
+                        }
                     }
                     membersSection
                     if editing {
@@ -127,6 +136,7 @@ struct TripFormView: View {
     private func load() {
         guard !loaded else { return }
         loaded = true
+        groupId = model.groups.first?.id
         defer { initial = fields }
         if editing, let state = model.tripState {
             let trip = state.trip.value
@@ -153,7 +163,8 @@ struct TripFormView: View {
             baseCurrency: currency,
             closedAt: editing ? model.tripState?.trip.value.closedAt : nil)
         let existing = model.tripState?.membersById ?? [:]
-        let saved = model.save {
+        let group = editing ? nil : groupId ?? model.groups.first?.id
+        let saved = model.save(newTrip: group.map { (id: tripId, group: $0) }) {
             var changes = [try Change.put(EntityType.trip, tripId: tripId, id: tripId, trip)]
             for member in members {
                 let value = Member(name: member.name.trimmingCharacters(in: .whitespaces), color: member.color)
@@ -162,8 +173,8 @@ struct TripFormView: View {
                 }
             }
             changes += removed.map { Change.delete(EntityType.member, tripId: tripId, id: $0) }
-            // A new trip starts with the categories of the latest one of this phone.
-            if !editing, let latest = model.trips.first, let previous = try model.store.tripState(latest.id) {
+            // A new trip starts with the categories of the latest one of its group, and of no other.
+            if !editing, let latest = try model.store.trips(group: group).first, let previous = try model.store.tripState(latest.id) {
                 for (id, category) in previous.categories.copy(newId: { _ in newID() }) {
                     changes.append(try .put(EntityType.category, tripId: tripId, id: id, category))
                 }

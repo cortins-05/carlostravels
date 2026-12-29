@@ -11,10 +11,10 @@ enum TripTab: String, CaseIterable {
 
 /// What a link that has just arrived asks the person.
 enum InvitationPrompt: Equatable {
-    case confirm(Invite, JoinEffect)
-    case joined(Family)
-    /// Joined a family that shares through Drive: its account is still needed.
-    case driveSignIn(Family)
+    case confirm(Invite)
+    case joined(TravelGroup)
+    /// Joined a group that shares through Drive: its account is still needed.
+    case driveSignIn(TravelGroup)
     case rejected(String)
 }
 
@@ -56,12 +56,15 @@ final class AppModel {
 
     private(set) var profile: Profile?
     private(set) var trips: [CarlosCore.Record<Trip>] = []
-    private(set) var family: Family?
+    /// Every group of this iPhone, oldest first, with how its sharing is going.
+    private(set) var groups: [GroupStatus] = []
+    /// The group of each trip that has one.
+    private(set) var tripGroups: [String: String] = [:]
+    /// Trips that never had a group, which can still be put in one.
+    private(set) var movableTrips: Set<String> = []
+    /// Set at the end of the first use, to offer a group.
+    var offersGroups = false
     private(set) var invitationPrompt: InvitationPrompt?
-    /// Where the trips are shared and how that is going.
-    private(set) var sharing = ConnectionState()
-    /// The run in course, or what is left for the next one.
-    private(set) var progress = SyncProgress()
     /// State of the open trip.
     private(set) var tripState: TripState?
     private(set) var openTripId: String?
@@ -91,44 +94,44 @@ final class AppModel {
     @ObservationIgnored private let scheduler = BackgroundSync()
     @ObservationIgnored private let hold = BackgroundHold()
     @ObservationIgnored private var foreground = false
-    @ObservationIgnored let connection: Connection
+    @ObservationIgnored let sharing: Sharing
+    @ObservationIgnored private let signals: AsyncStream<Void>
 
     init(store: Store, files: MediaFiles) {
         self.store = store
         self.files = files
-        connection = Connection(
+        let (signals, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+        self.signals = signals
+        sharing = Sharing(
             store: store, files: files, secrets: KeychainSecrets(), http: URLSessionHTTP(), network: network,
-            scheduler: scheduler)
+            scheduler: scheduler, changed: { continuation.yield() })
         reload()
         startSharing()
     }
 
     private func startSharing() {
-        let connection = connection
-        scheduler.onChange { await connection.sync() }
+        let sharing = sharing
+        scheduler.onChange { await sharing.sync() }
         network.start { [weak self] better in
             Task { @MainActor [weak self] in
-                await connection.refresh()
-                if better, self?.foreground == true { await connection.sync() }
+                await sharing.refresh()
+                if better, self?.foreground == true { await sharing.sync() }
             }
         }
-        let (runs, progressContinuation) = AsyncStream.makeStream(
-            of: SyncProgress.self, bufferingPolicy: .bufferingNewest(1))
-        Task { await connection.observeProgress { progressContinuation.yield($0) } }
+        let signals = signals
         Task { [weak self] in
-            for await value in runs { self?.progress = value }
+            for await _ in signals {
+                let groups = await sharing.status()
+                self?.apply(groups)
+            }
         }
-        let (states, continuation) = AsyncStream.makeStream(
-            of: ConnectionState.self, bufferingPolicy: .bufferingNewest(1))
-        Task { await connection.observe { continuation.yield($0) } }
-        Task { [weak self] in
-            for await state in states { self?.apply(state) }
-        }
+        Task { await sharing.refresh() }
     }
 
-    private func apply(_ state: ConnectionState) {
-        let finished = sharing.syncing && !state.syncing
-        sharing = state
+    private func apply(_ value: [GroupStatus]) {
+        let running = Set(groups.filter(\.state.syncing).map(\.id))
+        let finished = value.contains { running.contains($0.id) && !$0.state.syncing }
+        groups = value
         // What arrived from other phones shows up.
         if finished {
             reload()
@@ -136,14 +139,22 @@ final class AppModel {
         }
     }
 
-    func syncNow() {
-        Task { await connection.sync() }
+    /// Every group, or only one.
+    func syncNow(group: String? = nil) {
+        let sharing = sharing
+        Task {
+            if let group {
+                await sharing.connection(group).sync()
+            } else {
+                await sharing.sync()
+            }
+        }
     }
 
     /// Called by iOS when it wakes the app by itself.
     func backgroundSync() async {
         BackgroundSync.ask(after: 4 * 60 * 60)
-        await connection.sync()
+        await sharing.sync()
     }
 
     static func make() -> AppModel? {
@@ -176,7 +187,14 @@ final class AppModel {
         do {
             profile = try store.profile()
             trips = try store.trips()
-            family = try store.family()
+            // What the connections say arrives apart; the groups themselves show at once.
+            groups = try store.groups().map { group in
+                var status = groups.first { $0.id == group.id } ?? GroupStatus(group: group)
+                status.group = group
+                return status
+            }
+            tripGroups = try store.tripGroups()
+            movableTrips = try store.movableTrips()
             tripState = try openTripId.flatMap { try store.tripState($0) }
         } catch {
             report("No se han podido leer los datos.")
@@ -199,9 +217,9 @@ final class AppModel {
 
     /// Writes the changes in one transaction. False when nothing was saved.
     @discardableResult
-    func save(_ changes: () throws -> [Change]) -> Bool {
+    func save(newTrip: (id: String, group: String)? = nil, _ changes: () throws -> [Change]) -> Bool {
         do {
-            try store.write(try changes())
+            try store.write(try changes(), newTrip: newTrip)
         } catch {
             report("No se ha podido guardar. Comprueba que queda espacio libre.")
             return false
@@ -212,7 +230,8 @@ final class AppModel {
             motion.added(before: MotionMemory.entryIds(before), after: MotionMemory.entryIds(after))
         }
         receiptQueue.wake()
-        Task { await connection.localChanged() }
+        let sharing = sharing
+        Task { await sharing.localChanged() }
         return true
     }
 
@@ -236,20 +255,76 @@ final class AppModel {
         foreground = active
         if active {
             syncNow()
-        } else if left && sharing.kind != .local {
-            let connection = connection
-            hold.run { await connection.sync() }
+        } else if left && groups.contains(where: { $0.state.kind != .local }) {
+            let sharing = sharing
+            hold.run { await sharing.sync() }
         }
     }
 
-    // MARK: Family
+    // MARK: Groups
+
+    func status(_ group: String) -> GroupStatus? { groups.first { $0.id == group } }
+
+    func status(ofTrip trip: String?) -> GroupStatus? { trip.flatMap { tripGroups[$0] }.flatMap(status) }
+
+    func connection(_ group: String) -> Connection { sharing.connection(group) }
+
+    /// The new group, or nil when the name is not valid or it could not be saved.
+    func createGroup(name: String, kind: GroupKind) -> TravelGroup? {
+        do {
+            let group = try sharing.create(name: name, kind: kind)
+            reload()
+            return group
+        } catch {
+            report("No se ha podido guardar el grupo.")
+            return nil
+        }
+    }
+
+    func rename(_ group: TravelGroup) {
+        do {
+            try store.renameGroup(group)
+        } catch {
+            report("No se ha podido guardar el grupo.")
+        }
+        reload()
+        refreshSharing()
+    }
+
+    /// False when nothing was done: its trips were to be removed and not all is uploaded.
+    func leave(_ group: String, removeTrips: Bool) async -> Bool {
+        let left = await sharing.leave(group, removeTrips: removeTrips)
+        reload()
+        if !left {
+            report("Todavía queda algo por subir: no se ha quitado nada.")
+        } else if openTripId != nil && tripState == nil {
+            path = []
+        }
+        return left
+    }
+
+    /// Puts a trip that never had a group into one.
+    func move(trip: String, to group: String) {
+        do {
+            try store.move(trip: trip, to: group)
+        } catch {
+            report("No se ha podido pasar el viaje al grupo.")
+        }
+        reload()
+        let sharing = sharing
+        Task { await sharing.localChanged() }
+        syncNow(group: group)
+    }
+
+    private func refreshSharing() {
+        let sharing = sharing
+        Task { await sharing.refresh() }
+    }
 
     /// Every way in (scanned, opened or pasted) ends here. Nothing changes without confirming.
     func receive(link: String) {
         do {
-            let invite = try Invitation.read(link)
-            invitationPrompt = .confirm(
-                invite, JoinEffect.of(invite.family, current: family, hasTrips: !trips.isEmpty))
+            invitationPrompt = .confirm(try Invitation.read(link))
         } catch {
             invitationPrompt = .rejected(Self.message(for: error))
         }
@@ -259,49 +334,33 @@ final class AppModel {
         invitationPrompt = nil
     }
 
-    func join(_ invite: Invite) {
-        let invited = invite.family
-        if family?.id != invited.id { saveFamily(invited) }
-        guard family?.id == invited.id else {
+    /// Accepting adds a group: it never replaces one nor moves a trip.
+    func join(_ invite: Invite) async {
+        do {
+            let group = try await sharing.join(invite)
+            reload()
+            invitationPrompt = invite.drive && status(group.id)?.state.kind != .drive
+                ? .driveSignIn(group) : .joined(group)
+        } catch {
             invitationPrompt = nil
-            return
+            report("No se ha podido guardar el grupo.")
         }
-        guard invite.drive else {
-            invitationPrompt = .joined(invited)
-            return
-        }
-        if let id = invite.iosClientId { Task { await connection.setClientId(id) } }
-        invitationPrompt = sharing.kind == .drive ? .joined(invited) : .driveSignIn(invited)
     }
 
     /// Only after the person has seen the server's name and agreed.
     func joinServer(_ invite: Invite) async -> Problem? {
         guard let server = invite.server else { return nil }
+        let target = connection(invite.family.id)
         do {
-            let joined = try await connection.connectServer(server.url, code: server.code, invited: invite.family)
+            let joined = try await target.connectServer(
+                server.url, code: server.code, invited: invite.family, kind: invite.kind)
             reload()
-            syncNow()
-            invitationPrompt = .joined(joined)
+            syncNow(group: joined.id)
+            invitationPrompt = status(joined.id).map { InvitationPrompt.joined($0.group) }
             return nil
         } catch {
-            return await connection.problem(of: error)
+            return await target.problem(of: error)
         }
-    }
-
-    func createFamily(name: String) {
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard family == nil, Invitation.isValidName(name) else { return }
-        saveFamily(Family(id: newID(), name: name))
-    }
-
-    private func saveFamily(_ value: Family) {
-        do {
-            try store.saveFamily(value)
-        } catch {
-            report("No se ha podido guardar la familia.")
-        }
-        reload()
-        Task { await connection.familyChanged() }
     }
 
     private static func message(for error: any Error) -> String {

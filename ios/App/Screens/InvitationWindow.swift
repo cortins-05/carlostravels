@@ -39,10 +39,10 @@ private struct InvitationView: View {
         ScrollView {
             VStack(spacing: 18) {
                 switch prompt {
-                case .joined(let family):
-                    title("Ya sois familia")
+                case .joined(let group):
+                    title(group.kind == .friends ? "Ya estás en el grupo" : "Ya sois familia")
                     Entrance(.stamp, fresh: model.motion.enabled) { _ in
-                        Text(verbatim: family.name).appFont(.title, 34).foregroundStyle(Theme.berryAccent)
+                        Text(verbatim: group.name).appFont(.title, 34).foregroundStyle(Theme.berryAccent)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 20)
                             .padding(.vertical, 10)
@@ -54,12 +54,12 @@ private struct InvitationView: View {
                     title("Enlace no válido")
                     text(message)
                     Button("Vale") { model.dismissInvitation() }.buttonStyle(ActionButtonStyle())
-                case .confirm(let invite, let effect):
-                    confirm(invite, effect)
-                case .driveSignIn(let family):
-                    title("Entra con la cuenta de la familia")
-                    text("Vuestra familia usa Google Drive: entra con su cuenta para ver los viajes de \"\(family.name)\".")
-                    DriveSignInView { model.dismissInvitation() }
+                case .confirm(let invite):
+                    confirm(invite)
+                case .driveSignIn(let group):
+                    title("Entra con la cuenta \(group.kind.ofThe)")
+                    text("\(group.kind == .friends ? "Vuestro grupo" : "Vuestra familia") usa Google Drive: entra con su cuenta para ver los viajes de \"\(group.name)\".")
+                    DriveSignInView(groupId: group.id) { _ in model.dismissInvitation() }
                     Button("Ahora no") { model.dismissInvitation() }
                         .buttonStyle(ActionButtonStyle(fill: Theme.card, text: Theme.tealAccent))
                 }
@@ -71,11 +71,15 @@ private struct InvitationView: View {
         .background(Theme.paper)
     }
 
+    /// Accepting adds a group: it never replaces one nor moves a trip.
     @ViewBuilder
-    private func confirm(_ invite: Invite, _ effect: JoinEffect) -> some View {
+    private func confirm(_ invite: Invite) -> some View {
         let family = invite.family
+        let friends = invite.kind == .friends
+        let own = model.status(family.id)
         if let server = invite.server {
-            if model.sharing.server == server.url, effect == .alreadyMember {
+            if let state = own?.state, state.kind == .server, state.server == server.url,
+               state.problem != .unauthorized {
                 title("Ya estás conectado")
                 text("Ya estás conectado a ese servidor. No cambia nada.")
                 Button("Vale") { model.dismissInvitation() }.buttonStyle(ActionButtonStyle())
@@ -84,13 +88,15 @@ private struct InvitationView: View {
                 Text(verbatim: ServerAddress.host(server.url)).appFont(.title, 30).foregroundStyle(Theme.berryAccent)
                     .multilineTextAlignment(.center)
                     .textSelection(.enabled)
-                text("Sigue solo si es el servidor de tu familia y te lo ha enviado alguien de ella. Todo lo que hay en este móvil, fotos incluidas, se subirá ahí.")
-                if model.sharing.kind != .local, model.sharing.server != server.url {
-                    text("Ahora compartes en otro sitio (\(model.sharing.place)). Dejarás de hacerlo allí; no se borra nada.")
+                text(friends
+                    ? "Sigue solo si es el servidor de vuestro grupo y te lo ha enviado alguien de él. Los viajes de este grupo, fotos incluidas, se subirán ahí."
+                    : "Sigue solo si es el servidor de tu familia y te lo ha enviado alguien de ella. Los viajes de este grupo, fotos incluidas, se subirán ahí.")
+                if let state = own?.state, state.kind != .local, state.server != server.url {
+                    text("Ahora compartes en otro sitio (\(state.place)). Dejarás de hacerlo allí; no se borra nada.")
                 }
                 Text(verbatim: family.name).appFont(.title, 24).foregroundStyle(Theme.tealAccent)
-                if let problem { text(problem.spanish) }
-                Button(working ? "Un momento…" : "Sí, es el de mi familia") {
+                if let problem { text(problem.spanish(invite.kind)) }
+                Button(working ? "Un momento…" : friends ? "Sí, es el de mi grupo" : "Sí, es el de mi familia") {
                     working = true
                     problem = nil
                     Task {
@@ -102,23 +108,28 @@ private struct InvitationView: View {
                 .disabled(working)
                 cancel
             }
-        } else if effect == .alreadyMember, !(invite.drive && model.sharing.kind != .drive) {
-            title("Ya estás en esta familia")
-            text("No cambia nada en \"\(model.family?.name ?? family.name)\".")
+        } else if let own, !(invite.drive && own.state.kind != .drive) {
+            title(friends ? "Ya estás en este grupo" : "Ya estás en esta familia")
+            text("No cambia nada en \"\(own.group.name)\".")
             Button("Vale") { model.dismissInvitation() }.buttonStyle(ActionButtonStyle())
         } else {
-            title("¿Unirte a la familia \"\(family.name)\"?")
-            text("La invitación solo dice a qué familia unirte; no da acceso a nada por sí sola. Únete solo si te la ha enviado alguien de tu familia.")
-            if case .join(let current, let sharesTrips) = effect {
-                if let current { text("Ahora estás en la familia \"\(current.name)\".") }
-                if sharesTrips {
-                    text("Los viajes de este móvil pasarán a compartirse con la nueva familia cuando se conecte la sincronización. No se borra nada.")
+            title("¿Unirte \(friends ? "al grupo" : "a la familia") \"\(family.name)\"?")
+            if !model.groups.isEmpty && own == nil { text("Tus otros grupos y sus viajes no cambian.") }
+            text(friends
+                ? "La invitación solo dice a qué grupo unirte; no da acceso a nada por sí sola. Únete solo si te la ha enviado alguien del grupo."
+                : "La invitación solo dice a qué familia unirte; no da acceso a nada por sí sola. Únete solo si te la ha enviado alguien de tu familia.")
+            if invite.drive {
+                text("\(friends ? "Vuestro grupo" : "Vuestra familia") usa Google Drive: después te pediremos entrar con su cuenta.")
+            }
+            Button("Unirme") {
+                working = true
+                Task {
+                    await model.join(invite)
+                    working = false
                 }
             }
-            if invite.drive {
-                text("Vuestra familia usa Google Drive: después te pediremos entrar con su cuenta.")
-            }
-            Button("Unirme") { model.join(invite) }.buttonStyle(ActionButtonStyle())
+            .buttonStyle(ActionButtonStyle())
+            .disabled(working)
             cancel
         }
     }

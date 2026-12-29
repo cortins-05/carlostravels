@@ -1,4 +1,5 @@
 import CarlosCore
+import CarlosStore
 import SwiftUI
 
 struct PendingReceiptsSection: View {
@@ -16,9 +17,10 @@ struct PendingReceiptsSection: View {
                     row(item).transition(Motion.peel(reduceMotion: reduceMotion))
                 }
                 if !ReceiptReader.isAvailable {
-                    Text(model.sharing.kind == .local
+                    let group = model.status(ofTrip: state.trip.id)
+                    Text((group?.state.kind ?? .local) == .local
                         ? "Este iPhone no tiene IA: al rellenar un ticket se lee el texto de la foto. Revisa los datos."
-                        : "Este iPhone no tiene IA: al rellenar un ticket se lee el texto de la foto. Queda pendiente para que también pueda leerlo otro móvil de la familia.")
+                        : "Este iPhone no tiene IA: al rellenar un ticket se lee el texto de la foto. Queda pendiente para que también pueda leerlo otro móvil \(group?.group.kind.ofThe ?? "de la familia").")
                         .appFont(.body, 13).foregroundStyle(Theme.muted)
                 }
             }

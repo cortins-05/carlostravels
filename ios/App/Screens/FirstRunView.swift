@@ -8,8 +8,6 @@ struct FirstRunView: View {
 
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    @State var showingFamily = false
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
@@ -25,22 +23,16 @@ struct FirstRunView: View {
                 Text("Tu color").appFont(.bold, 16).foregroundStyle(Theme.ink)
                 ColorSwatches(selection: $color)
                 Button("Empezar") {
+                    model.offersGroups = true
                     model.saveProfile(Profile(name: trimmed, color: color))
                 }
                 .buttonStyle(ActionButtonStyle())
                 .disabled(trimmed.isEmpty)
                 .opacity(trimmed.isEmpty ? 0.5 : 1)
                 .frame(maxWidth: .infinity)
-                Button {
-                    showingFamily = true
-                } label: {
-                    Label("Mi familia", systemImage: "person.3").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(ActionButtonStyle(fill: Theme.card, text: Theme.tealAccent))
             }
             .padding(24)
         }
         .background(Theme.paper)
-        .sheet(isPresented: $showingFamily) { FamilyView() }
     }
 }

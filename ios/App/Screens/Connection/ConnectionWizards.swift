@@ -52,18 +52,22 @@ private struct PageLink: View {
 /// The steps to prepare the family's Google project, done once per family. The iPhone needs an
 /// OAuth client of its own in the same project the Android phones use.
 struct DriveWizard: View {
+    let groupId: String
     let step: Int
     let go: (Int) -> Void
-    let finished: () -> Void
+    /// The group that ended up connected.
+    let finished: (String) -> Void
+    @Environment(AppModel.self) var model
     @State var copied = false
 
     private static let console = "https://console.developers.google.com/auth/"
     private var identifier: String { Bundle.main.bundleIdentifier ?? "" }
+    private var kind: GroupKind { model.status(groupId)?.group.kind ?? .family }
 
     var body: some View {
         switch step {
         case 1:
-            card(1, "Elegid una cuenta de Google de la familia",
+            card(1, "Elegid una cuenta de Google \(kind.ofThe)",
                  "Todos los móviles entrarán con esta misma cuenta. Vale una que ya tengáis o una nueva solo para los viajes. Usadla en todos los pasos.")
         case 2:
             card(2, "Crea el proyecto",
@@ -75,7 +79,7 @@ struct DriveWizard: View {
                  link: ("Activar Drive API", "https://console.cloud.google.com/apis/enableflow;apiid=drive.googleapis.com"))
         case 4:
             card(4, "Rellena la pantalla de permiso",
-                 "Toca «Get Started». Nombre de la app: «Carlos Travels». Correo de ayuda y de contacto: el de la familia. En «Audience» elige «External». Acepta las condiciones y toca «Create».",
+                 "Toca «Get Started». Nombre de la app: «Carlos Travels». Correo de ayuda y de contacto: \(kind == .friends ? "el tuyo o el del grupo" : "el de la familia"). En «Audience» elige «External». Acepta las condiciones y toca «Create».",
                  link: ("Abrir «Branding»", Self.console + "branding"))
         case 5:
             card(5, "Publícala «en producción»",
@@ -101,14 +105,14 @@ struct DriveWizard: View {
         case 7:
             VStack(alignment: .leading, spacing: 12) {
                 Text("Paso 7 de 7").appFont(.hand, 22).foregroundStyle(Theme.berryAccent)
-                CardTitle("Entra con la cuenta de la familia")
-                DriveSignInView(onConnected: finished)
+                CardTitle("Entra con la cuenta \(kind.ofThe)")
+                DriveSignInView(groupId: groupId, onConnected: finished)
             }
             .notebookCard()
         default:
             VStack(alignment: .leading, spacing: 12) {
-                CardTitle("¿Alguien de la familia ya ha preparado el «proyecto» de Google?")
-                Text("Se prepara una sola vez por familia. Si ya está, en este móvil solo hay que entrar. Si se preparó desde un Android, falta crear el cliente de iPhone.")
+                CardTitle("¿Alguien \(kind.ofThe) ya ha preparado el «proyecto» de Google?")
+                Text("Se prepara una sola vez y sirve para todos los grupos. Si ya está, en este móvil solo hay que entrar. Si se preparó desde un Android, falta crear el cliente de iPhone.")
                     .appFont(.body, 15)
                 NextButton(title: "Sí, ya está preparado") { go(7) }
                 Button {
@@ -123,6 +127,7 @@ struct DriveWizard: View {
                     Text("No, hay que prepararlo").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(ActionButtonStyle(fill: Theme.card, text: Theme.tealAccent))
+                if kind == .friends { FriendsWarning() }
             }
             .notebookCard()
         }
@@ -136,17 +141,38 @@ struct DriveWizard: View {
     }
 }
 
+/// Friends share one Google account, so it is better one made for them.
+struct FriendsWarning: View {
+    var body: some View {
+        Text("En un grupo de amigos todos entran con la misma cuenta de Google: cread una solo para este grupo.")
+            .appFont(.body, 15).foregroundStyle(Theme.onSun)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .background(Theme.sun, in: RoundedRectangle(cornerRadius: 8))
+    }
+}
+
 struct ServerWizard: View {
+    let groupId: String
     let step: Int
     let go: (Int) -> Void
-    let finished: () -> Void
+    let finished: (String) -> Void
     @Environment(AppModel.self) var model
-    @AppStorage("connection.address") var address = ""
+    @AppStorage var address: String
     @State var code = ""
     @State var working = false
     @State var problem: Problem?
 
+    init(groupId: String, step: Int, go: @escaping (Int) -> Void, finished: @escaping (String) -> Void) {
+        self.groupId = groupId
+        self.step = step
+        self.go = go
+        self.finished = finished
+        _address = AppStorage(wrappedValue: "", "connection.address." + groupId)
+    }
+
     private var normalised: String? { ServerAddress.normalise(address) }
+    private var kind: GroupKind { model.status(groupId)?.group.kind ?? .family }
 
     var body: some View {
         switch step {
@@ -166,7 +192,7 @@ struct ServerWizard: View {
                 NextButton(title: working ? "Un momento…" : "Comprobar", disabled: working || normalised == nil) {
                     guard let server = normalised else { return }
                     run {
-                        try await model.connection.probe(server)
+                        try await model.connection(groupId).probe(server)
                         go(2)
                     }
                 }
@@ -182,10 +208,11 @@ struct ServerWizard: View {
                 NextButton(title: working ? "Un momento…" : "Conectar", disabled: working || code.isEmpty) {
                     guard let server = normalised else { return go(1) }
                     run {
-                        _ = try await model.connection.connectServer(server, code: code)
+                        let joined = try await model.connection(groupId).connectServer(
+                            server, code: code, kind: kind)
                         model.reload()
-                        model.syncNow()
-                        finished()
+                        model.syncNow(group: joined.id)
+                        finished(joined.id)
                     }
                 }
             }
@@ -204,7 +231,7 @@ struct ServerWizard: View {
 
     @ViewBuilder
     private var failure: some View {
-        if let problem { Text(problem.spanish).appFont(.body, 15).foregroundStyle(Theme.berryAccent) }
+        if let problem { Text(problem.spanish(kind)).appFont(.body, 15).foregroundStyle(Theme.berryAccent) }
     }
 
     private func field(_ content: some View) -> some View {
@@ -222,7 +249,7 @@ struct ServerWizard: View {
             do {
                 try await work()
             } catch {
-                problem = await model.connection.problem(of: error)
+                problem = await model.connection(groupId).problem(of: error)
             }
             working = false
         }

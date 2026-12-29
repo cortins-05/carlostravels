@@ -5,16 +5,24 @@ import SwiftUI
 /// Photos on their way from this iPhone to the shared notebook, and the answer to whether it is
 /// safe to disconnect. The same words as on Android.
 struct SyncScreen: View {
+    /// From a group only its own is seen; nil is every group of the phone.
+    var only: String?
     @Environment(AppModel.self) var model
 
-    private var state: ConnectionState { model.sharing }
-    private var progress: SyncProgress { model.progress }
+    private var groups: [GroupStatus] {
+        model.groups.filter { $0.state.kind != .local && (only == nil || $0.id == only) }
+    }
 
     var body: some View {
-        let answer = syncAnswer(state, progress)
+        // The worst off says whether the wifi may go; the drawing and the bars add them all.
+        let worst = behind(groups)
+        let state = worst?.state ?? ConnectionState()
+        let answer = syncAnswer(state, worst?.progress ?? SyncProgress())
+        let progress = totalProgress(groups)
+        let words = syncAnswerText(state, worst?.progress ?? SyncProgress(), size: fileSizeText)
         ScrollView {
             VStack(spacing: 14) {
-                Text(verbatim: syncAnswerText(state, progress, size: fileSizeText))
+                Text(verbatim: answer == .done ? words : worst.map { named($0, among: groups, words) } ?? words)
                     .appFont(.title, 22).foregroundStyle(Theme.onSun)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(16)
@@ -29,9 +37,12 @@ struct SyncScreen: View {
                 Journey(progress: progress, done: answer == .done)
                 direction("Subiendo", progress.up, progress.upFraction)
                 direction("Bajando", progress.down, progress.downFraction)
-                if let problem = state.problem, !progress.running {
-                    Text(problem.spanish).appFont(.body, 15).foregroundStyle(Theme.muted)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                ForEach(groups) { status in
+                    if let problem = status.state.problem, !status.progress.running {
+                        Text(verbatim: named(status, among: groups, problem.spanish(status.group.kind)))
+                            .appFont(.body, 15).foregroundStyle(Theme.muted)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
                 if answer != .done {
                     Text("Si desconectas a medias no se estropea nada: seguirá donde iba.")
@@ -39,7 +50,7 @@ struct SyncScreen: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Button {
-                    model.syncNow()
+                    model.syncNow(group: only)
                 } label: {
                     Text("Sincronizar ahora").frame(maxWidth: .infinity)
                 }
@@ -164,13 +175,22 @@ private struct Journey: View {
 
 /// The small notice above the trips, only while something is moving or waiting.
 struct SyncNotice: ViewModifier {
+    /// Inside a trip only its group is spoken of, and a trip without one says nothing.
+    var tripId: String?
     @Environment(AppModel.self) var model
     @State var open = false
+
+    private var status: GroupStatus? { model.status(ofTrip: tripId) }
+
+    private var text: String? {
+        if tripId == nil { return phoneNoticeText(model.groups) }
+        return status.flatMap { syncNoticeText($0.state, $0.progress) }
+    }
 
     func body(content: Content) -> some View {
         content
             .safeAreaInset(edge: .top, spacing: 0) {
-                if let text = syncNoticeText(model.sharing, model.progress) {
+                if let text {
                     Button {
                         open = true
                     } label: {
@@ -186,7 +206,7 @@ struct SyncNotice: ViewModifier {
             }
             .sheet(isPresented: $open) {
                 NavigationStack {
-                    SyncScreen()
+                    SyncScreen(only: status?.id)
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { open = false } }
                         }

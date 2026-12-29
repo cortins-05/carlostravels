@@ -10,10 +10,13 @@ struct ConnectionView: View {
         case server(Int)
     }
 
+    let groupId: String
+    /// What was connected turned out to be another group: its id.
+    let onOther: (String) -> Void
     @Environment(AppModel.self) var model
     @State var page: Page = .home
     /// The wizard left half done, to take it up again.
-    @AppStorage("connection.wizard") var saved = ""
+    @AppStorage var saved: String
     @State var tested: String?
     @State var testing = false
     @State var devices: [ServerDevice]?
@@ -23,7 +26,15 @@ struct ConnectionView: View {
     @State var downloading: String?
     @State var changeResult: String?
 
-    private var state: ConnectionState { model.sharing }
+    init(groupId: String, onOther: @escaping (String) -> Void) {
+        self.groupId = groupId
+        self.onOther = onOther
+        _saved = AppStorage(wrappedValue: "", "connection.wizard." + groupId)
+    }
+
+    private var state: ConnectionState { model.status(groupId)?.state ?? ConnectionState() }
+    private var kind: GroupKind { model.status(groupId)?.group.kind ?? .family }
+    private var connection: Connection { model.connection(groupId) }
 
     var body: some View {
         ScrollView {
@@ -34,9 +45,9 @@ struct ConnectionView: View {
                 case .choose: choose
                 case .change: change
                 case .drive(let step):
-                    DriveWizard(step: step, go: { show(.drive($0)) }, finished: { finish() })
+                    DriveWizard(groupId: groupId, step: step, go: { show(.drive($0)) }, finished: { finish($0) })
                 case .server(let step):
-                    ServerWizard(step: step, go: { show(.server($0)) }, finished: { finish() })
+                    ServerWizard(groupId: groupId, step: step, go: { show(.server($0)) }, finished: { finish($0) })
                 case .done: done
                 }
             }
@@ -73,9 +84,9 @@ struct ConnectionView: View {
         }
     }
 
-    private func finish() {
+    private func finish(_ connected: String) {
         saved = ""
-        page = .done
+        if connected == groupId { page = .done } else { onOther(connected) }
     }
 
     private var resume: Page? {
@@ -93,19 +104,19 @@ struct ConnectionView: View {
             Text(state.summary).appFont(.bold, 16).foregroundStyle(Theme.tealAccent)
             if state.syncing { ProgressView() }
             if let problem = state.problem {
-                Text(problem.spanish).appFont(.body, 15).foregroundStyle(Theme.berryAccent)
+                Text(problem.spanish(kind)).appFont(.body, 15).foregroundStyle(Theme.berryAccent)
             }
-            ForEach(state.details, id: \.self) { line in
+            ForEach(state.details(kind), id: \.self) { line in
                 Text(line).appFont(.body, 14).foregroundStyle(Theme.muted)
             }
             NavigationLink {
-                SyncScreen()
+                SyncScreen(only: groupId)
             } label: {
                 LinkRow(title: "Sincronización")
             }
             .buttonStyle(.pressable)
             Button {
-                model.syncNow()
+                model.syncNow(group: groupId)
             } label: {
                 Text("Sincronizar ahora").frame(maxWidth: .infinity)
             }
@@ -115,8 +126,8 @@ struct ConnectionView: View {
                 testing = true
                 tested = nil
                 Task {
-                    let problem = await model.connection.test()
-                    tested = problem?.spanish ?? "Todo correcto: se llega y este móvil tiene permiso."
+                    let problem = await connection.test()
+                    tested = problem?.spanish(kind) ?? "Todo correcto: se llega y este móvil tiene permiso."
                     testing = false
                 }
             } label: {
@@ -134,7 +145,7 @@ struct ConnectionView: View {
             Button {
                 changeResult = nil
                 page = .change
-                Task { missing = await model.connection.missingOriginals() }
+                Task { missing = await connection.missingOriginals() }
             } label: {
                 LinkRow(title: "Cambiar de sitio")
             }
@@ -146,7 +157,7 @@ struct ConnectionView: View {
         .confirmationDialog("Dejar de compartir en este móvil", isPresented: $stopping, titleVisibility: .visible) {
             Button("Dejar de compartir", role: .destructive) {
                 devices = nil
-                Task { await model.connection.disconnect() }
+                Task { await connection.disconnect() }
             }
         } message: {
             Text("Los viajes se quedan en este móvil y lo que ya está subido no se borra.")
@@ -155,7 +166,7 @@ struct ConnectionView: View {
 
     private var deviceCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            CardTitle("Móviles de la familia")
+            CardTitle("Móviles \(kind.ofThe)")
             if let devices {
                 ForEach(devices) { device in
                     HStack {
@@ -182,10 +193,10 @@ struct ConnectionView: View {
             Button("Quitar acceso", role: .destructive) {
                 Task {
                     do {
-                        try await model.connection.revoke(device.deviceId)
+                        try await connection.revoke(device.deviceId)
                         loadDevices()
                     } catch {
-                        tested = await model.connection.problem(of: error).spanish
+                        tested = await connection.problem(of: error).spanish(kind)
                     }
                 }
             }
@@ -202,9 +213,9 @@ struct ConnectionView: View {
     private func loadDevices() {
         Task {
             do {
-                devices = try await model.connection.devices()
+                devices = try await connection.devices()
             } catch {
-                tested = await model.connection.problem(of: error).spanish
+                tested = await connection.problem(of: error).spanish(kind)
             }
         }
     }
@@ -220,7 +231,7 @@ struct ConnectionView: View {
             current: state.kind == .local, action: nil)
         option(
             "Google Drive",
-            "En el Drive de una cuenta de Google de la familia. Se prepara una vez, con calma.",
+            "En el Drive de una cuenta de Google \(kind.ofThe). Se prepara una vez, con calma.",
             current: state.kind == .drive) { show(.drive(0)) }
         option(
             "Servidor propio",
@@ -282,7 +293,7 @@ struct ConnectionView: View {
         changeResult = nil
         Task {
             do {
-                let failed = try await model.connection.downloadOriginals { done, total in
+                let failed = try await connection.downloadOriginals { done, total in
                     Task { @MainActor in downloading = "Descargando \(done) de \(total)…" }
                 }
                 if failed > 0 {
@@ -291,9 +302,9 @@ struct ConnectionView: View {
                         : "No se han podido descargar \(failed) originales. Siguen en el sitio anterior."
                 }
             } catch {
-                changeResult = await model.connection.problem(of: error).spanish
+                changeResult = await connection.problem(of: error).spanish(kind)
             }
-            missing = await model.connection.missingOriginals()
+            missing = await connection.missingOriginals()
             downloading = nil
         }
     }

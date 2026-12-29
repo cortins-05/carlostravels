@@ -60,25 +60,25 @@ struct PhotoDetail: View {
                     }
                     if let saveResult { Text(saveResult) }
                     Text(original.bytes.formatted(.byteCount(style: .file))).foregroundStyle(Theme.muted)
-                } else if model.sharing.kind == .local {
-                    Text("El original está en el móvil que añadió la foto. Comparte los viajes en Conexión para poder traerlo.")
-                } else {
+                } else if let status = model.status(ofTrip: model.openTripId), status.state.kind != .local {
                     Button(fetching ? "Descargando…" : "Descargar original") {
                         fetching = true
                         fetchResult = nil
                         Task {
                             do {
-                                if try await !model.connection.fetchOriginal(photo.mediaId) {
+                                if try await !model.connection(status.id).fetchOriginal(photo.mediaId) {
                                     fetchResult = "Todavía no está subido: el móvil que hizo la foto aún no lo ha enviado."
                                 }
                             } catch {
-                                fetchResult = await model.connection.problem(of: error).spanish
+                                fetchResult = await model.connection(status.id).problem(of: error).spanish(status.group.kind)
                             }
                             fetching = false
                         }
                     }
                     .disabled(fetching)
                     if let fetchResult { Text(fetchResult) }
+                } else {
+                    Text("El original está en el móvil que añadió la foto. Comparte los viajes en Conexión para poder traerlo.")
                 }
             } else {
                 Text("Esta foto no tiene original guardado.")

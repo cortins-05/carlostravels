@@ -4,7 +4,8 @@ import CarlosStore
 import UIKit
 
 /// The design's example trip, for previews and CI screenshots. Not compiled in release builds.
-/// Launch arguments: `-sampleData -screen viajes|diario|mapa|gastos|recuerdo`.
+/// Launch arguments: `-sampleData -screen viajes|diario|mapa|gastos|recuerdo`, and `-groups`
+/// for a family and a group of friends, each with its trip.
 @MainActor
 enum SampleData {
     static func model() throws -> AppModel {
@@ -14,7 +15,20 @@ enum SampleData {
         let store = try Store()
         try store.saveProfile(Profile(name: "Ana", color: "#B01E52"))
         let tripId = newID()
-        try store.write(try changes(tripId: tripId, files: files))
+        var newTrip: (id: String, group: String)?
+        if ProcessInfo.processInfo.arguments.contains("-groups") {
+            let family = TravelGroup(id: newID(), name: "Casa")
+            let friends = TravelGroup(id: newID(), name: "Cuadrilla", kind: .friends)
+            try store.addGroup(family)
+            try store.addGroup(friends)
+            newTrip = (tripId, family.id)
+            let other = newID()
+            try store.write(
+                [.put(EntityType.trip, tripId: other, id: other, Trip(
+                    name: "Picos de Europa", startDate: "2026-07-03", endDate: "2026-07-06", baseCurrency: "EUR"))],
+                newTrip: (other, friends.id))
+        }
+        try store.write(try changes(tripId: tripId, files: files), newTrip: newTrip)
         let model = AppModel(store: store, files: files)
         let arguments = ProcessInfo.processInfo.arguments
         if let index = arguments.firstIndex(of: "-screen"), index + 1 < arguments.count,

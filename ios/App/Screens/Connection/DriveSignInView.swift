@@ -6,7 +6,9 @@ import SwiftUI
 /// The last step on every iPhone: the client ID if it is not known yet, Google's own sign-in page
 /// in the system browser and, when there is a doubt, which family's trips to join.
 struct DriveSignInView: View {
-    let onConnected: () -> Void
+    let groupId: String
+    /// The group that ended up connected: this one, or the one found in that account.
+    let onConnected: (String) -> Void
     @Environment(AppModel.self) var model
     @Environment(\.webAuthenticationSession) var web
     @State var typed = ""
@@ -15,11 +17,15 @@ struct DriveSignInView: View {
     @State var problem: Problem?
     @State var found: [Family]?
 
-    private var clientId: String? { model.sharing.iosClientId }
+    private var status: GroupStatus? { model.status(groupId) }
+    private var kind: GroupKind { status?.group.kind ?? .family }
+    private var connection: Connection { model.connection(groupId) }
+    private var clientId: String? { status?.state.iosClientId }
     private var trimmed: String { typed.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if kind == .friends { FriendsWarning() }
             if clientId == nil || editing {
                 clientField
             } else if let found {
@@ -41,7 +47,7 @@ struct DriveSignInView: View {
                 .appFont(.bold, 14).foregroundStyle(Theme.tealAccent).frame(minHeight: 44)
             }
             if let problem {
-                Text(problem.spanish).appFont(.body, 15).foregroundStyle(Theme.berryAccent)
+                Text(problem.spanish(kind)).appFont(.body, 15).foregroundStyle(Theme.berryAccent)
             }
         }
         .foregroundStyle(Theme.ink)
@@ -68,7 +74,7 @@ struct DriveSignInView: View {
                 let value = trimmed
                 editing = false
                 found = nil
-                Task { await model.connection.setClientId(value) }
+                Task { await connection.setClientId(value) }
             } label: {
                 Text("Guardar").frame(maxWidth: .infinity)
             }
@@ -80,13 +86,9 @@ struct DriveSignInView: View {
 
     @ViewBuilder
     private func pick(_ families: [Family]) -> some View {
-        let own = model.family
-        if families.isEmpty {
-            Text("Antes ponle nombre a tu familia en «Mi familia».").appFont(.body, 15)
-        } else {
-            Text("En este Drive ya hay viajes").appFont(.title, 19)
-            Text("¿A qué familia quieres unirte?").appFont(.body, 15)
-        }
+        let own = status?.group.family
+        Text("En este Drive ya hay viajes").appFont(.title, 19)
+        Text("¿A cuál quieres unirte?").appFont(.body, 15)
         ForEach(families, id: \.id) { family in
             Button {
                 connect(family)
@@ -96,7 +98,7 @@ struct DriveSignInView: View {
             .buttonStyle(ActionButtonStyle())
             .disabled(working)
         }
-        if let own, !families.isEmpty, !families.contains(where: { $0.id == own.id }) {
+        if let own, !families.contains(where: { $0.id == own.id }) {
             Button {
                 connect(own)
             } label: {
@@ -108,7 +110,7 @@ struct DriveSignInView: View {
         Button("Usar otra cuenta") {
             found = nil
             Task {
-                await model.connection.tokens.forget()
+                await connection.discardSignIn()
                 signIn()
             }
         }
@@ -122,12 +124,17 @@ struct DriveSignInView: View {
         Task {
             defer { working = false }
             do {
-                let request = OAuthRequest(clientId: clientId)
+                // A connected group only renews its own account.
+                let account = status?.state.kind == .drive ? status?.state.account : nil
+                let request = OAuthRequest(clientId: clientId, account: account)
                 let callback = try await web.authenticate(
                     using: request.url, callbackURLScheme: request.callbackScheme)
-                try await model.connection.tokens.finish(request, callback: callback)
-                let families = try await model.connection.driveFamilies()
-                if let own = model.family, families.isEmpty || families.map(\.id) == [own.id] {
+                try await connection.signIn(request, callback: callback)
+                // Those this phone is already in have their own page.
+                let families = try await connection.driveFamilies().filter { family in
+                    family.id == groupId || !model.groups.contains { $0.id == family.id }
+                }
+                if let own = status?.group.family, families.isEmpty || families.contains(where: { $0.id == own.id }) {
                     try await finish(own)
                 } else {
                     found = families
@@ -135,7 +142,7 @@ struct DriveSignInView: View {
             } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
                 // Closing the browser is not a failure.
             } catch {
-                problem = await model.connection.problem(of: error)
+                problem = await connection.problem(of: error)
             }
         }
     }
@@ -148,15 +155,15 @@ struct DriveSignInView: View {
             do {
                 try await finish(family)
             } catch {
-                problem = await model.connection.problem(of: error)
+                problem = await connection.problem(of: error)
             }
         }
     }
 
     private func finish(_ family: Family) async throws {
-        try await model.connection.connectDrive(family)
+        try await connection.connectDrive(family)
         model.reload()
-        model.syncNow()
-        onConnected()
+        model.syncNow(group: family.id)
+        onConnected(family.id)
     }
 }

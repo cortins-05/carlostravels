@@ -1,4 +1,5 @@
 import CarlosCore
+import CarlosStore
 import SwiftUI
 
 enum TripSheet: Identifiable {
@@ -37,7 +38,8 @@ struct TripView: View {
                 Theme.paper
             }
         }
-        .modifier(SyncNotice())
+        .safeAreaInset(edge: .top, spacing: 0) { TripGroupRow() }
+        .modifier(SyncNotice(tripId: model.openTripId))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -119,6 +121,35 @@ struct TripView: View {
         case .photo(let id): PhotoDetail(photoId: id).photoDestination(id, in: self.photos)
         case .ticket: TicketCapture()
         case .editTrip: TripFormView(editing: true)
+        }
+    }
+}
+
+/// Which group the open trip is of; for one that never had one, the way to give it one.
+private struct TripGroupRow: View {
+    @Environment(AppModel.self) var model
+    @State var choosing = false
+
+    var body: some View {
+        if !model.groups.isEmpty, let tripId = model.openTripId {
+            HStack {
+                Text(verbatim: model.status(ofTrip: tripId)?.group.name ?? "Sin grupo")
+                    .appFont(.hand, 20).foregroundStyle(Theme.muted)
+                Spacer()
+                if model.movableTrips.contains(tripId) {
+                    Button("Pasar a un grupo") { choosing = true }
+                        .appFont(.bold, 14).foregroundStyle(Theme.tealAccent).frame(minHeight: 44)
+                }
+            }
+            .padding(.horizontal, 20)
+            .background(Theme.paper)
+            .confirmationDialog("¿A qué grupo?", isPresented: $choosing, titleVisibility: .visible) {
+                ForEach(model.groups) { status in
+                    Button(status.group.name) { model.move(trip: tripId, to: status.id) }
+                }
+            } message: {
+                Text("Lo verá todo el grupo, con sus fotos. Solo se puede hacer una vez.")
+            }
         }
     }
 }

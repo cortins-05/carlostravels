@@ -32,22 +32,29 @@ final class ScreenshotTests: XCTestCase {
     @MainActor func testRecuerdoOscuro() { capture("recuerdo", waiting: 3, dark: true) }
     @MainActor func testDesgloseOscuro() { breakdown(dark: true) }
 
-    @MainActor func testViajesYFamilia() { family(dark: false) }
-    @MainActor func testViajesYFamiliaOscuro() { family(dark: true) }
+    @MainActor func testGrupos() { groups(dark: false) }
+    @MainActor func testGruposOscuro() { groups(dark: true) }
 
-    /// The list of trips and "Mi familia", top and bottom.
-    @MainActor private func family(dark: Bool) {
-        let app = launch("viajes", dark: dark)
+    /// The trips of two groups, "Grupos" and the page of one of them.
+    @MainActor private func groups(dark: Bool) {
+        let app = launch("viajes", dark: dark, extra: ["-groups"])
         let suffix = dark ? "-oscuro" : ""
-        let family = app.buttons["Mi familia"]
-        XCTAssertTrue(family.waitForExistence(timeout: 60), "no se abre la lista de viajes")
-        keep(app, "viajes" + suffix)
-        family.tap()
-        XCTAssertTrue(app.navigationBars["Mi familia"].waitForExistence(timeout: 10), "no se abre Mi familia")
-        keep(app, "familia" + suffix)
+        let groups = app.buttons["Grupos"]
+        XCTAssertTrue(groups.waitForExistence(timeout: 60), "no se abre la lista de viajes")
+        keep(app, "viajes-dos-grupos" + suffix)
+        groups.tap()
+        let friends = app.buttons["group-Cuadrilla"]
+        XCTAssertTrue(friends.waitForExistence(timeout: 10), "no se abre Grupos")
+        keep(app, "grupos" + suffix)
         app.swipeUp()
         app.swipeUp()
-        keep(app, "familia-movil" + suffix)
+        keep(app, "grupos-movil" + suffix)
+        app.swipeDown()
+        app.swipeDown()
+        for _ in 0..<3 where !friends.isHittable { app.swipeDown() }
+        friends.tap()
+        XCTAssertTrue(app.buttons["Invitar"].waitForExistence(timeout: 10), "no se abre el grupo")
+        keep(app, "grupo" + suffix)
     }
 
     /// Moves a photo to the next day and finds it there by turning the page.
