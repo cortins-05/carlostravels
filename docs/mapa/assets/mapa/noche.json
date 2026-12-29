@@ -1,0 +1,2172 @@
+{
+ "version": 8,
+ "name": "Cuaderno (noche)",
+ "sources": {
+  "openmaptiles": {
+   "type": "vector",
+   "url": "https://tiles.openfreemap.org/planet"
+  }
+ },
+ "glyphs": "asset://mapa/glifos/{fontstack}/{range}.pbf",
+ "transition": {
+  "duration": 0,
+  "delay": 0
+ },
+ "layers": [
+  {
+   "id": "background",
+   "type": "background",
+   "paint": {
+    "background-color": "#11241F"
+   }
+  },
+  {
+   "id": "urban",
+   "type": "fill",
+   "source": "openmaptiles",
+   "source-layer": "landuse",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "residential"
+    ],
+    true,
+    false
+   ],
+   "paint": {
+    "fill-color": "#152A25"
+   }
+  },
+  {
+   "id": "wood",
+   "type": "fill",
+   "source": "openmaptiles",
+   "source-layer": "landcover",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "wood"
+    ],
+    true,
+    false
+   ],
+   "paint": {
+    "fill-color": "#17342A",
+    "fill-opacity": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     7,
+     0.45,
+     12,
+     0.85
+    ]
+   }
+  },
+  {
+   "id": "wood-edge",
+   "type": "line",
+   "source": "openmaptiles",
+   "source-layer": "landcover",
+   "minzoom": 12,
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "wood"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "line-join": "round",
+    "line-cap": "round"
+   },
+   "paint": {
+    "line-color": "#17342A",
+    "line-width": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     8,
+     1.5,
+     14,
+     5
+    ],
+    "line-blur": 0.5
+   }
+  },
+  {
+   "id": "grass",
+   "type": "fill",
+   "source": "openmaptiles",
+   "source-layer": "landcover",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "grass",
+     "wetland"
+    ],
+    true,
+    false
+   ],
+   "paint": {
+    "fill-color": "#153027",
+    "fill-opacity": 0.8
+   }
+  },
+  {
+   "id": "sand",
+   "type": "fill",
+   "source": "openmaptiles",
+   "source-layer": "landcover",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "sand"
+    ],
+    true,
+    false
+   ],
+   "paint": {
+    "fill-color": "#2B3326"
+   }
+  },
+  {
+   "id": "ice",
+   "type": "fill",
+   "source": "openmaptiles",
+   "source-layer": "landcover",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "ice"
+    ],
+    true,
+    false
+   ],
+   "paint": {
+    "fill-color": "#33504A"
+   }
+  },
+  {
+   "id": "park",
+   "type": "fill",
+   "source": "openmaptiles",
+   "source-layer": "park",
+   "minzoom": 6,
+   "paint": {
+    "fill-color": "#1A3B2D",
+    "fill-opacity": 0.6
+   }
+  },
+  {
+   "id": "green",
+   "type": "fill",
+   "source": "openmaptiles",
+   "source-layer": "landuse",
+   "minzoom": 12,
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "cemetery",
+     "pitch",
+     "stadium"
+    ],
+    true,
+    false
+   ],
+   "paint": {
+    "fill-color": "#1A3B2D"
+   }
+  },
+  {
+   "id": "park-edge",
+   "type": "line",
+   "source": "openmaptiles",
+   "source-layer": "park",
+   "minzoom": 12,
+   "layout": {
+    "line-join": "round",
+    "line-cap": "round"
+   },
+   "paint": {
+    "line-color": "#1A3B2D",
+    "line-width": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     8,
+     1.5,
+     14,
+     5
+    ],
+    "line-blur": 0.5
+   }
+  },
+  {
+   "id": "water",
+   "type": "fill",
+   "source": "openmaptiles",
+   "source-layer": "water",
+   "filter": [
+    "!=",
+    [
+     "get",
+     "brunnel"
+    ],
+    "tunnel"
+   ],
+   "paint": {
+    "fill-color": "#0F2E47"
+   }
+  },
+  {
+   "id": "shore",
+   "type": "line",
+   "source": "openmaptiles",
+   "source-layer": "water",
+   "minzoom": 3,
+   "filter": [
+    "!=",
+    [
+     "get",
+     "brunnel"
+    ],
+    "tunnel"
+   ],
+   "layout": {
+    "line-join": "round",
+    "line-cap": "round"
+   },
+   "paint": {
+    "line-color": "#1A4361",
+    "line-width": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     3,
+     0.8,
+     8,
+     2,
+     14,
+     4
+    ],
+    "line-blur": 1
+   }
+  },
+  {
+   "id": "river",
+   "type": "line",
+   "source": "openmaptiles",
+   "source-layer": "waterway",
+   "minzoom": 8,
+   "filter": [
+    "!=",
+    [
+     "get",
+     "brunnel"
+    ],
+    "tunnel"
+   ],
+   "layout": {
+    "line-join": "round",
+    "line-cap": "round"
+   },
+   "paint": {
+    "line-color": "#0F2E47",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.3
+     ],
+     [
+      "zoom"
+     ],
+     8,
+     0.8,
+     14,
+     3.5,
+     18,
+     10
+    ]
+   }
+  },
+  {
+   "id": "building",
+   "type": "fill",
+   "source": "openmaptiles",
+   "source-layer": "building",
+   "minzoom": 15,
+   "paint": {
+    "fill-color": "#213B34",
+    "fill-opacity": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     15,
+     0,
+     16.5,
+     0.6
+    ]
+   }
+  },
+  {
+   "id": "ferry",
+   "type": "line",
+   "source": "openmaptiles",
+   "source-layer": "transportation",
+   "minzoom": 7,
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "ferry"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#3E7391",
+    "line-width": 1.2,
+    "line-opacity": 0.7,
+    "line-dasharray": [
+     3,
+     4
+    ]
+   }
+  },
+  {
+   "id": "border-region",
+   "type": "line",
+   "source": "openmaptiles",
+   "source-layer": "boundary",
+   "minzoom": 5,
+   "filter": [
+    "all",
+    [
+     "==",
+     [
+      "get",
+      "admin_level"
+     ],
+     4
+    ],
+    [
+     "!=",
+     [
+      "get",
+      "maritime"
+     ],
+     1
+    ]
+   ],
+   "layout": {
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#4D6B62",
+    "line-width": 0.8,
+    "line-dasharray": [
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "id": "border",
+   "type": "line",
+   "source": "openmaptiles",
+   "source-layer": "boundary",
+   "filter": [
+    "all",
+    [
+     "==",
+     [
+      "get",
+      "admin_level"
+     ],
+     2
+    ],
+    [
+     "!=",
+     [
+      "get",
+      "maritime"
+     ],
+     1
+    ]
+   ],
+   "layout": {
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#86A69C",
+    "line-width": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     1,
+     0.6,
+     6,
+     1.4,
+     12,
+     2.2
+    ],
+    "line-dasharray": [
+     4,
+     2
+    ]
+   }
+  },
+  {
+   "id": "casing-minor",
+   "type": "line",
+   "source": "openmaptiles",
+   "source-layer": "transportation",
+   "minzoom": 13.5,
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "minor",
+     "service",
+     "track"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "line-join": "round",
+    "line-cap": "round"
+   },
+   "paint": {
+    "line-color": "#0A1815",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.4
+     ],
+     [
+      "zoom"
+     ],
+     12,
+     2.2,
+     14,
+     4.0,
+     16,
+     8.6,
+     18,
+     16.6
+    ],
+    "line-opacity": [
+     "match",
+     [
+      "get",
+      "brunnel"
+     ],
+     "tunnel",
+     0.45,
+     1
+    ]
+   }
+  },
+  {
+   "id": "casing-local",
+   "type": "line",
+   "source": "openmaptiles",
+   "source-layer": "transportation",
+   "minzoom": 12.5,
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "secondary",
+     "tertiary"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "line-join": "round",
+    "line-cap": "round"
+   },
+   "paint": {
+    "line-color": "#0A1815",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.4
+     ],
+     [
+      "zoom"
+     ],
+     5,
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      "motorway",
+      2.3,
+      [
+       "trunk",
+       "primary"
+      ],
+      2.1,
+      1.9000000000000001
+     ],
+     9,
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      "motorway",
+      3.4000000000000004,
+      [
+       "trunk",
+       "primary"
+      ],
+      3.0,
+      2.4000000000000004
+     ],
+     12,
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      "motorway",
+      5.2,
+      [
+       "trunk",
+       "primary"
+      ],
+      4.6,
+      3.6
+     ],
+     14,
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      "motorway",
+      8.1,
+      [
+       "trunk",
+       "primary"
+      ],
+      7.1,
+      5.800000000000001
+     ],
+     18,
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      "motorway",
+      25.6,
+      [
+       "trunk",
+       "primary"
+      ],
+      23.6,
+      19.6
+     ]
+    ],
+    "line-opacity": [
+     "match",
+     [
+      "get",
+      "brunnel"
+     ],
+     "tunnel",
+     0.45,
+     1
+    ]
+   }
+  },
+  {
+   "id": "casing-main",
+   "type": "line",
+   "source": "openmaptiles",
+   "source-layer": "transportation",
+   "minzoom": 11,
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "motorway",
+     "trunk",
+     "primary"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "line-join": "round",
+    "line-cap": "round"
+   },
+   "paint": {
+    "line-color": "#0A1815",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.4
+     ],
+     [
+      "zoom"
+     ],
+     5,
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      "motorway",
+      2.3,
+      [
+       "trunk",
+       "primary"
+      ],
+      2.1,
+      1.9000000000000001
+     ],
+     9,
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      "motorway",
+      3.4000000000000004,
+      [
+       "trunk",
+       "primary"
+      ],
+      3.0,
+      2.4000000000000004
+     ],
+     12,
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      "motorway",
+      5.2,
+      [
+       "trunk",
+       "primary"
+      ],
+      4.6,
+      3.6
+     ],
+     14,
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      "motorway",
+      8.1,
+      [
+       "trunk",
+       "primary"
+      ],
+      7.1,
+      5.800000000000001
+     ],
+     18,
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      "motorway",
+      25.6,
+      [
+       "trunk",
+       "primary"
+      ],
+      23.6,
+      19.6
+     ]
+    ],
+    "line-opacity": [
+     "match",
+     [
+      "get",
+      "brunnel"
+     ],
+     "tunnel",
+     0.45,
+     1
+    ]
+   }
+  },
+  {
+   "id": "path",
+   "type": "line",
+   "source": "openmaptiles",
+   "source-layer": "transportation",
+   "minzoom": 14,
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "path"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#47645B",
+    "line-width": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     14,
+     1,
+     18,
+     3
+    ],
+    "line-dasharray": [
+     2,
+     1.5
+    ]
+   }
+  },
+  {
+   "id": "road-minor",
+   "type": "line",
+   "source": "openmaptiles",
+   "source-layer": "transportation",
+   "minzoom": 12,
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "minor",
+     "service",
+     "track"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "line-join": "round",
+    "line-cap": "round"
+   },
+   "paint": {
+    "line-color": "#47645B",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.4
+     ],
+     [
+      "zoom"
+     ],
+     12,
+     0.6,
+     14,
+     2.4,
+     16,
+     7,
+     18,
+     15
+    ],
+    "line-opacity": [
+     "match",
+     [
+      "get",
+      "brunnel"
+     ],
+     "tunnel",
+     0.45,
+     1
+    ]
+   }
+  },
+  {
+   "id": "road-local",
+   "type": "line",
+   "source": "openmaptiles",
+   "source-layer": "transportation",
+   "minzoom": 10.5,
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "secondary",
+     "tertiary"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "line-join": "round",
+    "line-cap": "round"
+   },
+   "paint": {
+    "line-color": "#6E8C83",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.4
+     ],
+     [
+      "zoom"
+     ],
+     5,
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      "motorway",
+      0.7,
+      [
+       "trunk",
+       "primary"
+      ],
+      0.5,
+      0.3
+     ],
+     9,
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      "motorway",
+      1.8,
+      [
+       "trunk",
+       "primary"
+      ],
+      1.4,
+      0.8
+     ],
+     12,
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      "motorway",
+      3.6,
+      [
+       "trunk",
+       "primary"
+      ],
+      3.0,
+      2.0
+     ],
+     14,
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      "motorway",
+      6.5,
+      [
+       "trunk",
+       "primary"
+      ],
+      5.5,
+      4.2
+     ],
+     18,
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      "motorway",
+      24,
+      [
+       "trunk",
+       "primary"
+      ],
+      22,
+      18
+     ]
+    ],
+    "line-opacity": [
+     "match",
+     [
+      "get",
+      "brunnel"
+     ],
+     "tunnel",
+     0.45,
+     1
+    ]
+   }
+  },
+  {
+   "id": "road-main",
+   "type": "line",
+   "source": "openmaptiles",
+   "source-layer": "transportation",
+   "minzoom": 5,
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "motorway",
+     "trunk",
+     "primary"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "line-join": "round",
+    "line-cap": "round"
+   },
+   "paint": {
+    "line-color": "#6E8C83",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.4
+     ],
+     [
+      "zoom"
+     ],
+     5,
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      "motorway",
+      0.7,
+      [
+       "trunk",
+       "primary"
+      ],
+      0.5,
+      0.3
+     ],
+     9,
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      "motorway",
+      1.8,
+      [
+       "trunk",
+       "primary"
+      ],
+      1.4,
+      0.8
+     ],
+     12,
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      "motorway",
+      3.6,
+      [
+       "trunk",
+       "primary"
+      ],
+      3.0,
+      2.0
+     ],
+     14,
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      "motorway",
+      6.5,
+      [
+       "trunk",
+       "primary"
+      ],
+      5.5,
+      4.2
+     ],
+     18,
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      "motorway",
+      24,
+      [
+       "trunk",
+       "primary"
+      ],
+      22,
+      18
+     ]
+    ],
+    "line-opacity": [
+     "match",
+     [
+      "get",
+      "brunnel"
+     ],
+     "tunnel",
+     0.45,
+     1
+    ]
+   }
+  },
+  {
+   "id": "rail",
+   "type": "line",
+   "source": "openmaptiles",
+   "source-layer": "transportation",
+   "minzoom": 10,
+   "filter": [
+    "all",
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "rail",
+      "transit"
+     ],
+     true,
+     false
+    ],
+    [
+     "!=",
+     [
+      "get",
+      "brunnel"
+     ],
+     "tunnel"
+    ]
+   ],
+   "layout": {
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#6F8F86",
+    "line-width": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     0.8,
+     16,
+     2
+    ],
+    "line-dasharray": [
+     4,
+     3
+    ]
+   }
+  },
+  {
+   "id": "street-name",
+   "type": "symbol",
+   "source": "openmaptiles",
+   "source-layer": "transportation_name",
+   "minzoom": 14,
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:es"
+     ],
+     [
+      "get",
+      "name:latin"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "NunitoSans-Bold"
+    ],
+    "text-size": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     14,
+     11,
+     18,
+     15
+    ],
+    "text-max-width": 8,
+    "symbol-placement": "line",
+    "symbol-spacing": 320
+   },
+   "paint": {
+    "text-color": "#B9CFC8",
+    "text-halo-color": "#0F1F1C",
+    "text-halo-width": 1.6,
+    "text-halo-blur": 0.4
+   }
+  },
+  {
+   "id": "peak-name",
+   "type": "symbol",
+   "source": "openmaptiles",
+   "source-layer": "mountain_peak",
+   "minzoom": 10,
+   "filter": [
+    "has",
+    "name"
+   ],
+   "layout": {
+    "text-field": [
+     "case",
+     [
+      "has",
+      "ele"
+     ],
+     [
+      "concat",
+      [
+       "coalesce",
+       [
+        "get",
+        "name:es"
+       ],
+       [
+        "get",
+        "name:latin"
+       ],
+       [
+        "get",
+        "name"
+       ]
+      ],
+      "\n",
+      [
+       "to-string",
+       [
+        "get",
+        "ele"
+       ]
+      ],
+      " m"
+     ],
+     [
+      "coalesce",
+      [
+       "get",
+       "name:es"
+      ],
+      [
+       "get",
+       "name:latin"
+      ],
+      [
+       "get",
+       "name"
+      ]
+     ]
+    ],
+    "text-font": [
+     "NunitoSans-Bold"
+    ],
+    "text-size": 11,
+    "text-max-width": 8
+   },
+   "paint": {
+    "text-color": "#B9CFC8",
+    "text-halo-color": "#0F1F1C",
+    "text-halo-width": 1.6,
+    "text-halo-blur": 0.4
+   }
+  },
+  {
+   "id": "river-name",
+   "type": "symbol",
+   "source": "openmaptiles",
+   "source-layer": "waterway",
+   "minzoom": 11,
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:es"
+     ],
+     [
+      "get",
+      "name:latin"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Caveat-SemiBold"
+    ],
+    "text-size": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     11,
+     15,
+     16,
+     20
+    ],
+    "text-max-width": 8,
+    "symbol-placement": "line",
+    "symbol-spacing": 350
+   },
+   "paint": {
+    "text-color": "#A9D4E6",
+    "text-halo-color": "#0F2E47",
+    "text-halo-width": 1.6,
+    "text-halo-blur": 0.4
+   }
+  },
+  {
+   "id": "water-line-name",
+   "type": "symbol",
+   "source": "openmaptiles",
+   "source-layer": "water_name",
+   "filter": [
+    "==",
+    [
+     "geometry-type"
+    ],
+    "LineString"
+   ],
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:es"
+     ],
+     [
+      "get",
+      "name:latin"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Caveat-SemiBold"
+    ],
+    "text-size": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     3,
+     15,
+     14,
+     21
+    ],
+    "text-max-width": 8,
+    "symbol-placement": "line",
+    "symbol-spacing": 400
+   },
+   "paint": {
+    "text-color": "#A9D4E6",
+    "text-halo-color": "#0F2E47",
+    "text-halo-width": 1.6,
+    "text-halo-blur": 0.4
+   }
+  },
+  {
+   "id": "water-name",
+   "type": "symbol",
+   "source": "openmaptiles",
+   "source-layer": "water_name",
+   "filter": [
+    "all",
+    [
+     "!=",
+     [
+      "geometry-type"
+     ],
+     "LineString"
+    ],
+    [
+     "!=",
+     [
+      "get",
+      "class"
+     ],
+     "lake"
+    ]
+   ],
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:es"
+     ],
+     [
+      "get",
+      "name:latin"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Caveat-SemiBold"
+    ],
+    "text-size": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     1,
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      "ocean",
+      17,
+      14
+     ],
+     8,
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      "ocean",
+      24,
+      18
+     ],
+     14,
+     [
+      "match",
+      [
+       "get",
+       "class"
+      ],
+      "ocean",
+      26,
+      21
+     ]
+    ],
+    "text-max-width": 8,
+    "text-letter-spacing": 0.04
+   },
+   "paint": {
+    "text-color": "#A9D4E6",
+    "text-halo-color": "#0F2E47",
+    "text-halo-width": 1.6,
+    "text-halo-blur": 0.4
+   }
+  },
+  {
+   "id": "lake-name",
+   "type": "symbol",
+   "source": "openmaptiles",
+   "source-layer": "water_name",
+   "maxzoom": 13,
+   "filter": [
+    "all",
+    [
+     "!=",
+     [
+      "geometry-type"
+     ],
+     "LineString"
+    ],
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "lake"
+     ],
+     true,
+     false
+    ]
+   ],
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:es"
+     ],
+     [
+      "get",
+      "name:latin"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Caveat-SemiBold"
+    ],
+    "text-size": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     6,
+     15,
+     13,
+     19
+    ],
+    "text-max-width": 8
+   },
+   "paint": {
+    "text-color": "#A9D4E6",
+    "text-halo-color": "#0F2E47",
+    "text-halo-width": 1.6,
+    "text-halo-blur": 0.4
+   }
+  },
+  {
+   "id": "island-name",
+   "type": "symbol",
+   "source": "openmaptiles",
+   "source-layer": "place",
+   "minzoom": 6,
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "island"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:es"
+     ],
+     [
+      "get",
+      "name:latin"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Caveat-SemiBold"
+    ],
+    "text-size": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     6,
+     14,
+     14,
+     21
+    ],
+    "text-max-width": 8
+   },
+   "paint": {
+    "text-color": "#B9CFC8",
+    "text-halo-color": "#0F1F1C",
+    "text-halo-width": 1.6,
+    "text-halo-blur": 0.4
+   }
+  },
+  {
+   "id": "village-name",
+   "type": "symbol",
+   "source": "openmaptiles",
+   "source-layer": "place",
+   "minzoom": 10,
+   "maxzoom": 17,
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "village",
+     "hamlet"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:es"
+     ],
+     [
+      "get",
+      "name:latin"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "NunitoSans-Bold"
+    ],
+    "text-size": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     11,
+     16,
+     15
+    ],
+    "text-max-width": 8
+   },
+   "paint": {
+    "text-color": "#B9CFC8",
+    "text-halo-color": "#0F1F1C",
+    "text-halo-width": 1.6,
+    "text-halo-blur": 0.4
+   }
+  },
+  {
+   "id": "quarter-name",
+   "type": "symbol",
+   "source": "openmaptiles",
+   "source-layer": "place",
+   "minzoom": 12,
+   "maxzoom": 17,
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "suburb",
+     "quarter",
+     "neighbourhood"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:es"
+     ],
+     [
+      "get",
+      "name:latin"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "NunitoSans-Bold"
+    ],
+    "text-size": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     12,
+     10.5,
+     16,
+     14
+    ],
+    "text-max-width": 8,
+    "text-letter-spacing": 0.08,
+    "text-transform": "uppercase"
+   },
+   "paint": {
+    "text-color": "#B9CFC8",
+    "text-halo-color": "#0F1F1C",
+    "text-halo-width": 1.6,
+    "text-halo-blur": 0.4
+   }
+  },
+  {
+   "id": "town-name",
+   "type": "symbol",
+   "source": "openmaptiles",
+   "source-layer": "place",
+   "minzoom": 8,
+   "maxzoom": 16,
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "town"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:es"
+     ],
+     [
+      "get",
+      "name:latin"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Bricolage-ExtraBold"
+    ],
+    "text-size": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     8,
+     12,
+     14,
+     18
+    ],
+    "text-max-width": 8,
+    "symbol-sort-key": [
+     "get",
+     "rank"
+    ],
+    "text-variable-anchor": [
+     "center",
+     "top",
+     "bottom",
+     "left",
+     "right"
+    ],
+    "text-radial-offset": 2.3,
+    "text-justify": "auto"
+   },
+   "paint": {
+    "text-color": "#EAF2EE",
+    "text-halo-color": "#0F1F1C",
+    "text-halo-width": 1.6,
+    "text-halo-blur": 0.4
+   }
+  },
+  {
+   "id": "city-name",
+   "type": "symbol",
+   "source": "openmaptiles",
+   "source-layer": "place",
+   "minzoom": 5,
+   "maxzoom": 15,
+   "filter": [
+    "all",
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "city"
+     ],
+     true,
+     false
+    ],
+    [
+     ">",
+     [
+      "get",
+      "rank"
+     ],
+     5
+    ]
+   ],
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:es"
+     ],
+     [
+      "get",
+      "name:latin"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Bricolage-ExtraBold"
+    ],
+    "text-size": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     5,
+     11,
+     9,
+     13,
+     14,
+     18
+    ],
+    "text-max-width": 8,
+    "symbol-sort-key": [
+     "get",
+     "rank"
+    ],
+    "text-variable-anchor": [
+     "center",
+     "top",
+     "bottom",
+     "left",
+     "right"
+    ],
+    "text-radial-offset": 2.3,
+    "text-justify": "auto"
+   },
+   "paint": {
+    "text-color": "#EAF2EE",
+    "text-halo-color": "#0F1F1C",
+    "text-halo-width": 1.6,
+    "text-halo-blur": 0.4
+   }
+  },
+  {
+   "id": "major-city-name",
+   "type": "symbol",
+   "source": "openmaptiles",
+   "source-layer": "place",
+   "minzoom": 2,
+   "maxzoom": 15,
+   "filter": [
+    "all",
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "city"
+     ],
+     true,
+     false
+    ],
+    [
+     "<=",
+     [
+      "get",
+      "rank"
+     ],
+     5
+    ]
+   ],
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:es"
+     ],
+     [
+      "get",
+      "name:latin"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Bricolage-ExtraBold"
+    ],
+    "text-size": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     3,
+     12.5,
+     8,
+     [
+      "step",
+      [
+       "get",
+       "rank"
+      ],
+      21,
+      4,
+      17
+     ],
+     13,
+     [
+      "step",
+      [
+       "get",
+       "rank"
+      ],
+      27,
+      4,
+      23
+     ]
+    ],
+    "text-max-width": 8,
+    "symbol-sort-key": [
+     "get",
+     "rank"
+    ],
+    "text-transform": "uppercase",
+    "text-variable-anchor": [
+     "center",
+     "top",
+     "bottom",
+     "left",
+     "right"
+    ],
+    "text-radial-offset": 2.3,
+    "text-justify": "auto"
+   },
+   "paint": {
+    "text-color": "#EAF2EE",
+    "text-halo-color": "#0F1F1C",
+    "text-halo-width": 1.6,
+    "text-halo-blur": 0.4
+   }
+  },
+  {
+   "id": "state-name",
+   "type": "symbol",
+   "source": "openmaptiles",
+   "source-layer": "place",
+   "minzoom": 5,
+   "maxzoom": 8,
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "state",
+     "province"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:es"
+     ],
+     [
+      "get",
+      "name:latin"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "NunitoSans-Bold"
+    ],
+    "text-size": 11,
+    "text-max-width": 8,
+    "text-letter-spacing": 0.1,
+    "text-transform": "uppercase"
+   },
+   "paint": {
+    "text-color": "#B9CFC8",
+    "text-halo-color": "#0F1F1C",
+    "text-halo-width": 1.6,
+    "text-halo-blur": 0.4
+   }
+  },
+  {
+   "id": "country-name",
+   "type": "symbol",
+   "source": "openmaptiles",
+   "source-layer": "place",
+   "maxzoom": 8,
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "country"
+    ],
+    true,
+    false
+   ],
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:es"
+     ],
+     [
+      "get",
+      "name:latin"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "NunitoSans-Bold"
+    ],
+    "text-size": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     1,
+     [
+      "step",
+      [
+       "get",
+       "rank"
+      ],
+      11.5,
+      3,
+      10
+     ],
+     6,
+     [
+      "step",
+      [
+       "get",
+       "rank"
+      ],
+      18,
+      3,
+      15
+     ]
+    ],
+    "text-max-width": 8,
+    "symbol-sort-key": [
+     "get",
+     "rank"
+    ],
+    "text-letter-spacing": 0.14,
+    "text-transform": "uppercase"
+   },
+   "paint": {
+    "text-color": "#EAF2EE",
+    "text-halo-color": "#0F1F1C",
+    "text-halo-width": 1.6,
+    "text-halo-blur": 0.4
+   }
+  }
+ ]
+}
