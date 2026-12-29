@@ -56,22 +56,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import com.cortins.carlostravels.domain.Member
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -83,8 +82,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cortins.carlostravels.R
 import com.cortins.carlostravels.domain.Dates
+import com.cortins.carlostravels.domain.Member
 import com.cortins.carlostravels.ui.motion.pressable
 import com.cortins.carlostravels.ui.theme.Palette
+import com.cortins.carlostravels.ui.theme.Theme
 import com.cortins.carlostravels.ui.theme.Type
 import java.time.Instant
 import java.time.LocalDate
@@ -103,13 +104,13 @@ fun ScreenTitle(
     Row(modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 14.dp, bottom = 10.dp)) {
         Column(Modifier.weight(1f)) {
             Text(
-                title, style = Type.heading(size), color = Palette.Ink,
+                title, style = Type.heading(size), color = Theme.colors.ink,
                 maxLines = maxLines, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { heading() },
             )
             if (subtitle != null) {
                 Text(
-                    subtitle, style = Type.small.copy(fontSize = Type.bold.fontSize * 0.9f), color = Palette.Muted,
+                    subtitle, style = Type.small.copy(fontSize = Type.bold.fontSize * 0.9f), color = Theme.colors.muted,
                     maxLines = maxLines, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -119,7 +120,7 @@ fun ScreenTitle(
 }
 
 @Composable
-fun IconAction(icon: ImageVector, description: String, onClick: () -> Unit, tint: Color = Palette.Teal) {
+fun IconAction(icon: ImageVector, description: String, onClick: () -> Unit, tint: Color = Theme.colors.tealAccent) {
     IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) { Icon(icon, description, tint = tint) }
 }
 
@@ -129,8 +130,8 @@ fun PrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    color: Color = Palette.Berry,
-    contentColor: Color = Palette.White,
+    color: Color = Theme.colors.berry,
+    contentColor: Color = Theme.colors.onFill,
     enabled: Boolean = true,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -156,8 +157,8 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
         onClick = onClick,
         interactionSource = interaction,
         modifier = modifier.pressable(interaction).heightIn(min = 48.dp),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.Teal),
-        border = BorderStroke(2.dp, Palette.Teal),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Theme.colors.tealAccent),
+        border = BorderStroke(2.dp, Theme.colors.tealAccent),
     ) {
         if (icon != null) {
             Icon(icon, null, Modifier.size(20.dp))
@@ -184,7 +185,7 @@ fun Polaroid(
     Box(modifier.rotate(rotation)) {
         Column(
             Modifier.shadow(6.dp, RectangleShape)
-                .background(Palette.White)
+                .background(Theme.colors.photoFrame)
                 .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
                 .padding(start = 7.dp, end = 7.dp, top = 7.dp, bottom = 2.dp),
         ) {
@@ -192,7 +193,7 @@ fun Polaroid(
             Text(
                 caption,
                 style = Type.hand(captionSize),
-                color = Palette.Ink,
+                color = Theme.colors.onPhotoFrame,
                 maxLines = 2,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
@@ -201,7 +202,7 @@ fun Polaroid(
         if (taped) {
             Box(
                 Modifier.align(Alignment.TopCenter).offset(y = (-9).dp).graphicsLayer { alpha = tapeAlpha() }.rotate(-4f)
-                    .size(64.dp, 19.dp).background(Palette.Sun.copy(alpha = 0.9f)),
+                    .size(64.dp, 19.dp).background(Theme.colors.sun.copy(alpha = 0.9f)),
             )
         }
     }
@@ -213,8 +214,8 @@ fun EmptyState(title: String, text: String, modifier: Modifier = Modifier) {
         modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(title, style = Type.heading(22), color = Palette.Ink, textAlign = TextAlign.Center)
-        Text(text, style = Type.body, color = Palette.Muted, textAlign = TextAlign.Center)
+        Text(title, style = Type.heading(22), color = Theme.colors.ink, textAlign = TextAlign.Center)
+        Text(text, style = Type.body, color = Theme.colors.muted, textAlign = TextAlign.Center)
     }
 }
 
@@ -229,7 +230,7 @@ fun EditorScreen(
 ) {
     var confirming by rememberSaveable { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxSize().background(Palette.Paper)
+        Modifier.fillMaxSize().background(Theme.colors.paper)
             .windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -240,7 +241,7 @@ fun EditorScreen(
                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics { heading() },
             )
             if (onDelete != null) {
-                IconAction(AppIcons.Trash, stringResource(R.string.delete), { confirming = true }, Palette.Berry)
+                IconAction(AppIcons.Trash, stringResource(R.string.delete), { confirming = true }, Theme.colors.berryAccent)
             }
         }
         Column(
@@ -326,7 +327,7 @@ fun <T> Chips(
     leading: (@Composable (T) -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxWidth()) {
-        Text(label, style = Type.small, color = Palette.Muted)
+        Text(label, style = Type.small, color = Theme.colors.muted)
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -338,14 +339,27 @@ fun <T> Chips(
                     label = { Text(text(option), style = Type.small) },
                     leadingIcon = leading?.let { { it(option) } },
                     modifier = Modifier.heightIn(min = 48.dp),
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Palette.Teal,
-                        selectedLabelColor = Palette.White,
-                    ),
+                    colors = chipColors(),
+                    border = chipBorder(selected(option)),
                 )
             }
         }
     }
+}
+
+/** A chosen chip is filled with teal. */
+@Composable
+fun chipColors() = FilterChipDefaults.filterChipColors(
+    selectedContainerColor = Theme.colors.teal,
+    selectedLabelColor = Theme.colors.onFill,
+)
+
+/** By day, Material's own hairline; by night a border that can be seen, light around the chosen one. */
+@Composable
+fun chipBorder(selected: Boolean) = if (Theme.colors.dark) {
+    BorderStroke(1.dp, if (selected) Theme.colors.selectedRing else Theme.colors.controlBorder)
+} else {
+    FilterChipDefaults.filterChipBorder(enabled = true, selected = selected)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -366,7 +380,15 @@ fun ColorPicker(selected: String, onSelect: (String) -> Unit) {
             ) {
                 Box(
                     Modifier.size(40.dp).background(Palette.parse(hex), CircleShape)
-                        .border(if (hex == selected) 4.dp else 0.dp, if (hex == selected) Palette.Sun else Color.Transparent, CircleShape),
+                        .border(
+                            if (hex == selected) 4.dp else 1.dp,
+                            when {
+                                hex == selected -> Theme.colors.sun
+                                Theme.colors.dark -> Theme.colors.memberRing
+                                else -> Color.Transparent
+                            },
+                            CircleShape,
+                        ),
                 )
             }
         }
@@ -382,10 +404,16 @@ fun DateField(label: String, day: String, onChange: (String) -> Unit, modifier: 
         onClick = { open = true },
         modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
         shape = RoundedCornerShape(6.dp),
+        // By night Material's hairline cannot be seen on the page.
+        border = if (Theme.colors.dark) {
+            BorderStroke(1.dp, Theme.colors.controlBorder)
+        } else {
+            ButtonDefaults.outlinedButtonBorder(enabled = true)
+        },
     ) {
         Column(Modifier.fillMaxWidth()) {
-            Text(label, style = Type.small, color = Palette.Muted)
-            Text(Dates.full(day), style = Type.bold, color = Palette.Ink)
+            Text(label, style = Type.small, color = Theme.colors.muted)
+            Text(Dates.full(day), style = Type.bold, color = Theme.colors.ink)
         }
     }
     if (open) {
@@ -435,8 +463,8 @@ fun Modifier.atMostShare(share: Float): Modifier = layout { measurable, constrai
 @Composable
 fun MemberDot(member: Member?, size: Dp = 22.dp) {
     Box(
-        Modifier.size(size).background(member?.let { Palette.parse(it.color) } ?: Palette.Muted, CircleShape)
-            .border(1.dp, Palette.White, CircleShape).clearAndSetSemantics {},
+        Modifier.size(size).background(member?.let { Palette.parse(it.color) } ?: Theme.colors.run { if (dark) teal else muted }, CircleShape)
+            .border(1.dp, Theme.colors.memberRing, CircleShape).clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
         val initial = member?.name?.trim().orEmpty()
@@ -444,18 +472,33 @@ fun MemberDot(member: Member?, size: Dp = 22.dp) {
         val letter = with(LocalDensity.current) { (size * 0.55f).toSp() }
         Text(
             if (initial.isEmpty()) "?" else initial.substring(0, initial.offsetByCodePoints(0, 1)).uppercase(),
-            style = Type.small.copy(fontSize = letter, lineHeight = letter), color = Palette.White,
+            style = Type.small.copy(fontSize = letter, lineHeight = letter), color = Theme.colors.onFill,
         )
     }
 }
 
 /** The dotted rule between the lines of a paper ticket. */
-fun Modifier.dottedLineBelow(): Modifier = drawBehind {
+fun Modifier.dottedLineBelow(color: Color): Modifier = drawBehind {
     drawLine(
-        Palette.Dotted,
+        color,
         Offset(0f, size.height),
         Offset(size.width, size.height),
         strokeWidth = 1.5.dp.toPx(),
         pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 3.dp.toPx())),
     )
+}
+
+/** A sheet of paper with a title, like the bill. */
+@Composable
+fun PaperCard(title: Int, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier.fillMaxWidth().shadow(6.dp, RectangleShape).background(Theme.colors.card)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Text(
+            stringResource(title), style = Type.heading(19),
+            modifier = Modifier.padding(bottom = 4.dp).semantics { heading() },
+        )
+        content()
+    }
 }

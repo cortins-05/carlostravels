@@ -1,8 +1,6 @@
 package com.cortins.carlostravels.ui.edit
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.runtime.remember
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -12,9 +10,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -37,7 +37,7 @@ import com.cortins.carlostravels.ui.components.SecondaryButton
 import com.cortins.carlostravels.ui.components.discardGuard
 import com.cortins.carlostravels.ui.motion.Motion
 import com.cortins.carlostravels.ui.motion.rememberProgress
-import com.cortins.carlostravels.ui.theme.Palette
+import com.cortins.carlostravels.ui.theme.Theme
 import com.cortins.carlostravels.ui.theme.Type
 
 /** Where the values of the form came from, to tell the person how much to trust them. */
@@ -210,7 +210,10 @@ fun ExpenseEditor(
             else -> null
         }
         if (notice != null) {
-            Text(stringResource(notice), style = Type.bold, modifier = Modifier.fillMaxWidth().background(Palette.Sun).padding(12.dp))
+            Text(
+                stringResource(notice), style = Type.bold, color = Theme.colors.onSun,
+                modifier = Modifier.fillMaxWidth().background(Theme.colors.sun).padding(12.dp),
+            )
         }
         initial.receiptMediaId?.let {
             MediaImage(
@@ -281,11 +284,11 @@ fun ExpenseEditor(
             },
         )
         if (selected.isEmpty()) {
-            Text(stringResource(R.string.participants_required), style = Type.small, color = Palette.Berry)
+            Text(stringResource(R.string.participants_required), style = Type.small, color = Theme.colors.berryAccent)
         }
         DateField(stringResource(R.string.day), day, { touch("day"); day = it }, Modifier.field(2))
         if (!linesValid) {
-            Text(stringResource(R.string.lines_incomplete), style = Type.small, color = Palette.Berry)
+            Text(stringResource(R.string.lines_incomplete), style = Type.small, color = Theme.colors.berryAccent)
         }
         PrimaryButton(
             stringResource(R.string.save),

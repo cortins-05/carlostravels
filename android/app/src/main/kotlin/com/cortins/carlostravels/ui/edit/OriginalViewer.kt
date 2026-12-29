@@ -24,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -34,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import com.cortins.carlostravels.R
 import com.cortins.carlostravels.ui.components.AppIcons
 import com.cortins.carlostravels.ui.components.IconAction
+import com.cortins.carlostravels.ui.theme.DarkBackdrop
+import com.cortins.carlostravels.ui.theme.Theme
 import com.cortins.carlostravels.ui.theme.Type
 import java.io.File
 import java.io.IOException
@@ -54,6 +55,8 @@ private sealed interface Decoded {
 @Composable
 fun OriginalViewer(file: File, pixelBudget: Double = PIXEL_BUDGET, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
+    DarkBackdrop(navigation = true)
+    val colors = Theme.colors
     val decoded by produceState<Decoded>(Decoded.Loading, file.path) {
         value = withContext(Dispatchers.IO) {
             try {
@@ -76,12 +79,12 @@ fun OriginalViewer(file: File, pixelBudget: Double = PIXEL_BUDGET, onClose: () -
     }
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
-    Box(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.safeDrawing)) {
+    Box(Modifier.fillMaxSize().background(colors.viewer).windowInsetsPadding(WindowInsets.safeDrawing)) {
         when (val current = decoded) {
-            Decoded.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+            Decoded.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = colors.onViewer)
             Decoded.Failed -> Text(
                 stringResource(R.string.original_unreadable),
-                style = Type.bold, color = Color.White, modifier = Modifier.align(Alignment.Center),
+                style = Type.bold, color = colors.onViewer, modifier = Modifier.align(Alignment.Center),
             )
             is Decoded.Ready -> Image(
                 current.image,
@@ -107,11 +110,11 @@ fun OriginalViewer(file: File, pixelBudget: Double = PIXEL_BUDGET, onClose: () -
         if ((decoded as? Decoded.Ready)?.reduced == true) {
             Text(
                 stringResource(R.string.original_scaled_down),
-                style = Type.small, color = Color.White,
+                style = Type.small, color = colors.onViewer,
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .background(Color.Black.copy(alpha = 0.7f)).padding(12.dp),
+                    .background(colors.viewer.copy(alpha = 0.7f)).padding(12.dp),
             )
         }
-        IconAction(AppIcons.Close, stringResource(R.string.close), onClose, Color.White)
+        IconAction(AppIcons.Close, stringResource(R.string.close), onClose, colors.onViewer)
     }
 }

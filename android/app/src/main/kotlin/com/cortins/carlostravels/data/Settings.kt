@@ -15,6 +15,17 @@ data class UnsavedTicket(val tripId: String, val day: String, val path: String)
 /** A camera shot that reached neither the trip nor the gallery, waiting to be tried again. */
 data class UnsavedPhoto(val tripId: String, val authorId: String, val day: String, val path: String)
 
+/** Light, dark, or whatever the phone is in. */
+enum class ThemeMode {
+    AUTO, LIGHT, DARK;
+
+    fun isDark(systemDark: Boolean) = when (this) {
+        AUTO -> systemDark
+        LIGHT -> false
+        DARK -> true
+    }
+}
+
 /** Things that belong to this installation and are never synchronised. */
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -46,6 +57,17 @@ class Settings(context: Context) {
     fun saveFamily(family: Family) {
         prefs.edit { putString(FAMILY_ID, family.id).putString(FAMILY_NAME, family.name) }
         familyFlow.value = family
+    }
+
+    private val themeFlow = MutableStateFlow(
+        ThemeMode.entries.firstOrNull { it.name == prefs.getString(THEME, null) } ?: ThemeMode.AUTO,
+    )
+    val themeMode: StateFlow<ThemeMode> = themeFlow
+
+    fun setThemeMode(mode: ThemeMode) {
+        // Written at once: the next launch must open in it.
+        prefs.edit(commit = true) { putString(THEME, mode.name) }
+        themeFlow.value = mode
     }
 
     private val damagedFlow = MutableStateFlow(prefs.getBoolean(DAMAGED, false))
@@ -105,6 +127,7 @@ class Settings(context: Context) {
 
     private companion object {
         const val DEVICE = "deviceId"
+        const val THEME = "themeMode"
         const val NAME = "name"
         const val COLOR = "color"
         const val FAMILY_ID = "familyId"

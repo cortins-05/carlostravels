@@ -27,6 +27,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -98,35 +99,35 @@ class EdgeCaseScreensTest {
     @Config(sdk = [36], qualifiers = "w411dp-h380dp-xhdpi")
     fun `the first screens and the family fit half a screen`() = firstVisit("media-pantalla")
 
-    private fun light(file: File, x: Float, y: Float): Boolean {
+    private fun dark(file: File, x: Float, y: Float): Boolean {
         val image = BitmapFactory.decodeFile(file.path)
         val pixel = image.getPixel((image.width * x).toInt(), (image.height * y).toInt())
-        val light = listOf(pixel shr 16 and 0xff, pixel shr 8 and 0xff, pixel and 0xff).all { it > 0xC0 }
+        val dark = listOf(pixel shr 16 and 0xff, pixel shr 8 and 0xff, pixel and 0xff).all { it < 0x60 }
         image.recycle()
-        return light
+        return dark
     }
 
     @Test
     @Config(sdk = [36], qualifiers = "w390dp-h844dp-night-xhdpi")
-    fun `a phone in dark mode shows the app as it was drawn, bars and dialogs included`() {
+    fun `a phone in dark mode gets the dark notebook, bars and dialogs included`() {
         firstVisit("oscuro", "Ana")
         val window = compose.activity.window
         val bars = WindowCompat.getInsetsController(window, window.decorView)
-        // Dark icons over the light paper, not white ones that would vanish.
-        assertTrue(bars.isAppearanceLightStatusBars)
-        assertTrue(bars.isAppearanceLightNavigationBars)
-        assertTrue(light(shot("oscuro-fondo"), 0.02f, 0.5f))
+        // White icons over the dark paper, not dark ones that would vanish.
+        assertFalse(bars.isAppearanceLightStatusBars)
+        assertFalse(bars.isAppearanceLightNavigationBars)
+        assertTrue(dark(shot("oscuro-fondo"), 0.02f, 0.5f))
 
         compose.onNodeWithContentDescription("Cerrar").performClick()
         await("Nuevo viaje")
         tap("Nuevo viaje")
         type("Nombre del viaje", "Lisboa")
-        assertTrue(light(shot("oscuro-formulario"), 0.02f, 0.5f))
+        assertTrue(dark(shot("oscuro-formulario"), 0.02f, 0.5f))
         compose.onNodeWithContentDescription("Cerrar").performClick()
         await("¿Descartar los cambios?")
         val dialog = shot("oscuro-dialogo", compose.onNode(isDialog()))
         // The card of the dialog, over the dimmed screen.
-        assertTrue(light(dialog, 0.5f, 0.5f))
+        assertTrue(dark(dialog, 0.5f, 0.5f))
     }
 
     @Test

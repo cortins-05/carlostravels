@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,12 +53,15 @@ import com.cortins.carlostravels.ui.components.Field
 import com.cortins.carlostravels.ui.components.MemberDot
 import com.cortins.carlostravels.ui.components.SecondaryButton
 import com.cortins.carlostravels.ui.components.atMostShare
+import com.cortins.carlostravels.ui.components.chipBorder
+import com.cortins.carlostravels.ui.components.chipColors
 import com.cortins.carlostravels.ui.components.dottedLineBelow
 import com.cortins.carlostravels.ui.motion.Motion
 import com.cortins.carlostravels.ui.motion.rememberProgress
 import com.cortins.carlostravels.ui.motion.touchCompletes
-import com.cortins.carlostravels.ui.theme.Palette
+import com.cortins.carlostravels.ui.theme.OnSun
 import com.cortins.carlostravels.ui.theme.Tabular
+import com.cortins.carlostravels.ui.theme.Theme
 import com.cortins.carlostravels.ui.theme.Type
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -157,12 +159,13 @@ fun LinesSection(
             Modifier.fillMaxWidth(),
         )
         if (looking && lines.isEmpty()) {
-            Text(stringResource(R.string.lines_looking), style = Type.hand(20), color = Palette.Muted)
+            Text(stringResource(R.string.lines_looking), style = Type.hand(20), color = Theme.colors.muted)
         }
         if (!shown && toReview > 0) {
             Text(
                 pluralStringResource(R.plurals.lines_doubtful, toReview, toReview),
-                style = Type.small, modifier = Modifier.background(Palette.Sun).padding(horizontal = 8.dp, vertical = 4.dp),
+                style = Type.small, color = Theme.colors.onSun,
+                modifier = Modifier.background(Theme.colors.sun).padding(horizontal = 8.dp, vertical = 4.dp),
             )
         }
         if (shown) Paper(state, lines, onChange, currency, totalMinor, participants, ::doubtful)
@@ -197,13 +200,13 @@ private fun Paper(
     Column(Modifier.fillMaxWidth().touchCompletes(progress)) {
         Box(Modifier.fillMaxWidth().padding(top = 8.dp)) {
             Column(
-                Modifier.fillMaxWidth().shadow(6.dp, RectangleShape).background(Palette.White)
+                Modifier.fillMaxWidth().shadow(6.dp, RectangleShape).background(Theme.colors.card)
                     .padding(horizontal = 14.dp, vertical = 14.dp),
             ) {
                 Text(stringResource(R.string.lines_title), style = Type.heading(19), modifier = Modifier.semantics { heading() })
                 Text(
                     stringResource(if (lines.isEmpty()) R.string.lines_empty else R.string.lines_help),
-                    style = Type.small, color = Palette.Muted,
+                    style = Type.small, color = Theme.colors.muted,
                 )
                 lines.forEachIndexed { index, line ->
                     key(line.id) {
@@ -233,7 +236,7 @@ private fun Paper(
             // The same tape that holds the photos of the diary.
             Box(
                 Modifier.align(Alignment.TopCenter).offset(y = (-9).dp).rotate(-3f).size(72.dp, 19.dp)
-                    .background(Palette.Sun.copy(alpha = 0.9f)),
+                    .background(Theme.colors.sun.copy(alpha = 0.9f)),
             )
         }
         if (totalMinor != null && participants.isNotEmpty() && lines.any { !it.isEmpty }) {
@@ -259,7 +262,7 @@ private fun Line(
     val who = line.sharedBy(participants)
     val people = state.members.filter { it.id in who }
     val amount = line.amountMinor(currency)
-    Column(modifier.fillMaxWidth().dottedLineBelow()) {
+    Column(modifier.fillMaxWidth().dottedLineBelow(Theme.colors.dotted)) {
         Column(
             Modifier.fillMaxWidth().heightIn(min = 56.dp)
                 .clickable(
@@ -299,12 +302,13 @@ private fun Line(
                     people.forEach { MemberDot(it.value) }
                 }
                 line.category?.let {
-                    Text(stringResource(categoryLabel(it)), style = Type.small, color = Palette.Muted)
+                    Text(stringResource(categoryLabel(it)), style = Type.small, color = Theme.colors.muted)
                 }
                 if (doubtful) {
                     Text(
                         stringResource(R.string.line_review), style = Type.small,
-                        modifier = Modifier.background(Palette.Sun).padding(horizontal = 6.dp),
+                        color = Theme.colors.onSun,
+                        modifier = Modifier.background(Theme.colors.sun).padding(horizontal = 6.dp),
                     )
                 }
             }
@@ -312,7 +316,7 @@ private fun Line(
         if (open) {
             Column(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.line_who), style = Type.small, color = Palette.Muted)
+                    Text(stringResource(R.string.line_who), style = Type.small, color = Theme.colors.muted)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -330,10 +334,8 @@ private fun Line(
                                 label = { Text(member.value.name, style = Type.small) },
                                 leadingIcon = { MemberDot(member.value) },
                                 modifier = Modifier.heightIn(min = 48.dp),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = Palette.Teal,
-                                    selectedLabelColor = Palette.White,
-                                ),
+                                colors = chipColors(),
+                                border = chipBorder(member.id in who),
                             )
                         }
                     }
@@ -350,10 +352,8 @@ private fun Line(
                     onClick = { onChange(line.copy(discount = !line.discount)) },
                     label = { Text(stringResource(R.string.line_discount), style = Type.small) },
                     modifier = Modifier.heightIn(min = 48.dp),
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Palette.Teal,
-                        selectedLabelColor = Palette.White,
-                    ),
+                    colors = chipColors(),
+                    border = chipBorder(line.discount),
                 )
                 Field(
                     line.quantity, { onChange(line.copy(quantity = it.take(12))) },
@@ -400,7 +400,7 @@ private fun Sums(
             )
             Text(
                 stringResource(if (difference < 0) R.string.lines_over else R.string.lines_unitemized_help),
-                style = Type.small, color = Palette.Muted,
+                style = Type.small, color = Theme.colors.muted,
             )
         }
         Amount(stringResource(R.string.lines_total), Money.format(totalMinor, currency), Type.heading(20))
@@ -423,26 +423,28 @@ private fun Shares(
     )
     if (!Breakdown.applies(expense)) return
     val shares = Breakdown.shares(expense, totalMinor)
-    Column(
-        Modifier.fillMaxWidth().padding(top = 12.dp).rotate(-0.4f).background(Palette.Sun).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(stringResource(R.string.lines_shares), style = Type.heading(19), modifier = Modifier.semantics { heading() })
-        FlowRow(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+    OnSun {
+        Column(
+            Modifier.fillMaxWidth().padding(top = 12.dp).rotate(-0.4f).background(Theme.colors.sun).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            state.members.filter { it.id in participants }.forEach { member ->
-                Row(
-                    Modifier.semantics(mergeDescendants = true) {},
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    MemberDot(member.value)
-                    Column {
-                        Text(member.value.name, style = Type.small)
-                        Text(Money.formatNumber(shares[member.id] ?: 0L, currency), style = Type.bold.merge(Tabular))
+            Text(stringResource(R.string.lines_shares), style = Type.heading(19), modifier = Modifier.semantics { heading() })
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                state.members.filter { it.id in participants }.forEach { member ->
+                    Row(
+                        Modifier.semantics(mergeDescendants = true) {},
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        MemberDot(member.value)
+                        Column {
+                            Text(member.value.name, style = Type.small)
+                            Text(Money.formatNumber(shares[member.id] ?: 0L, currency), style = Type.bold.merge(Tabular))
+                        }
                     }
                 }
             }

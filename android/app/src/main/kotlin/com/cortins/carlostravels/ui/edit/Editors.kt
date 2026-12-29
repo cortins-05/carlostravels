@@ -31,7 +31,7 @@ import com.cortins.carlostravels.ui.map.GeoPoint
 import com.cortins.carlostravels.ui.map.LocationPicker
 import com.cortins.carlostravels.ui.map.coordinates
 import com.cortins.carlostravels.ui.openInMaps
-import com.cortins.carlostravels.ui.theme.Palette
+import com.cortins.carlostravels.ui.theme.Theme
 import com.cortins.carlostravels.ui.theme.Type
 
 @Composable
@@ -95,7 +95,7 @@ fun PlaceEditor(
         Field(name, { name = it.take(80) }, stringResource(R.string.place_name))
         Text(
             if (point == null) stringResource(R.string.location_missing) else stringResource(R.string.location_set, position),
-            style = Type.small, color = Palette.Muted,
+            style = Type.small, color = Theme.colors.muted,
         )
         SecondaryButton(
             stringResource(if (point == null) R.string.pick_on_map else R.string.change_on_map),
@@ -171,7 +171,7 @@ fun PhotoEditor(
         )
         Text(
             "$author · ${Dates.full(initial.day)} · ${Dates.time(initial.takenAt)}",
-            style = Type.small, color = Palette.Muted,
+            style = Type.small, color = Theme.colors.muted,
         )
         when (original) {
             OriginalState.PRESENT -> {
@@ -181,20 +181,20 @@ fun PhotoEditor(
                     val size = android.text.format.Formatter.formatShortFileSize(context, it.bytes)
                     Text(
                         stringResource(R.string.original_info, "${it.ext.uppercase()} · $size"),
-                        style = Type.small, color = Palette.Muted,
+                        style = Type.small, color = Theme.colors.muted,
                     )
                 }
             }
-            OriginalState.MISSING -> Text(stringResource(R.string.original_missing), style = Type.small, color = Palette.Muted)
-            OriginalState.NONE -> Text(stringResource(R.string.original_none), style = Type.small, color = Palette.Muted)
+            OriginalState.MISSING -> Text(stringResource(R.string.original_missing), style = Type.small, color = Theme.colors.muted)
+            OriginalState.NONE -> Text(stringResource(R.string.original_none), style = Type.small, color = Theme.colors.muted)
         }
         Field(caption, { caption = it.take(120) }, stringResource(R.string.caption), capitalization = KeyboardCapitalization.Sentences)
         DateField(stringResource(R.string.day), day, { day = it })
         if (point == null) {
-            Text(stringResource(R.string.no_location), style = Type.small, color = Palette.Muted)
+            Text(stringResource(R.string.no_location), style = Type.small, color = Theme.colors.muted)
             SecondaryButton(stringResource(R.string.add_location), { picking = true }, icon = AppIcons.Pin)
         } else {
-            Text(stringResource(R.string.location_set, position), style = Type.small, color = Palette.Muted)
+            Text(stringResource(R.string.location_set, position), style = Type.small, color = Theme.colors.muted)
             SecondaryButton(stringResource(R.string.change_on_map), { picking = true }, icon = AppIcons.Pin)
             SecondaryButton(stringResource(R.string.open_in_maps), { openInMaps(context, point.lat, point.lng) })
             SecondaryButton(stringResource(R.string.remove_location), { position = "" })

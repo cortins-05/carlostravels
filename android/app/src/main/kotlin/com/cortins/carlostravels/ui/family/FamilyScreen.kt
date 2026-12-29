@@ -2,8 +2,6 @@ package com.cortins.carlostravels.ui.family
 
 import android.content.ClipboardManager
 import androidx.activity.compose.BackHandler
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,8 +21,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,11 +38,14 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.cortins.carlostravels.R
+import com.cortins.carlostravels.data.ThemeMode
 import com.cortins.carlostravels.domain.Family
 import com.cortins.carlostravels.domain.Invitation
 import com.cortins.carlostravels.ui.components.AppIcons
+import com.cortins.carlostravels.ui.components.Chips
 import com.cortins.carlostravels.ui.components.Field
 import com.cortins.carlostravels.ui.components.IconAction
+import com.cortins.carlostravels.ui.components.PaperCard
 import com.cortins.carlostravels.ui.components.PrimaryButton
 import com.cortins.carlostravels.ui.components.SecondaryButton
 import com.cortins.carlostravels.ui.motion.Entrance
@@ -51,7 +54,7 @@ import com.cortins.carlostravels.ui.motion.Motion
 import com.cortins.carlostravels.ui.motion.entering
 import com.cortins.carlostravels.ui.motion.entrance
 import com.cortins.carlostravels.ui.motion.rememberPlay
-import com.cortins.carlostravels.ui.theme.Palette
+import com.cortins.carlostravels.ui.theme.Theme
 import com.cortins.carlostravels.ui.theme.Type
 
 class FamilyActions(
@@ -75,10 +78,13 @@ fun FamilyScreen(
     invitation: String?,
     hasTrips: Boolean,
     actions: FamilyActions,
+    themeMode: ThemeMode = ThemeMode.AUTO,
+    onThemeMode: (ThemeMode) -> Unit = {},
+    version: String = "",
 ) {
     BackHandler(onBack = if (invitation != null) actions.dismiss else actions.close)
     Column(
-        Modifier.fillMaxSize().background(Palette.Paper)
+        Modifier.fillMaxSize().background(Theme.colors.paper)
             .windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -97,25 +103,30 @@ fun FamilyScreen(
             if (invitation != null) {
                 Question(family, invitation, hasTrips, actions)
             } else {
-                Home(family, actions)
+                SectionTitle(R.string.section_family)
+                OurFamily(family, actions)
+                SectionTitle(R.string.section_phone)
+                Appearance(themeMode, onThemeMode)
+                WhereTheDataIs()
+                About(version)
             }
         }
     }
 }
 
 @Composable
-private fun Home(family: Family?, actions: FamilyActions) {
+private fun OurFamily(family: Family?, actions: FamilyActions) {
     var inviting by rememberSaveable { mutableStateOf(false) }
     var pasting by rememberSaveable { mutableStateOf(false) }
 
     Text(
         stringResource(R.string.family_not_shared),
-        style = Type.bold,
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Palette.Sun).padding(14.dp),
+        style = Type.bold, color = Theme.colors.onSun,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Theme.colors.sun).padding(14.dp),
     )
     if (family == null) {
         var name by rememberSaveable { mutableStateOf("") }
-        Text(stringResource(R.string.family_intro), style = Type.body, color = Palette.Muted)
+        Text(stringResource(R.string.family_intro), style = Type.body, color = Theme.colors.muted)
         Field(
             name,
             { if (it.codePointCount(0, it.length) <= Invitation.MAX_NAME_POINTS) name = it },
@@ -140,7 +151,7 @@ private fun Home(family: Family?, actions: FamilyActions) {
                 link, stringResource(R.string.family_qr, family.name),
                 Modifier.entering(appear, Entrance.CARD).widthIn(max = 360.dp).fillMaxWidth(),
             )
-            Text(stringResource(R.string.family_invite_help), style = Type.body, color = Palette.Muted)
+            Text(stringResource(R.string.family_invite_help), style = Type.body, color = Theme.colors.muted)
             PrimaryButton(
                 stringResource(R.string.family_share),
                 onClick = { actions.share(link) },
@@ -237,8 +248,8 @@ private fun Question(family: Family?, invitation: String, hasTrips: Boolean, act
             )
             if (family != null) Text(stringResource(R.string.join_current, family.name), style = Type.body)
             if (family != null || hasTrips) Text(stringResource(R.string.join_shared), style = Type.body)
-            Text(stringResource(R.string.join_not_a_key), style = Type.body, color = Palette.Muted)
-            Text(stringResource(R.string.family_not_shared), style = Type.body, color = Palette.Muted)
+            Text(stringResource(R.string.join_not_a_key), style = Type.body, color = Theme.colors.muted)
+            Text(stringResource(R.string.family_not_shared), style = Type.body, color = Theme.colors.muted)
             PrimaryButton(
                 stringResource(R.string.join_confirm),
                 onClick = { actions.join(result.family) },
@@ -247,4 +258,51 @@ private fun Question(family: Family?, invitation: String, hasTrips: Boolean, act
             SecondaryButton(stringResource(R.string.cancel), actions.dismiss, Modifier.fillMaxWidth())
         }
     }
+}
+
+@Composable
+private fun SectionTitle(title: Int) {
+    Text(
+        stringResource(title),
+        style = Type.heading(24),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).semantics { heading() },
+    )
+}
+
+/** Light, dark or as the phone is: a choice of this phone, never shared. */
+@Composable
+private fun Appearance(mode: ThemeMode, onMode: (ThemeMode) -> Unit) {
+    PaperCard(R.string.appearance) {
+        Chips(
+            stringResource(R.string.theme), ThemeMode.entries,
+            selected = { it == mode },
+            text = {
+                stringResource(
+                    when (it) {
+                        ThemeMode.AUTO -> R.string.theme_auto
+                        ThemeMode.LIGHT -> R.string.theme_light
+                        ThemeMode.DARK -> R.string.theme_dark
+                    },
+                )
+            },
+            onClick = onMode,
+        )
+    }
+}
+
+@Composable
+private fun WhereTheDataIs() {
+    PaperCard(R.string.where_data) {
+        Text(stringResource(R.string.data_only_here), style = Type.body)
+    }
+}
+
+@Composable
+private fun About(version: String) {
+    PaperCard(R.string.attributions) {
+        Text(stringResource(R.string.map_attribution), style = Type.body)
+        Text(stringResource(R.string.attribution_map_library), style = Type.body)
+        Text(stringResource(R.string.attribution_fonts), style = Type.body)
+    }
+    Text(stringResource(R.string.app_version, version), style = Type.small, color = Theme.colors.muted)
 }

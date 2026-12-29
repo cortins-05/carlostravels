@@ -1,17 +1,13 @@
 package com.cortins.carlostravels.ui.trip
 
 import android.content.ActivityNotFoundException
-import android.os.SystemClock
 import android.net.Uri
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import kotlinx.coroutines.delay
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.foundation.border
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,8 +36,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -82,11 +81,6 @@ import com.cortins.carlostravels.ui.map.GeoPoint
 import com.cortins.carlostravels.ui.map.MapScreen
 import com.cortins.carlostravels.ui.memory.GalleryScreen
 import com.cortins.carlostravels.ui.memory.MemoryScreen
-import com.cortins.carlostravels.ui.theme.Palette
-import com.cortins.carlostravels.ui.theme.Type
-import com.cortins.carlostravels.ui.trips.MemberDraft
-import com.cortins.carlostravels.ui.trips.TripDraft
-import com.cortins.carlostravels.ui.trips.TripFormScreen
 import com.cortins.carlostravels.ui.motion.Entrance
 import com.cortins.carlostravels.ui.motion.FreshItems
 import com.cortins.carlostravels.ui.motion.LocalFresh
@@ -94,9 +88,15 @@ import com.cortins.carlostravels.ui.motion.LocalReducedMotion
 import com.cortins.carlostravels.ui.motion.Motion
 import com.cortins.carlostravels.ui.motion.entering
 import com.cortins.carlostravels.ui.motion.rememberPlay
+import com.cortins.carlostravels.ui.theme.Theme
+import com.cortins.carlostravels.ui.theme.Type
+import com.cortins.carlostravels.ui.trips.MemberDraft
+import com.cortins.carlostravels.ui.trips.TripDraft
+import com.cortins.carlostravels.ui.trips.TripFormScreen
 import java.io.File
 import java.io.FileInputStream
 import java.time.LocalDate
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -139,7 +139,7 @@ fun TripRoute(
     if (state == null) {
         // Loading, or deleted.
         if (loaded != null) LaunchedEffect(tripId) { onLeave() }
-        Box(Modifier.fillMaxSize().background(Palette.Paper))
+        Box(Modifier.fillMaxSize().background(Theme.colors.paper))
         return
     }
     val reader by container.reader.collectAsStateWithLifecycle()
@@ -279,8 +279,8 @@ fun TripRoute(
             if (progress != null) {
                 Text(
                     stringResource(R.string.importing, progress.first, progress.second),
-                    style = Type.bold, color = Palette.White,
-                    modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().background(Palette.Teal).padding(10.dp),
+                    style = Type.bold, color = Theme.colors.onFill,
+                    modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().background(Theme.colors.teal).padding(10.dp),
                 )
             }
         }
@@ -326,7 +326,7 @@ private fun SheetOption(icon: ImageVector, text: String, onClick: () -> Unit) {
             .padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = Palette.Teal)
+        Icon(icon, null, tint = Theme.colors.tealAccent)
         Spacer(Modifier.width(16.dp))
         Text(text, style = Type.bold)
     }
@@ -549,8 +549,8 @@ private fun DoneStamp(modifier: Modifier) {
     }
     Text(
         stringResource(R.string.done_stamp),
-        style = Type.heading(40), color = Palette.Berry,
+        style = Type.heading(40), color = Theme.colors.berryAccent,
         modifier = modifier.entering(progress, Entrance.STAMP).graphicsLayer { rotationZ = -8f }
-            .background(Palette.White).border(4.dp, Palette.Berry).padding(horizontal = 24.dp, vertical = 8.dp),
+            .background(Theme.colors.card).border(4.dp, Theme.colors.berryAccent).padding(horizontal = 24.dp, vertical = 8.dp),
     )
 }

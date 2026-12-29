@@ -1,12 +1,10 @@
 package com.cortins.carlostravels.ui.expenses
 
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.foundation.layout.height
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +17,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -47,6 +47,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cortins.carlostravels.R
+import com.cortins.carlostravels.domain.Category
 import com.cortins.carlostravels.domain.Dates
 import com.cortins.carlostravels.domain.Ledger
 import com.cortins.carlostravels.domain.Money
@@ -56,21 +57,22 @@ import com.cortins.carlostravels.receipts.ModelStatus
 import com.cortins.carlostravels.ui.components.AppIcons
 import com.cortins.carlostravels.ui.components.EmptyState
 import com.cortins.carlostravels.ui.components.MediaImage
+import com.cortins.carlostravels.ui.components.MemberDot
+import com.cortins.carlostravels.ui.components.PaperCard
 import com.cortins.carlostravels.ui.components.PrimaryButton
 import com.cortins.carlostravels.ui.components.ScreenTitle
 import com.cortins.carlostravels.ui.components.SecondaryButton
 import com.cortins.carlostravels.ui.components.atMostShare
-import com.cortins.carlostravels.ui.components.MemberDot
 import com.cortins.carlostravels.ui.components.dottedLineBelow
 import com.cortins.carlostravels.ui.edit.categoryLabel
-import com.cortins.carlostravels.ui.theme.Tabular
-import com.cortins.carlostravels.domain.Category
 import com.cortins.carlostravels.ui.motion.CountingAmount
 import com.cortins.carlostravels.ui.motion.Entrance
 import com.cortins.carlostravels.ui.motion.LocalReducedMotion
 import com.cortins.carlostravels.ui.motion.Motion
 import com.cortins.carlostravels.ui.motion.entrance
-import com.cortins.carlostravels.ui.theme.Palette
+import com.cortins.carlostravels.ui.theme.OnSun
+import com.cortins.carlostravels.ui.theme.Tabular
+import com.cortins.carlostravels.ui.theme.Theme
 import com.cortins.carlostravels.ui.theme.Type
 
 data class ReaderUi(
@@ -118,8 +120,8 @@ fun ExpensesScreen(state: TripState, reader: ReaderUi, actions: ExpensesActions,
                 item(key = "duplicates") {
                     Text(
                         stringResource(R.string.duplicate_warning),
-                        style = Type.bold, color = Palette.White,
-                        modifier = Modifier.fillMaxWidth().background(Palette.Berry, RoundedCornerShape(8.dp)).padding(12.dp),
+                        style = Type.bold, color = Theme.colors.onFill,
+                        modifier = Modifier.fillMaxWidth().background(Theme.colors.berry, RoundedCornerShape(8.dp)).padding(12.dp),
                     )
                 }
             }
@@ -130,24 +132,26 @@ fun ExpensesScreen(state: TripState, reader: ReaderUi, actions: ExpensesActions,
             } else {
                 item(key = "bill") { Bill(state, ::name, actions.openExpense) }
                 item(key = "settle") {
-                    Column(
-                        Modifier.fillMaxWidth().rotate(-0.4f).background(Palette.Sun).padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            stringResource(R.string.settle_title),
-                            style = Type.heading(19),
-                            modifier = Modifier.semantics { heading() },
-                        )
-                        if (totals.transfers.isEmpty()) Text(stringResource(R.string.settle_nothing), style = Type.body)
-                        val gives = stringResource(R.string.gives_to)
-                        totals.transfers.forEach { transfer ->
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    transferText(name(transfer.fromId), gives, name(transfer.toId)),
-                                    style = Type.body, modifier = Modifier.weight(1f),
-                                )
-                                Text(Money.format(transfer.amountMinor, base), style = Type.bold)
+                    OnSun {
+                        Column(
+                            Modifier.fillMaxWidth().rotate(-0.4f).background(Theme.colors.sun).padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                stringResource(R.string.settle_title),
+                                style = Type.heading(19),
+                                modifier = Modifier.semantics { heading() },
+                            )
+                            if (totals.transfers.isEmpty()) Text(stringResource(R.string.settle_nothing), style = Type.body)
+                            val gives = stringResource(R.string.gives_to)
+                            totals.transfers.forEach { transfer ->
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        transferText(name(transfer.fromId), gives, name(transfer.toId)),
+                                        style = Type.body, modifier = Modifier.weight(1f),
+                                    )
+                                    Text(Money.format(transfer.amountMinor, base), style = Type.bold)
+                                }
                             }
                         }
                     }
@@ -170,7 +174,7 @@ fun ExpensesScreen(state: TripState, reader: ReaderUi, actions: ExpensesActions,
                         )
                         Text(
                             pluralStringResource(R.plurals.pending_not_counted, state.pending.size, state.pending.size),
-                            style = Type.small, color = Palette.Muted,
+                            style = Type.small, color = Theme.colors.muted,
                         )
                     }
                 }
@@ -212,7 +216,7 @@ private fun Bill(state: TripState, name: (String) -> String, onOpen: (String) ->
     val base = state.trip.value.baseCurrency
     val totals = state.totals
     Column(
-        Modifier.fillMaxWidth().shadow(6.dp, RectangleShape).background(Palette.White)
+        Modifier.fillMaxWidth().shadow(6.dp, RectangleShape).background(Theme.colors.card)
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -225,13 +229,13 @@ private fun Bill(state: TripState, name: (String) -> String, onOpen: (String) ->
             )
         }
         totals.perPersonMinor?.let {
-            Text(stringResource(R.string.per_person, Money.format(it, base)), style = Type.small, color = Palette.Muted)
+            Text(stringResource(R.string.per_person, Money.format(it, base)), style = Type.small, color = Theme.colors.muted)
         }
         val unconvertible = stringResource(R.string.amount_unconvertible)
         state.expenses.forEach { expense ->
             // Each line opens its expense, so it is a full 48 dp target.
             Row(
-                Modifier.fillMaxWidth().entrance(expense.id, Entrance.TICKET).heightIn(min = 48.dp).dottedLineBelow()
+                Modifier.fillMaxWidth().entrance(expense.id, Entrance.TICKET).heightIn(min = 48.dp).dottedLineBelow(Theme.colors.dotted)
                     .clickable(role = Role.Button) { onOpen(expense.id) },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -261,7 +265,7 @@ private fun Bill(state: TripState, name: (String) -> String, onOpen: (String) ->
                 Column(Modifier.padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         stringResource(R.string.paid_by, member.value.name),
-                        style = Type.small, color = Palette.Muted, textAlign = TextAlign.Center,
+                        style = Type.small, color = Theme.colors.muted, textAlign = TextAlign.Center,
                     )
                     Text(Money.formatNumber(totals.paidByMember[member.id] ?: 0L, base), style = Type.bold)
                 }
@@ -275,13 +279,13 @@ private fun Bill(state: TripState, name: (String) -> String, onOpen: (String) ->
 private fun Breakdown(state: TripState, name: (String) -> String) {
     val base = state.trip.value.baseCurrency
     val totals = state.totals
-    Card(R.string.by_category) {
+    PaperCard(R.string.by_category) {
         val order = compareByDescending<Map.Entry<String, Long>> { it.value }.thenBy { Category.all.indexOf(it.key) }
         totals.byCategory.entries.filter { it.value != 0L }.sortedWith(order).forEach { (category, amount) ->
             Figure(stringResource(categoryLabel(category)), Money.formatNumber(amount, base))
         }
     }
-    Card(R.string.by_person, Modifier.padding(top = 12.dp)) {
+    PaperCard(R.string.by_person, Modifier.padding(top = 12.dp)) {
         // Someone removed from the trip still has their part.
         val people = (state.members.map { it.id } + totals.consumedByMember.keys.sorted()).distinct()
         people.forEach { id ->
@@ -293,25 +297,10 @@ private fun Breakdown(state: TripState, name: (String) -> String) {
     }
 }
 
-/** A sheet of paper with a title, like the bill. */
-@Composable
-private fun Card(title: Int, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier.fillMaxWidth().shadow(6.dp, RectangleShape).background(Palette.White)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-    ) {
-        Text(
-            stringResource(title), style = Type.heading(19),
-            modifier = Modifier.padding(bottom = 4.dp).semantics { heading() },
-        )
-        content()
-    }
-}
-
 @Composable
 private fun Figure(label: String, amount: String, leading: (@Composable () -> Unit)? = null) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 40.dp).dottedLineBelow().semantics(mergeDescendants = true) {},
+        Modifier.fillMaxWidth().heightIn(min = 40.dp).dottedLineBelow(Theme.colors.dotted).semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -329,7 +318,7 @@ private fun Figure(label: String, amount: String, leading: (@Composable () -> Un
 private fun PendingCard(pending: PendingReceipt, author: String, reader: ReaderUi, actions: ExpensesActions) {
     val readingNow = reader.reading == pending.receipt.id
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Palette.White).padding(12.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Theme.colors.card).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -356,7 +345,7 @@ private fun PendingCard(pending: PendingReceipt, author: String, reader: ReaderU
                         },
                     ),
                     style = Type.small,
-                    color = if (pending.state == PendingReceipt.State.READY) Palette.Teal else Palette.Muted,
+                    color = if (pending.state == PendingReceipt.State.READY) Theme.colors.tealAccent else Theme.colors.muted,
                 )
             }
         }
@@ -365,7 +354,7 @@ private fun PendingCard(pending: PendingReceipt, author: String, reader: ReaderU
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (pending.state == PendingReceipt.State.READY) {
-                PrimaryButton(stringResource(R.string.review_receipt), { actions.review(pending.receipt.id) }, color = Palette.Teal)
+                PrimaryButton(stringResource(R.string.review_receipt), { actions.review(pending.receipt.id) }, color = Theme.colors.teal)
             }
             SecondaryButton(stringResource(R.string.fill_by_hand), { actions.fillByHand(pending.receipt.id) })
         }
@@ -378,10 +367,11 @@ private fun ScanLine() {
     val position = rememberInfiniteTransition(label = "scan").animateFloat(
         0f, 1f, infiniteRepeatable(tween(Motion.SCAN), RepeatMode.Reverse), label = "line",
     )
+    val color = Theme.colors.berryAccent
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier.fillMaxWidth().height(3.dp)
-                .graphicsLayer { translationY = position.value * 53.dp.toPx() }.background(Palette.Berry),
+                .graphicsLayer { translationY = position.value * 53.dp.toPx() }.background(color),
         )
     }
 }
@@ -389,7 +379,7 @@ private fun ScanLine() {
 @Composable
 private fun ModelCard(reader: ReaderUi, onDownload: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Palette.Sky).padding(14.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Theme.colors.sky).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         val downloading = reader.downloadedBytes != null || reader.status == ModelStatus.DOWNLOADING

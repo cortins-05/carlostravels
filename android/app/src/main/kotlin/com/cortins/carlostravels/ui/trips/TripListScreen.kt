@@ -32,7 +32,7 @@ import com.cortins.carlostravels.ui.components.IconAction
 import com.cortins.carlostravels.ui.components.PrimaryButton
 import com.cortins.carlostravels.ui.components.ScreenTitle
 import com.cortins.carlostravels.ui.components.SecondaryButton
-import com.cortins.carlostravels.ui.theme.Palette
+import com.cortins.carlostravels.ui.theme.Theme
 import com.cortins.carlostravels.ui.theme.Type
 
 @Composable
@@ -45,14 +45,14 @@ fun TripListScreen(
     onFamily: () -> Unit = {},
 ) {
     Column(
-        Modifier.fillMaxSize().background(Palette.Paper).windowInsetsPadding(WindowInsets.safeDrawing),
+        Modifier.fillMaxSize().background(Theme.colors.paper).windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         ScreenTitle(stringResource(R.string.trips_title), null) {
             IconAction(AppIcons.Person, stringResource(R.string.profile), onProfile)
         }
         Text(
             stringResource(R.string.data_only_here),
-            style = Type.small, color = Palette.Muted,
+            style = Type.small, color = Theme.colors.muted,
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
         )
         LazyColumn(
@@ -67,11 +67,11 @@ fun TripListScreen(
             }
             items(trips, key = { it.id }) { trip ->
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Palette.White)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Theme.colors.card)
                         .clickable(role = Role.Button) { onOpen(trip.id) }.padding(16.dp),
                 ) {
                     Text(trip.value.name, style = Type.heading(22))
-                    Text(Dates.range(trip.value.startDate, trip.value.endDate), style = Type.small, color = Palette.Muted)
+                    Text(Dates.range(trip.value.startDate, trip.value.endDate), style = Type.small, color = Theme.colors.muted)
                 }
             }
         }
