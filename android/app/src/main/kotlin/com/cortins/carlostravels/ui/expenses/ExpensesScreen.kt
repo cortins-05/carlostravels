@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,12 +32,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -47,24 +54,26 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cortins.carlostravels.R
-import com.cortins.carlostravels.domain.Category
 import com.cortins.carlostravels.domain.Dates
 import com.cortins.carlostravels.domain.Ledger
 import com.cortins.carlostravels.domain.Money
 import com.cortins.carlostravels.domain.PendingReceipt
 import com.cortins.carlostravels.domain.TripState
+import com.cortins.carlostravels.receipts.ModelDownload
 import com.cortins.carlostravels.receipts.ModelStatus
+import com.cortins.carlostravels.receipts.ReadingNote
 import com.cortins.carlostravels.ui.components.AppIcons
+import com.cortins.carlostravels.ui.components.CategoryTag
 import com.cortins.carlostravels.ui.components.EmptyState
 import com.cortins.carlostravels.ui.components.MediaImage
 import com.cortins.carlostravels.ui.components.MemberDot
 import com.cortins.carlostravels.ui.components.PaperCard
 import com.cortins.carlostravels.ui.components.PrimaryButton
+import com.cortins.carlostravels.ui.components.ReadingLine
 import com.cortins.carlostravels.ui.components.ScreenTitle
 import com.cortins.carlostravels.ui.components.SecondaryButton
 import com.cortins.carlostravels.ui.components.atMostShare
 import com.cortins.carlostravels.ui.components.dottedLineBelow
-import com.cortins.carlostravels.ui.edit.categoryLabel
 import com.cortins.carlostravels.ui.motion.CountingAmount
 import com.cortins.carlostravels.ui.motion.Entrance
 import com.cortins.carlostravels.ui.motion.LocalReducedMotion
@@ -74,15 +83,22 @@ import com.cortins.carlostravels.ui.theme.OnSun
 import com.cortins.carlostravels.ui.theme.Tabular
 import com.cortins.carlostravels.ui.theme.Theme
 import com.cortins.carlostravels.ui.theme.Type
+import java.text.NumberFormat
+import java.util.Locale
+import kotlin.math.roundToInt
 
 data class ReaderUi(
     val status: ModelStatus = ModelStatus.UNAVAILABLE,
-    /** Megabytes downloaded so far, while downloading. */
-    val downloadedBytes: Long? = null,
+    /** While the model is being downloaded here. */
+    val download: ModelDownload? = null,
+    /** The last download did not finish. */
+    val downloadFailed: Boolean = false,
     /** Ticket being read right now because this phone just photographed it. */
     val reading: String? = null,
     /** Ticket whose total is read and whose lines are still being looked for. */
     val readingLines: String? = null,
+    /** What happened with each ticket this phone tried to read. */
+    val notes: Map<String, String> = emptyMap(),
 )
 
 class ExpensesActions(
@@ -90,9 +106,11 @@ class ExpensesActions(
     val addManual: () -> Unit = {},
     val photograph: () -> Unit = {},
     val chooseReceipt: () -> Unit = {},
+    val categories: () -> Unit = {},
     val review: (String) -> Unit = {},
     val fillByHand: (String) -> Unit = {},
     val downloadModel: () -> Unit = {},
+    val reread: (String) -> Unit = {},
 )
 
 @Composable
@@ -158,7 +176,7 @@ fun ExpensesScreen(state: TripState, reader: ReaderUi, actions: ExpensesActions,
                 }
             }
             if (totals.totalMinor != 0L) {
-                item(key = "breakdown") { Column { Breakdown(state, ::name) } }
+                item(key = "breakdown") { Column { Breakdown(state, ::name, actions.categories) } }
             }
             // Above the tickets: it is what unblocks reading them.
             if (reader.status == ModelStatus.DOWNLOADABLE || reader.status == ModelStatus.DOWNLOADING) {
@@ -191,6 +209,7 @@ fun ExpensesScreen(state: TripState, reader: ReaderUi, actions: ExpensesActions,
                 ) {
                     SecondaryButton(stringResource(R.string.add_expense_manual), actions.addManual, icon = AppIcons.Plus)
                     SecondaryButton(stringResource(R.string.choose_receipt), actions.chooseReceipt, icon = AppIcons.Image)
+                    if (totals.totalMinor == 0L) SecondaryButton(stringResource(R.string.categories), actions.categories)
                 }
             }
         }
@@ -276,14 +295,16 @@ private fun Bill(state: TripState, name: (String) -> String, onOpen: (String) ->
 
 /** Where the money went and what falls to each person, on the same paper as the bill. */
 @Composable
-private fun Breakdown(state: TripState, name: (String) -> String) {
+private fun Breakdown(state: TripState, name: (String) -> String, onCategories: () -> Unit) {
     val base = state.trip.value.baseCurrency
     val totals = state.totals
     PaperCard(R.string.by_category) {
-        val order = compareByDescending<Map.Entry<String, Long>> { it.value }.thenBy { Category.all.indexOf(it.key) }
+        val order = compareByDescending<Map.Entry<String, Long>> { it.value }.thenBy { state.categories.active.indexOf(it.key) }
         totals.byCategory.entries.filter { it.value != 0L }.sortedWith(order).forEach { (category, amount) ->
-            Figure(stringResource(categoryLabel(category)), Money.formatNumber(amount, base))
+            val shown = state.categories[category]
+            Figure(shown.name, Money.formatNumber(amount, base)) { CategoryTag(shown) }
         }
+        SecondaryButton(stringResource(R.string.categories), onCategories, Modifier.padding(top = 8.dp))
     }
     PaperCard(R.string.by_person, Modifier.padding(top = 12.dp)) {
         // Someone removed from the trip still has their part.
@@ -349,6 +370,9 @@ private fun PendingCard(pending: PendingReceipt, author: String, reader: ReaderU
                 )
             }
         }
+        reader.notes[pending.receipt.id]?.let(ReadingNote::decode)?.let { (note, _) ->
+            if (!readingNow) ReadingLine(note)
+        }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -357,6 +381,9 @@ private fun PendingCard(pending: PendingReceipt, author: String, reader: ReaderU
                 PrimaryButton(stringResource(R.string.review_receipt), { actions.review(pending.receipt.id) }, color = Theme.colors.teal)
             }
             SecondaryButton(stringResource(R.string.fill_by_hand), { actions.fillByHand(pending.receipt.id) })
+            if (pending.state != PendingReceipt.State.WAITING && reader.status == ModelStatus.AVAILABLE && reader.reading == null) {
+                SecondaryButton(stringResource(R.string.reread), { actions.reread(pending.receipt.id) })
+            }
         }
     }
 }
@@ -382,13 +409,59 @@ private fun ModelCard(reader: ReaderUi, onDownload: () -> Unit) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Theme.colors.sky).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        val downloading = reader.downloadedBytes != null || reader.status == ModelStatus.DOWNLOADING
-        if (downloading) {
-            val megabytes = reader.downloadedBytes?.let { "${it / (1024 * 1024)} MB" }.orEmpty()
-            Text(stringResource(R.string.model_downloading, megabytes), style = Type.bold)
+        val download = reader.download
+        if (download != null || (reader.status == ModelStatus.DOWNLOADING && !reader.downloadFailed)) {
+            Text(stringResource(R.string.model_downloading), style = Type.bold)
+            DownloadBar(download?.fraction)
+            val total = download?.total
+            Text(
+                when {
+                    download == null -> ""
+                    total != null -> stringResource(
+                        R.string.model_progress, megabytes(download.done), megabytes(total),
+                        megabytes(total - download.done), (download.fraction!! * 100).roundToInt(),
+                    )
+                    else -> stringResource(R.string.model_progress_unknown, megabytes(download.done))
+                },
+                style = Type.small,
+            )
+        } else if (reader.downloadFailed) {
+            Text(stringResource(R.string.model_download_failed), style = Type.body)
+            SecondaryButton(stringResource(R.string.model_retry), onDownload)
         } else {
             Text(stringResource(R.string.model_downloadable), style = Type.body)
             SecondaryButton(stringResource(R.string.model_download), onDownload)
         }
+    }
+}
+
+private fun megabytes(bytes: Long): String =
+    NumberFormat.getIntegerInstance(Locale.forLanguageTag("es-ES")).format(bytes / (1024 * 1024))
+
+/** A strip of paper filling with ink. Without a total, a piece of it that goes to and fro. */
+@Composable
+private fun DownloadBar(fraction: Float?) {
+    val still = LocalReducedMotion.current
+    val position = if (fraction == null && !still) {
+        rememberInfiniteTransition(label = "download").animateFloat(
+            0f, 0.7f, infiniteRepeatable(tween(Motion.SCAN), RepeatMode.Reverse), label = "piece",
+        ).value
+    } else {
+        0.35f
+    }
+    val track = Theme.colors.card
+    val ink = Theme.colors.tealAccent
+    val edge = Theme.colors.controlBorder
+    Canvas(
+        Modifier.fillMaxWidth().height(14.dp).semantics {
+            progressBarRangeInfo = fraction?.let { ProgressBarRangeInfo(it, 0f..1f) } ?: ProgressBarRangeInfo.Indeterminate
+        },
+    ) {
+        val round = CornerRadius(size.height / 2)
+        drawRoundRect(track, cornerRadius = round)
+        val width = size.width * (fraction ?: 0.3f)
+        val start = if (fraction == null) size.width * position else 0f
+        if (width > 0f) drawRoundRect(ink, Offset(start, 0f), Size(width, size.height), round)
+        drawRoundRect(edge, cornerRadius = round, style = Stroke(1.dp.toPx()))
     }
 }

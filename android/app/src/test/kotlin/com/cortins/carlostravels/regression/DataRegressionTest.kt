@@ -11,6 +11,7 @@ import com.cortins.carlostravels.data.sync.BatchRef
 import com.cortins.carlostravels.data.sync.SyncEngine
 import com.cortins.carlostravels.data.testDatabase
 import com.cortins.carlostravels.domain.Batch
+import com.cortins.carlostravels.domain.CategorySet
 import com.cortins.carlostravels.domain.EntityState
 import com.cortins.carlostravels.domain.EntityType
 import com.cortins.carlostravels.domain.Event
@@ -27,6 +28,7 @@ import com.cortins.carlostravels.domain.Trip
 import com.cortins.carlostravels.domain.TripState
 import com.cortins.carlostravels.domain.isRealPosition
 import com.cortins.carlostravels.receipts.AiReceiptReader
+import com.cortins.carlostravels.receipts.ModelDownload
 import com.cortins.carlostravels.receipts.ModelStatus
 import com.cortins.carlostravels.receipts.ReadResult
 import com.cortins.carlostravels.receipts.ReceiptProcessor
@@ -133,8 +135,8 @@ class DataRegressionTest {
         var reads = 0
         val reader = object : AiReceiptReader {
             override suspend fun status() = ModelStatus.AVAILABLE
-            override fun download() = emptyFlow<Long>()
-            override suspend fun read(image: File, baseCurrency: String): ReadResult {
+            override fun download() = emptyFlow<ModelDownload>()
+            override suspend fun read(image: File, baseCurrency: String, categories: CategorySet): ReadResult {
                 reads++
                 return ReadResult.Failed()
             }

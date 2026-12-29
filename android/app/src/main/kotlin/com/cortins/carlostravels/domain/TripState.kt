@@ -14,7 +14,11 @@ data class TripState(
     val receipts: List<Record<Receipt>> = emptyList(),
     val readings: List<Record<ReceiptReading>> = emptyList(),
     val myMemberId: String = "",
+    /** As stored: deleted ones too, and only the six that were changed. */
+    val storedCategories: List<Record<Category>> = emptyList(),
 ) {
+    val categories = CategorySet(storedCategories.associate { it.id to it.value })
+
     val membersById: Map<String, Member> = members.associate { it.id to it.value }
 
     /** The trip's calendar days plus any other day that has content. */
@@ -33,6 +37,7 @@ data class TripState(
         expenses.map { it.value },
         trip.value.baseCurrency,
         members.map { it.id },
+        categories,
     )
 
     private val placesById = places.associateBy { it.id }

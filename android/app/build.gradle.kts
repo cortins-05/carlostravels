@@ -110,6 +110,7 @@ dependencies {
     implementation(libs.maplibre)
     implementation(libs.mlkit.genai.prompt)
     implementation(libs.mlkit.text.recognition)
+    implementation(libs.mlkit.text.recognition.chinese)
     implementation(libs.okhttp)
     implementation(libs.work.runtime)
     implementation(libs.play.services.auth)

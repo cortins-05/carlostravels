@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import com.cortins.carlostravels.data.db.KeepingOpenHelperFactory
+import com.cortins.carlostravels.domain.Category
 import com.cortins.carlostravels.domain.EntityType
 import com.cortins.carlostravels.domain.EventCodec
 import java.io.File
@@ -73,6 +74,9 @@ class UpgradeTest {
         assertNull(expense.items)
         assertNull(state.readings.single().value.items)
         assertEquals(mapOf("e" to 1000L), state.totals.consumedByMember)
+        // The six categories are there without anything having been stored.
+        assertEquals(Category.all, state.categories.active)
+        assertEquals(mapOf(Category.FOOD to 1000L), state.totals.byCategory)
         // Saving it again writes the same text, and nothing was rewritten by opening.
         assertEquals(stored[EntityType.EXPENSE], EventCodec.encodeData(expense).toString())
         for ((entity, data) in stored) {

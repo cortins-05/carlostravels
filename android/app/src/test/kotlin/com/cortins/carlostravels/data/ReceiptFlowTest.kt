@@ -1,11 +1,13 @@
 package com.cortins.carlostravels.data
 
+import com.cortins.carlostravels.domain.CategorySet
 import com.cortins.carlostravels.domain.EntityType
 import com.cortins.carlostravels.domain.PendingReceipt
 import com.cortins.carlostravels.domain.Receipt
 import com.cortins.carlostravels.domain.ReceiptProposal
 import com.cortins.carlostravels.domain.Trip
 import com.cortins.carlostravels.receipts.AiReceiptReader
+import com.cortins.carlostravels.receipts.ModelDownload
 import com.cortins.carlostravels.receipts.ModelStatus
 import com.cortins.carlostravels.receipts.ReadResult
 import com.cortins.carlostravels.receipts.ReceiptProcessor
@@ -41,8 +43,8 @@ class ReceiptFlowTest {
     private var reads = 0
     private val reader = object : AiReceiptReader {
         override suspend fun status() = model
-        override fun download() = emptyFlow<Long>()
-        override suspend fun read(image: File, baseCurrency: String): ReadResult {
+        override fun download() = emptyFlow<ModelDownload>()
+        override suspend fun read(image: File, baseCurrency: String, categories: CategorySet): ReadResult {
             reads++
             return answer()
         }

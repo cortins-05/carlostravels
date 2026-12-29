@@ -50,12 +50,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.photopicker.activity.PickMultipleVisualMedia
 import androidx.photopicker.activity.PickVisualMedia
 import androidx.photopicker.activity.PickVisualMediaRequest
-import com.cortins.carlostravels.data.connection.Kind
 import com.cortins.carlostravels.AppContainer
 import com.cortins.carlostravels.PhotoPlace
 import com.cortins.carlostravels.data.Change
 import com.cortins.carlostravels.domain.Dates
 import com.cortins.carlostravels.R
+import com.cortins.carlostravels.data.connection.Kind
 import com.cortins.carlostravels.data.newId
 import com.cortins.carlostravels.domain.Category
 import com.cortins.carlostravels.domain.EntityType
@@ -64,10 +64,13 @@ import com.cortins.carlostravels.domain.Note
 import com.cortins.carlostravels.domain.PendingReceipt
 import com.cortins.carlostravels.domain.Place
 import com.cortins.carlostravels.domain.ReceiptProposal
+import com.cortins.carlostravels.domain.ReceiptReading
 import com.cortins.carlostravels.domain.Stops
 import com.cortins.carlostravels.domain.TripState
+import com.cortins.carlostravels.domain.completed
 import com.cortins.carlostravels.receipts.ModelStatus
 import com.cortins.carlostravels.receipts.ReadResult
+import com.cortins.carlostravels.receipts.ReadingNote
 import com.cortins.carlostravels.ui.components.AppIcons
 import com.cortins.carlostravels.ui.diary.DiaryActions
 import com.cortins.carlostravels.ui.diary.DiaryScreen
@@ -80,6 +83,7 @@ import com.cortins.carlostravels.ui.edit.PhotoEditor
 import com.cortins.carlostravels.ui.edit.PlaceEditor
 import com.cortins.carlostravels.ui.edit.Prefill
 import com.cortins.carlostravels.ui.edit.expenseFrom
+import com.cortins.carlostravels.ui.expenses.CategoriesScreen
 import com.cortins.carlostravels.ui.expenses.ExpensesActions
 import com.cortins.carlostravels.ui.expenses.ExpensesScreen
 import com.cortins.carlostravels.ui.map.GeoPoint
@@ -119,6 +123,7 @@ private object Editor {
     const val PHOTO = "photo"
     const val ORIGINAL = "original"
     const val GALLERY = "gallery"
+    const val CATEGORIES = "categories"
     const val TRIP = "trip"
 
     /** Confirm a ticket with its reading. */
@@ -149,6 +154,7 @@ fun TripRoute(
         return
     }
     val reader by container.reader.collectAsStateWithLifecycle()
+    val readingNotes by container.settings.readingNotes.collectAsStateWithLifecycle()
     val importing by container.importing.collectAsStateWithLifecycle()
     val exporting by container.exporting.collectAsStateWithLifecycle()
 
@@ -269,7 +275,7 @@ fun TripRoute(
                     ) }
                     Tab.MAP -> MapScreen(state, dark = LocalDarkTheme.current, reveal = !routeSeen, onRevealed = { routeSeen = true })
                     Tab.EXPENSES -> ExpensesScreen(
-                        state, reader,
+                        state, reader.copy(notes = readingNotes),
                         ExpensesActions(
                             openExpense = { editor = "${Editor.EXPENSE}:$it" },
                             addManual = { editor = Editor.EXPENSE },
@@ -279,9 +285,11 @@ fun TripRoute(
                                     PickVisualMediaRequest.Builder().setMediaType(PickVisualMedia.ImageOnly).build(),
                                 )
                             },
+                            categories = { editor = Editor.CATEGORIES },
                             review = { editor = "${Editor.REVIEW}:$it" },
                             fillByHand = { editor = "${Editor.BY_HAND}:$it" },
                             downloadModel = container::downloadModel,
+                            reread = { container.rereadTicket(tripId, it) },
                         ),
                     )
                     Tab.MEMORY -> MemoryScreen(
@@ -394,6 +402,12 @@ private fun EditorContent(
                 added.forEach { container.fresh.take(it) }
             }
         }
+    }
+    // The new categories of the expense being saved: written with it or not at all.
+    var created: Map<String, Category> = emptyMap()
+    suspend fun saveExpense(expenseId: String, expense: Expense) {
+        val categories = created.map { Change.put(EntityType.CATEGORY, tripId, it.key, it.value) }
+        container.repository.write(categories + Change.put(EntityType.EXPENSE, tripId, expenseId, expense))
     }
     val near = remember { Stops.of(state).lastOrNull()?.let { GeoPoint(it.lat, it.lng) } }
     fun blankExpense() = Expense(
@@ -516,6 +530,12 @@ private fun EditorContent(
             }
         }
 
+        Editor.CATEGORIES -> CategoriesScreen(
+            state,
+            onSave = { categoryId, category -> container.put(EntityType.CATEGORY, tripId, categoryId, category) },
+            onClose = close,
+        )
+
         Editor.GALLERY -> GalleryScreen(state, { open("${Editor.PHOTO}:$it") }, close)
 
         Editor.EXPENSE -> {
@@ -526,7 +546,13 @@ private fun EditorContent(
                 state, initial,
                 title = stringResource(if (record == null) R.string.new_expense else R.string.edit_expense),
                 prefill = Prefill.NONE, hint = null, lookingForHint = false, alreadyConfirmed = false,
-                onSave = { save(new(id), it.day.takeIf { day -> day != record?.value?.day }) { container.repository.put(EntityType.EXPENSE, tripId, id ?: newEntityId, it) } },
+                onSave = {
+                    save(new(id), it.day.takeIf { day -> day != record?.value?.day }) {
+                        saveExpense(id ?: newEntityId, it)
+                    }
+                },
+                onCreate = { created = it },
+                rates = container::exchangeRate,
                 onDelete = record?.let { { delete(EntityType.EXPENSE, it.id) } },
                 onDiscardReceipt = null,
                 onClose = close,
@@ -538,23 +564,28 @@ private fun EditorContent(
             // The ticket stays known after someone else confirms it, to warn about duplicates.
             val receipt = state.receipts.firstOrNull { it.id == id } ?: return Gone()
             val base = state.trip.value.baseCurrency
+            val notes by container.settings.readingNotes.collectAsStateWithLifecycle()
+            val note = notes[receipt.id]?.let(ReadingNote::decode)
+            fun proposalOf(it: ReceiptReading) = ReceiptProposal(
+                it.merchant, it.date, it.amountMinor, it.currency, it.category, it.suggestedCategory,
+                it.items.orEmpty(),
+            )
+            val pending = remember { state.pending.firstOrNull { it.receipt.id == id } }
             val proposal = remember {
-                state.pending.firstOrNull { it.receipt.id == id }?.proposal?.let {
-                    ReceiptProposal(
-                        it.merchant, it.date, it.amountMinor, it.currency, it.category, it.items.orEmpty(),
-                    )
-                }
+                pending?.proposal?.let(::proposalOf)?.copy(doubtfulTotal = note?.second == true)
             }
             val review = kind == Editor.REVIEW && proposal != null
             val initial = remember {
                 val blank = blankExpense().copy(day = receipt.value.day, receiptMediaId = receipt.value.mediaId)
-                if (review) expenseFrom(blank, proposal, base) else blank
+                // A currency nobody has read is left to be chosen, never taken for the trip's.
+                if (review) expenseFrom(blank, proposal, base) else blank.copy(currency = "", rateToBase = "")
             }
             var looking by remember { mutableStateOf(!review) }
             val hint by produceState<ReceiptProposal?>(null) {
                 if (!review) {
-                    val result = container.ocrReader.read(container.images.file(receipt.value.mediaId), base)
-                    value = (result as? ReadResult.Read)?.proposal
+                    val result = container.ocrReader.read(container.images.file(receipt.value.mediaId), base, state.categories)
+                    // What the model did make out goes first.
+                    value = completed(pending?.partial?.let(::proposalOf), (result as? ReadResult.Read)?.proposal, base)
                     looking = false
                 }
             }
@@ -564,6 +595,9 @@ private fun EditorContent(
                 prefill = if (review) Prefill.AI_PROPOSAL else Prefill.OCR_HINT,
                 hint = hint,
                 lookingForHint = looking,
+                reading = if (review) proposal else hint.takeUnless { looking } ?: ReceiptProposal().takeUnless { looking },
+                note = note?.first,
+                rates = container::exchangeRate,
                 // They arrive after the total, on this phone or from the one that read the ticket.
                 incomingLines = if (review) {
                     state.pending.firstOrNull { it.receipt.id == id }?.proposal
@@ -576,10 +610,10 @@ private fun EditorContent(
                 alreadyConfirmed = state.expenses.any { it.value.receiptMediaId == receipt.value.mediaId },
                 onSave = {
                     // Confirming a ticket ends with its stamp.
-                    save(listOf(newEntityId, FreshItems.DONE), it.day) {
-                        container.repository.put(EntityType.EXPENSE, tripId, newEntityId, it)
-                    }
+                    save(listOf(newEntityId, FreshItems.DONE), it.day) { saveExpense(newEntityId, it) }
                 },
+                suggestedCategory = proposal?.suggestedCategory,
+                onCreate = { created = it },
                 onDelete = null,
                 onDiscardReceipt = { delete(EntityType.RECEIPT, receipt.id) },
                 onClose = close,

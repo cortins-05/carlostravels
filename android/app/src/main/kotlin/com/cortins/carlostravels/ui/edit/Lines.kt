@@ -44,11 +44,12 @@ import com.cortins.carlostravels.R
 import com.cortins.carlostravels.data.newId
 import com.cortins.carlostravels.domain.Breakdown
 import com.cortins.carlostravels.domain.Category
+import com.cortins.carlostravels.domain.CategorySet
 import com.cortins.carlostravels.domain.Expense
 import com.cortins.carlostravels.domain.Money
 import com.cortins.carlostravels.domain.ReceiptItem
 import com.cortins.carlostravels.domain.TripState
-import com.cortins.carlostravels.ui.components.Chips
+import com.cortins.carlostravels.ui.components.CategoryTag
 import com.cortins.carlostravels.ui.components.Field
 import com.cortins.carlostravels.ui.components.MemberDot
 import com.cortins.carlostravels.ui.components.SecondaryButton
@@ -137,6 +138,10 @@ fun LinesSection(
     totalMinor: Long?,
     participants: Set<String>,
     looking: Boolean,
+    categories: CategorySet = state.categories,
+    drafts: Set<String> = emptySet(),
+    onNewCategory: (String) -> Unit = {},
+    onChangeDraft: (String) -> Unit = {},
 ) {
     // Zero is how a reader leaves a figure it could not check against the ticket.
     fun doubtful(line: LineDraft) = (line.amountMinor(currency) ?: 0L) == 0L
@@ -168,7 +173,12 @@ fun LinesSection(
                 modifier = Modifier.background(Theme.colors.sun).padding(horizontal = 8.dp, vertical = 4.dp),
             )
         }
-        if (shown) Paper(state, lines, onChange, currency, totalMinor, participants, ::doubtful)
+        if (shown) {
+            Paper(
+                state, lines, onChange, currency, totalMinor, participants, ::doubtful,
+                categories, drafts, onNewCategory, onChangeDraft,
+            )
+        }
     }
 }
 
@@ -181,6 +191,10 @@ private fun Paper(
     totalMinor: Long?,
     participants: Set<String>,
     doubtful: (LineDraft) -> Boolean,
+    categories: CategorySet,
+    drafts: Set<String>,
+    onNewCategory: (String) -> Unit,
+    onChangeDraft: (String) -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     // The lines settle one after another the first time the ticket is shown, not after rotating.
@@ -215,6 +229,10 @@ private fun Paper(
                             onToggle = { open = if (open == line.id) null else line.id },
                             onChange = { changed -> onChange(lines.map { if (it.id == line.id) changed else it }) },
                             onDelete = { open = null; onChange(lines.filterNot { it.id == line.id }) },
+                            categories = categories,
+                            drafts = drafts,
+                            onNewCategory = { onNewCategory(line.id) },
+                            onChangeDraft = onChangeDraft,
                             modifier = Modifier.settling(index),
                         )
                     }
@@ -257,6 +275,10 @@ private fun Line(
     onToggle: () -> Unit,
     onChange: (LineDraft) -> Unit,
     onDelete: () -> Unit,
+    categories: CategorySet,
+    drafts: Set<String>,
+    onNewCategory: () -> Unit,
+    onChangeDraft: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val who = line.sharedBy(participants)
@@ -302,7 +324,11 @@ private fun Line(
                     people.forEach { MemberDot(it.value) }
                 }
                 line.category?.let {
-                    Text(stringResource(categoryLabel(it)), style = Type.small, color = Theme.colors.muted)
+                    val category = categories[it]
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        CategoryTag(category, 18.dp)
+                        Text(category.name, style = Type.small, color = Theme.colors.muted)
+                    }
                 }
                 if (doubtful) {
                     Text(
@@ -359,12 +385,12 @@ private fun Line(
                     line.quantity, { onChange(line.copy(quantity = it.take(12))) },
                     stringResource(R.string.line_quantity), keyboard = KeyboardType.Decimal,
                 )
-                val categories: List<String?> = listOf(null) + Category.all
-                Chips(
-                    stringResource(R.string.line_category), categories,
-                    selected = { it == line.category },
-                    text = { stringResource(it?.let(::categoryLabel) ?: R.string.line_category_same) },
-                    onClick = { onChange(line.copy(category = it)) },
+                CategoryChips(
+                    stringResource(R.string.line_category), categories, drafts, line.category,
+                    onSelect = { onChange(line.copy(category = it)) },
+                    onNew = onNewCategory,
+                    onChangeDraft = onChangeDraft,
+                    sameAsExpense = true,
                 )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -4,6 +4,7 @@ import java.math.BigInteger
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
@@ -25,6 +26,8 @@ data class ReceiptItem(
     val category: String? = null,
     /** Who had it, among the expense's participants; null means all of them. */
     val participantIds: List<String>? = null,
+    /** Only in a reading: a name proposed for a new category. */
+    val suggestedCategory: String? = null,
 )
 
 /** The limits and the sums of docs/desglose.md, fixed by docs/vectores/desglose.json. */
@@ -55,7 +58,8 @@ object Breakdown {
         val participants = present("participantIds")?.let { value ->
             (value as? JsonArray ?: return null).map { string(it) ?: return null }
         }
-        return ReceiptItem(id, name, quantity, amount, category, participants)
+        // Anything else than text is ignored, without discarding the line.
+        return ReceiptItem(id, name, quantity, amount, category, participants, string(present("suggestedCategory")))
     }
 
     private fun hasLines(expense: Expense): Boolean {
@@ -117,13 +121,13 @@ object Breakdown {
         apportion(total, weights(expense)) ?: Ledger.split(total, expense.participantIds)
 
     /** [total] split by category; lines without one, and the difference, go to the expense's. */
-    fun categories(expense: Expense, total: Long): Map<String, Long> {
-        fun known(category: String) = if (category in Category.all) category else Category.OTHER
-        val own = known(expense.category)
+    fun categories(expense: Expense, total: Long, set: CategorySet = CategorySet()): Map<String, Long> {
+        // Resolved before adding up and rounding.
+        val own = set.resolve(expense.category)
         if (!applies(expense)) return mapOf(own to total)
         val weights = mutableMapOf<String, Long>()
         for (item in expense.items.orEmpty()) {
-            weights.merge(item.category?.let(::known) ?: own, item.amountMinor, Long::plus)
+            weights.merge(item.category?.let(set::resolve) ?: own, item.amountMinor, Long::plus)
         }
         weights.merge(own, unitemized(expense) ?: 0L, Long::plus)
         return apportion(total, weights.mapValues { BigInteger.valueOf(it.value) }) ?: mapOf(own to total)
@@ -169,19 +173,31 @@ object ExpenseItemsSerializer : KSerializer<List<ReceiptItem>> {
     private val list = ListSerializer(ReceiptItem.serializer())
     override val descriptor: SerialDescriptor = list.descriptor
 
-    override fun serialize(encoder: Encoder, value: List<ReceiptItem>) = list.serialize(encoder, value)
+    // A proposal of the reading is not part of the expense.
+    override fun serialize(encoder: Encoder, value: List<ReceiptItem>) =
+        list.serialize(encoder, value.map { it.copy(suggestedCategory = null) })
 
     override fun deserialize(decoder: Decoder): List<ReceiptItem> =
-        Breakdown.decode((decoder as JsonDecoder).decodeJsonElement())
+        Breakdown.decode((decoder as JsonDecoder).decodeJsonElement()).map { it.copy(suggestedCategory = null) }
 }
 
 /** A reading says what is on the ticket, not who had it. */
 object ReadingItemsSerializer : KSerializer<List<ReceiptItem>> {
-    override val descriptor: SerialDescriptor = ExpenseItemsSerializer.descriptor
+    private val list = ListSerializer(ReceiptItem.serializer())
+    override val descriptor: SerialDescriptor = list.descriptor
 
-    override fun serialize(encoder: Encoder, value: List<ReceiptItem>) =
-        ExpenseItemsSerializer.serialize(encoder, value)
+    override fun serialize(encoder: Encoder, value: List<ReceiptItem>) = list.serialize(encoder, value)
 
     override fun deserialize(decoder: Decoder): List<ReceiptItem> =
-        ExpenseItemsSerializer.deserialize(decoder).map { it.copy(participantIds = null) }
+        Breakdown.decode((decoder as JsonDecoder).decodeJsonElement()).map { it.copy(participantIds = null) }
+}
+
+/** Text, or nothing: an optional field of the wrong kind does not discard the rest. */
+object LenientString : KSerializer<String?> {
+    override val descriptor: SerialDescriptor = String.serializer().descriptor
+
+    override fun serialize(encoder: Encoder, value: String?) = encoder.encodeString(value.orEmpty())
+
+    override fun deserialize(decoder: Decoder): String? =
+        ((decoder as JsonDecoder).decodeJsonElement() as? JsonPrimitive)?.takeIf { it != JsonNull && it.isString }?.content
 }

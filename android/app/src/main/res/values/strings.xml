@@ -217,8 +217,12 @@
     <string name="not_now">Ahora no</string>
     <string name="model_downloadable">Este móvil puede leer tickets si descarga el modelo de Google. Conviene hacerlo con wifi.</string>
     <string name="model_download">Descargar lector de tickets</string>
-    <string name="model_downloading">Descargando el lector de tickets… %1$s</string>
-    <string name="model_download_failed">No se ha podido descargar. Inténtalo más tarde.</string>
+    <string name="model_downloading">Descargando el lector de tickets…</string>
+    <string name="model_progress">Llevamos %1$s MB de %2$s MB · faltan %3$s MB (%4$d\u00a0%%)</string>
+    <string name="model_progress_unknown">Llevamos %1$s MB</string>
+    <string name="model_retry">Reintentar</string>
+    <string name="model_ready">El lector de tickets está listo. Se leerán los tickets pendientes.</string>
+    <string name="model_download_failed">No se ha podido descargar el lector. Comprueba la conexión e inténtalo de nuevo.</string>
 
     <string name="new_expense">Nuevo gasto</string>
     <string name="edit_expense">Editar gasto</string>
@@ -237,12 +241,6 @@
     <string name="done_stamp">Hecho</string>
     <string name="amount_unconvertible">sin cambio válido</string>
     <string name="category">Categoría</string>
-    <string name="category_food">Comida</string>
-    <string name="category_transport">Transporte</string>
-    <string name="category_lodging">Alojamiento</string>
-    <string name="category_activities">Actividades</string>
-    <string name="category_shopping">Compras</string>
-    <string name="category_other">Otros</string>
     <string name="payer">Pagó</string>
     <string name="participants">Entre quiénes</string>
     <string name="participants_required">Elige al menos a una persona</string>
@@ -363,4 +361,66 @@
     <string name="next_day">Día siguiente</string>
     <string name="change_day">Cambiar día</string>
     <string name="other_date">Otra fecha</string>
+    <string name="categories">Categorías</string>
+    <string name="category_new">Nueva</string>
+    <string name="category_new_named">Nueva: %1$s</string>
+    <string name="category_new_title">Nueva categoría</string>
+    <string name="category_edit">Cambiar categoría</string>
+    <string name="category_name">Nombre de la categoría</string>
+    <string name="category_icon">Dibujo</string>
+    <string name="category_color">Color</string>
+    <string name="category_duplicate">Ya hay una categoría con ese nombre</string>
+    <string name="category_delete">Borrar categoría</string>
+    <string name="category_delete_title">¿Borrar «%1$s»?</string>
+    <string name="category_delete_empty">No tiene gastos.</string>
+    <plurals name="category_delete_uses">
+        <item quantity="one">%1$d gasto o línea la usa. No se borra: pasa a otra categoría.</item>
+        <item quantity="other">%1$d gastos o líneas la usan. No se borran: pasan a otra categoría.</item>
+    </plurals>
+    <string name="category_move_to">Pasan a</string>
+    <string name="category_delete_confirm">Borrar</string>
+    <string name="category_deleted">Has borrado «%1$s».</string>
+    <string name="undo">Deshacer</string>
+    <plurals name="category_uses">
+        <item quantity="one">%1$d gasto o línea</item>
+        <item quantity="other">%1$d gastos o líneas</item>
+    </plurals>
+    <string name="category_unused">Sin gastos</string>
+    <string name="category_limit">Ya hay 40 categorías, que son las que caben.</string>
+    <string-array name="category_icons">
+        <item>Cubiertos</item>
+        <item>Café</item>
+        <item>Bebida</item>
+        <item>Compra del súper</item>
+        <item>Autobús</item>
+        <item>Coche</item>
+        <item>Gasolina</item>
+        <item>Avión</item>
+        <item>Barco</item>
+        <item>Cama</item>
+        <item>Entrada</item>
+        <item>Museo</item>
+        <item>Playa</item>
+        <item>Deporte</item>
+        <item>Bolsa</item>
+        <item>Regalo</item>
+        <item>Salud</item>
+        <item>Teléfono</item>
+        <item>Mascota</item>
+        <item>Niños</item>
+        <item>Dinero</item>
+        <item>Etiqueta</item>
+    </string-array>
+    <string name="review_unread">Revisar: no se ha podido leer</string>
+    <string name="review_day">Revisar: no se ha podido leer; se ha puesto el día de la foto</string>
+    <string name="review_category">Revisar: no se ha podido leer; se ha puesto «Otros»</string>
+    <string name="review_total">Revisar: en el ticket se leen importes distintos</string>
+    <string name="note_model">Leído por la IA del móvil</string>
+    <string name="note_basic">La IA no pudo leerlo; lo ha rellenado el lector básico</string>
+    <string name="note_busy">La IA está ocupada</string>
+    <string name="note_reason">Motivo técnico: %1$s</string>
+    <string name="note_show_reason">Ver el motivo técnico</string>
+    <string name="reread">Volver a leer</string>
+    <string name="rate_line">Cambio del %1$s · %2$s %3$s = %4$s</string>
+    <string name="receipt_enlarge">Ver el ticket en grande</string>
 </resources>
