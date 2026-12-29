@@ -11,6 +11,7 @@ Si cambia una regla, cambia primero `docs/arquitectura.md` y después estos arch
 | `settlement.json` | `expenses` son datos de `expense`. Cada gasto se convierte primero a la moneda base y después se reparte. Los gastos sin participantes no cuentan. `perPersonMinor` solo existe si todos los gastos se reparten entre todo el grupo. |
 | `receipts.json` | Pendientes deducidos de `receipts`, `readings` y `expenses` vigentes. Estado `ready` si hay alguna lectura correcta, `failed` si solo hay fallidas y `waiting` si no hay ninguna. `next` es el ticket que `deviceId` debe leer ahora. |
 | `desglose.json` | Tickets con líneas; las reglas están en `docs/desglose.md`. `codec`: datos de un `expense` o `receiptReading` y las líneas que se deben leer (`items`, o `null` si no hay o se ignoran). `cases`: gastos y resultado. `unitemized` y `shares` van en el orden de `expenses` (`null` si no hay desglose o si el gasto no cuenta); `consumed` es el total por persona y `byCategory`, por categoría. En `paid`, `consumed`, `balances` y `byCategory`, un cero puede figurar o no. |
+| `categorias.json` | Categorías editables; las reglas están en `docs/categorias.md` y más abajo, en «Categorías». |
 | `invitaciones.json` | Enlaces de emparejamiento. `valid`: enlace y la familia que da. `invalid`: enlace y motivo de rechazo. `build`: familia y los dos enlaces que se deben generar, carácter a carácter. |
 
 Las listas `balances` y `paid` se comparan tal cual: un saldo cero puede figurar como `0` o no figurar.
@@ -29,3 +30,26 @@ Reglas exactas, en este orden. El primer fallo da el motivo.
 6. `name`: `n` tiene de 1 a 40 puntos de código Unicode; no son todos espacios (categoría Zs) y no contiene caracteres de control (categoría Cc), controles bidireccionales (propiedad `Bidi_Control`) ni U+2028 o U+2029. No se recorta.
 
 Los parámetros desconocidos se ignoran. Al generar un enlace se escribe `v`, `f`, `n` en ese orden y en `n` se codifica todo salvo `A-Z a-z 0-9 - . _ ~`, con las cifras hexadecimales en mayúsculas. El QR lleva el enlace `https`.
+
+## Categorías
+
+`stored` son las entidades `category` vivas de un viaje: un objeto de id a `data`. A ellas se suman siempre las seis de siempre (`builtIn`) que no estén guardadas.
+
+Identidad y lectura:
+
+- La identidad de una `category` es **el par (`tripId`, id)**: `food` de un viaje y `food` de otro son entidades distintas.
+- Se lee si `name`, `icon` y `color` son textos, `replacedBy` falta, es nulo o es texto, y `name` cumple las reglas del nombre de una invitación con un máximo de 24 puntos de código. No se recorta. `icon` y `color` se conservan sean cuales sean. Una entidad que no se lee es como si no existiera (si es una de siempre, vale la original).
+- `other` está siempre activa: su `replacedBy` se ignora.
+- Un evento `delete` sobre una categoría la quita; si era una de siempre, vuelve la original. Las apps borran con `replacedBy`, no con `delete`.
+
+Reglas:
+
+- **Resolver:** se sigue `replacedBy`. Id desconocido, ciclo o más de 40 pasos (40 sí valen): `other`.
+- **Activas** (`active`): las de siempre en su orden y después las demás por id. `canCreate` si son menos de 40.
+- **Limpiar un nombre** (`clean`), en este orden: los controles (Cc), U+2028 y U+2029 pasan a ser un espacio y se quitan los controles bidireccionales; se recortan los espacios (Zs) de los lados; se toman los 24 primeros puntos de código y se recortan otra vez. Vacío: no hay nombre. Los espacios interiores no se juntan.
+- **Nombres iguales** (`duplicates`): se limpia el candidato y se comparan las claves: minúsculas sin idioma, descomposición NFD, fuera U+0300–U+036F y recorte de espacios. Así `ñ` y `n` son iguales. `match` es la primera activa (en el orden de `active`) con la misma clave; `excluding` es la que se está renombrando.
+- **Propuestas** (`suggestions`): primero el campo principal y luego las líneas. Si `suggestedCategory`, limpia, no es vacía ni `null` (sin distinguir mayúsculas), manda sobre `category`: si coincide con una activa es esa (`id`); si no, es nueva (`new`). Como mucho tres nuevas distintas por ticket, y nunca más de las que faltan para llegar a 40 activas (se comparan por clave y vale la primera grafía); a partir de ahí, nada. Sin propuesta, `category` resuelta si es un id conocido, y si no, nada (`null`): la línea usa la del gasto y en el gasto decide la persona.
+- **Viaje nuevo** (`newTrip`): parte de las `stored` del viaje más reciente. Se escriben las activas propias, con el id nuevo de `newIds`; las de siempre guardadas, con su id; y las de siempre borradas, con `replacedBy` igual al destino ya resuelto (con su id nuevo si es propia). Las propias borradas no se copian.
+- **Unión** (`merge`): la de siempre (gana el `hlc` mayor, por entidad completa), con la identidad por viaje.
+- **Totales** (`totals`): cada categoría, del gasto o de una línea, se resuelve **antes** de agrupar y redondear; el resto es como en `docs/desglose.md`.
+- En `receiptReading`, `suggestedCategory?` va junto a `category` y en cada línea. Si no es texto se ignora, sin descartar nada más. En `expense` no se guarda.

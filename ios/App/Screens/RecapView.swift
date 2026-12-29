@@ -80,17 +80,9 @@ struct RecapView: View {
         }
     }
 
-    /// One picture per day, then the rest, up to six.
-    private var highlights: [CarlosCore.Record<Photo>] {
-        var seen: Set<String> = []
-        let first = state.photos.filter { seen.insert($0.value.day).inserted }
-        let ids = Set(first.map(\.id))
-        return Array((first + state.photos.filter { !ids.contains($0.id) }).prefix(6))
-    }
-
     /// Two columns, built all at once so that scrolling never creates a card that drops again.
     private var collage: some View {
-        let shown = highlights
+        let shown = state.highlights(6)
         let drop = model.motion.shouldPlay("recap")
         return Grid(horizontalSpacing: 14, verticalSpacing: 18) {
             ForEach(Array(stride(from: 0, to: shown.count, by: 2)), id: \.self) { start in

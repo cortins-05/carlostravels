@@ -22,9 +22,11 @@ public struct EntityKey: Sendable, Hashable {
     public var entity: String
     public var entityId: String
 
-    public init(_ entity: String, _ entityId: String) {
+    /// The six categories of always have the same id in every trip, so a category is told apart by
+    /// its trip too.
+    public init(_ entity: String, _ entityId: String, tripId: String = "") {
         self.entity = entity
-        self.entityId = entityId
+        self.entityId = entity == EntityType.category ? "\(tripId)/\(entityId)" : entityId
     }
 }
 
@@ -45,7 +47,7 @@ public enum Merge {
     ) -> [EntityKey: EntityState] {
         var result = initial
         for event in events {
-            let key = EntityKey(event.entity, event.entityId)
+            let key = EntityKey(event.entity, event.entityId, tripId: event.tripId)
             if let next = apply(result[key], event) { result[key] = next }
         }
         return result

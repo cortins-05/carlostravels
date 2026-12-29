@@ -37,7 +37,9 @@ jobs:
           echo "$PWD/xcodegen/bin" >> "$GITHUB_PATH"
 
       - name: Core tests
-        run: swift test --package-path Core
+        run: |
+          set -o pipefail
+          swift test --package-path Core 2>&1 | tee core-tests.log
 
       - name: Generate project
         run: xcodegen generate
@@ -72,9 +74,9 @@ jobs:
       - name: Report errors as annotations
         if: ${{ failure() }}
         run: |
-          for log in build-sim.log build-device.log; do
+          for log in core-tests.log build-sim.log build-device.log; do
             [ -f "$log" ] || continue
-            errors=$(grep -E '(error:|Testing failed|Test Case .* failed|BUILD FAILED)' "$log" | sed "s#$GITHUB_WORKSPACE/##g" | sort -u | head -60 || true)
+            errors=$(grep -E '(error:|recorded an issue|Fatal error|Testing failed|Test Case .* failed|BUILD FAILED)' "$log" | sed "s#$GITHUB_WORKSPACE/##g" | sort -u | head -60 || true)
             [ -n "$errors" ] || errors=$(tail -40 "$log")
             errors=${errors//'%'/%25}; errors=${errors//$'\r'/%0D}; errors=${errors//$'\n'/%0A}
             echo "::error title=$log::$errors"
