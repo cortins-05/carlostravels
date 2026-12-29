@@ -60,7 +60,7 @@ open CarlosTravels.xcodeproj
 
 En Xcode, elige tu equipo en *Signing & Capabilities* y ejecuta en el iPhone. Con una cuenta de Apple gratuita la app caduca a los 7 días y hay que volver a instalarla encima (sin borrarla, para no perder los datos).
 
-Sin Mac, el flujo manual **iOS** de GitHub Actions compila, prueba y deja un IPA **sin firmar**, que hay que firmar antes de instalarlo.
+Sin Mac, el flujo manual **iOS** de GitHub Actions compila, prueba y deja un IPA **sin firmar**. Se firma e instala como explica [esta guía](docs/instalar-iphone.md).
 
 ## Privacidad
 
