@@ -114,6 +114,26 @@ class ImageStore(
         }
     }
 
+    /**
+     * Removes what an import left behind when the process died between writing the files and
+     * recording the photo. A file goes only if its name is one of our identifiers, nothing in
+     * [mentioned] has that identifier, and it has been there longer than any import lasts.
+     * Returns how many files were removed.
+     */
+    fun removeUnrecorded(mentioned: Set<String>, now: Long = System.currentTimeMillis()): Int {
+        var removed = 0
+        for (folder in listOf(originalDir, mediaDir, thumbDir)) {
+            for (file in folder.listFiles().orEmpty()) {
+                val id = file.name.substringBeforeLast('.').lowercase()
+                val age = now - file.lastModified()
+                // A date in the future means the clock has moved: no way to tell how old it is.
+                val abandoned = file.isFile && age > ORPHAN_AGE_MS && file.lastModified() > 0
+                if (abandoned && ownId.matches(id) && id !in mentioned && file.delete()) removed++
+            }
+        }
+        return removed
+    }
+
     suspend fun import(uri: Uri, keepOriginal: Boolean): ImportedImage? = withContext(Dispatchers.IO) {
         val mime = context.contentResolver.getType(uri)
         import(mime, keepOriginal) {
@@ -240,6 +260,8 @@ class ImageStore(
         private const val THUMB_QUALITY = 80
         private const val SPARE_BYTES = 50L * 1024 * 1024
         private const val PART = ".part"
+        private const val ORPHAN_AGE_MS = 24L * 60 * 60 * 1000
+        private val ownId = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
         private val exifDate = DateTimeFormatter.ofPattern("yyyy:MM:dd HH:mm:ss")
 
         private val extensions = mapOf(
