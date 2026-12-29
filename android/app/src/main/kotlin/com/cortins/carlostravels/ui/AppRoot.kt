@@ -233,6 +233,7 @@ private fun Navigation(container: AppContainer, offerFamily: Boolean, onFamilyOf
                         state = connection,
                         serverInvite = { container.connection.invite().first },
                         joinServer = { family, server -> container.joinServer(family, server) },
+                        keepIosClient = container.connection::keepIosClientId,
                         openDrive = {
                             container.connectionStore.wizard = WizardProgress(Kind.DRIVE, DRIVE_SIGN_IN_STEP, haveProject = true)
                             navigation.navigate(Routes.CONNECTION + "?resume=true")

@@ -32,6 +32,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.cortins.carlostravels.R
+import com.cortins.carlostravels.domain.Invitation
 import com.cortins.carlostravels.data.connection.ConnectionState
 import com.cortins.carlostravels.data.connection.Kind
 import com.cortins.carlostravels.data.connection.WizardProgress
@@ -96,6 +97,7 @@ class ConnectionActions(
     val otherAccount: () -> Unit = {},
     val useFamily: (Family) -> Unit = {},
     val progress: () -> Unit = {},
+    val saveIosClient: (String) -> Unit = {},
     val checkAddress: (String) -> Unit = {},
     val connect: (String, String) -> Unit = { _, _ -> },
 )
@@ -284,7 +286,33 @@ private fun Status(state: ConnectionState, busy: Busy, actions: ConnectionAction
             )
         }
     }
+    if (state.kind == Kind.DRIVE) InviteIphone(state.iosClientId, actions)
     SecondaryButton(stringResource(R.string.change_connection), { actions.go(Page.Choose) }, Modifier.fillMaxWidth())
+}
+
+/** Optional: the iOS client, so that invited iPhones need not type it. */
+@Composable
+private fun InviteIphone(saved: String?, actions: ConnectionActions) {
+    var typed by rememberSaveable(saved) { mutableStateOf(saved.orEmpty()) }
+    val value = typed.trim()
+    NotebookCard {
+        Text(stringResource(R.string.iphone_title), style = Type.heading(18), modifier = Modifier.semantics { heading() })
+        Text(stringResource(R.string.iphone_text), style = Type.body)
+        SecondaryButton(
+            stringResource(R.string.drive_client_open), { actions.open(Links.CLIENTS) }, Modifier.fillMaxWidth(),
+        )
+        Field(
+            typed, { typed = it.take(200) }, stringResource(R.string.iphone_client),
+            capitalization = KeyboardCapitalization.None,
+        )
+        if (value == saved) {
+            Text(stringResource(R.string.iphone_saved), style = Type.hand(20), color = Theme.colors.tealAccent)
+        } else if (Invitation.isIosClientId(value)) {
+            SecondaryButton(
+                stringResource(R.string.iphone_save), { actions.saveIosClient(value) }, Modifier.fillMaxWidth(),
+            )
+        }
+    }
 }
 
 @Composable

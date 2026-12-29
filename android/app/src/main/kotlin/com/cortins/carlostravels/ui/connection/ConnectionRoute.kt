@@ -143,6 +143,7 @@ fun ConnectionRoute(
         actions = ConnectionActions(
             close = onClose,
             progress = onProgress,
+            saveIosClient = { typed -> family?.let { connection.keepIosClientId(it.id, typed) } },
             go = ::go,
             choose = { kind ->
                 when {

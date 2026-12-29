@@ -57,7 +57,7 @@ El iPhone necesita su propio cliente, **en el mismo proyecto** (si se creara otr
 2. En <https://console.developers.google.com/auth/clients>: **Create client**, tipo **iOS**, pega el identificador en «Bundle ID» y pulsa **Create**.
 3. Copia el **Client ID** (termina en `.apps.googleusercontent.com`; no es secreto) y pégalo en la app, en el paso siguiente.
 
-El ID se escribe una vez: las invitaciones que se envían desde ese iPhone lo llevan (`i`) y los demás iPhone no tienen que teclearlo. Por ahora las invitaciones creadas en Android no lo llevan.
+El ID se escribe una vez: las invitaciones que se envían desde ese iPhone lo llevan (`i`) y los demás iPhone no tienen que teclearlo. También se puede pegar en un móvil Android, en **Mi familia → Conexión → Para invitar iPhone**, y sus invitaciones lo llevan.
 
 Si la app se firma de otra manera (por ejemplo, con otra cuenta gratuita) y su identificador cambia, crea otro cliente iOS con el nuevo.
 
