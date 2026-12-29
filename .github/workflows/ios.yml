@@ -1,6 +1,6 @@
 name: iOS
 
-# Manual only: macOS minutes of a private repository are expensive.
+# Manual only: macOS runners are slow and scarce.
 on:
   workflow_dispatch:
 
@@ -68,6 +68,17 @@ jobs:
           mkdir -p build/ipa/Payload
           cp -R build/device/Build/Products/Release-iphoneos/CarlosTravels.app build/ipa/Payload/
           (cd build/ipa && zip -qry CarlosTravels-unsigned.ipa Payload)
+
+      - name: Report errors as annotations
+        if: ${{ failure() }}
+        run: |
+          for log in build-sim.log build-device.log; do
+            [ -f "$log" ] || continue
+            errors=$(grep -E '(error:|Testing failed|Test Case .* failed|BUILD FAILED)' "$log" | sed "s#$GITHUB_WORKSPACE/##g" | sort -u | head -60 || true)
+            [ -n "$errors" ] || errors=$(tail -40 "$log")
+            errors=${errors//'%'/%25}; errors=${errors//$'\r'/%0D}; errors=${errors//$'\n'/%0A}
+            echo "::error title=$log::$errors"
+          done
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}

@@ -253,7 +253,7 @@ final class AppModel {
         if !saved {
             files.discardFailedImport(
                 mediaId: imported.mediaId,
-                originalExtension: keepOriginalOnFailure ? nil : imported.original?.ext)
+                originalExtension: keepOriginalOnFailure ? nil : imported.original.ext)
         }
         return saved
     }
