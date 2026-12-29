@@ -1,6 +1,7 @@
 package com.cortins.carlostravels.ui.trip
 
 import android.content.ActivityNotFoundException
+import android.os.SystemClock
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -101,6 +102,9 @@ import kotlinx.coroutines.launch
 private class Loaded(val state: TripState?)
 
 /** Which full screen form is open over the tabs, as "kind" or "kind:id". */
+/** Longer than any double tap, shorter than anyone going to the camera and coming back. */
+private const val CAMERA_GAP_MS = 1000L
+
 private object Editor {
     const val NOTE = "note"
     const val PLACE = "place"
@@ -182,6 +186,7 @@ fun TripRoute(
     val receiptPicker = rememberLauncherForActivityResult(PickVisualMedia()) { uri: Uri? ->
         if (uri != null) addTicket({ context.contentResolver.openInputStream(uri) })
     }
+    var cameraAsked by remember { mutableStateOf<Long?>(null) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
         val shot = shotPath?.let(::File)
         shotPath = null
@@ -197,6 +202,11 @@ fun TripRoute(
     }
 
     fun takePicture(receipt: Boolean) {
+        // A second tap before the camera covers the screen would open another one on top, and
+        // only the last of the two shots would have anyone to collect it.
+        val now = SystemClock.elapsedRealtime()
+        if (cameraAsked?.let { now - it < CAMERA_GAP_MS } == true) return
+        cameraAsked = now
         val folder = File(context.cacheDir, "camera").apply { mkdirs() }
         val shot = File(folder, "${newId()}.jpg")
         shotPath = shot.path

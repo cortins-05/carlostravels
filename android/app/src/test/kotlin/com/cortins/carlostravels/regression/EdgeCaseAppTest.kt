@@ -186,6 +186,20 @@ class EdgeCaseAppTest {
     }
 
     @Test
+    fun `tapping twice on the camera button opens one camera`() {
+        newTrip()
+        tap("Gastos")
+        await("Fotografiar un ticket")
+        compose.onNodeWithText("Fotografiar un ticket").performClick().performClick()
+        compose.waitForIdle()
+        val shadow = shadowOf(compose.activity)
+        val first = shadow.nextStartedActivityForResult
+        assertEquals(MediaStore.ACTION_IMAGE_CAPTURE, first.intent.action)
+        // A second camera on top would leave one of the two shots without anyone to collect it.
+        assertNull(shadow.nextStartedActivityForResult)
+    }
+
+    @Test
     fun `damaged data is announced until the person has read it`() {
         newTrip()
         container.settings.setDatabaseDamaged(true)
