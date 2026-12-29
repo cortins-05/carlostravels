@@ -36,6 +36,7 @@ import com.cortins.carlostravels.domain.TripState
 import com.cortins.carlostravels.export.MemoryPdf
 import com.cortins.carlostravels.receipts.AiReceiptReader
 import com.cortins.carlostravels.receipts.GeminiReceiptReader
+import com.cortins.carlostravels.receipts.ModelDownload
 import com.cortins.carlostravels.receipts.ModelStatus
 import com.cortins.carlostravels.receipts.OcrReceiptReader
 import com.cortins.carlostravels.receipts.ReadResult
@@ -611,19 +612,26 @@ class AppContainer(private val context: Context) {
     }
 
     fun downloadModel() {
-        if (readerState.value.downloadedBytes != null) return
-        readerState.update { it.copy(downloadedBytes = 0) }
+        if (readerState.value.download != null) return
+        // Already under way when the app came back: how much there was to do is not known.
+        val resumed = readerState.value.status == ModelStatus.DOWNLOADING
+        readerState.update { it.copy(download = ModelDownload(0), downloadFailed = false) }
         scope.launch {
+            var failed = false
             try {
-                aiReader.download().collect { bytes -> readerState.update { it.copy(downloadedBytes = bytes) } }
+                aiReader.download().collect { news ->
+                    readerState.update { it.copy(download = news.after(it.download, resumed)) }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e("CarlosTravels", "Model download failed", e)
+                failed = true
                 message(R.string.model_download_failed)
             } finally {
-                readerState.update { it.copy(downloadedBytes = null) }
+                readerState.update { it.copy(download = null, downloadFailed = failed) }
                 refreshReader()
+                if (!failed && readerState.value.status == ModelStatus.AVAILABLE) message(R.string.model_ready)
                 processor.wake()
             }
         }

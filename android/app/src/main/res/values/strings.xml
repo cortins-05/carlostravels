@@ -217,8 +217,12 @@
     <string name="not_now">Ahora no</string>
     <string name="model_downloadable">Este móvil puede leer tickets si descarga el modelo de Google. Conviene hacerlo con wifi.</string>
     <string name="model_download">Descargar lector de tickets</string>
-    <string name="model_downloading">Descargando el lector de tickets… %1$s</string>
-    <string name="model_download_failed">No se ha podido descargar. Inténtalo más tarde.</string>
+    <string name="model_downloading">Descargando el lector de tickets…</string>
+    <string name="model_progress">Llevamos %1$s MB de %2$s MB · faltan %3$s MB (%4$d\u00a0%%)</string>
+    <string name="model_progress_unknown">Llevamos %1$s MB</string>
+    <string name="model_retry">Reintentar</string>
+    <string name="model_ready">El lector de tickets está listo. Se leerán los tickets pendientes.</string>
+    <string name="model_download_failed">No se ha podido descargar el lector. Comprueba la conexión e inténtalo de nuevo.</string>
 
     <string name="new_expense">Nuevo gasto</string>
     <string name="edit_expense">Editar gasto</string>

@@ -7,6 +7,7 @@ import com.cortins.carlostravels.domain.Receipt
 import com.cortins.carlostravels.domain.ReceiptProposal
 import com.cortins.carlostravels.domain.Trip
 import com.cortins.carlostravels.receipts.AiReceiptReader
+import com.cortins.carlostravels.receipts.ModelDownload
 import com.cortins.carlostravels.receipts.ModelStatus
 import com.cortins.carlostravels.receipts.ReadResult
 import com.cortins.carlostravels.receipts.ReceiptProcessor
@@ -41,7 +42,7 @@ class ReceiptProcessorTest {
         var model = ModelStatus.AVAILABLE
         val read = mutableListOf<String>()
         override suspend fun status() = model
-        override fun download() = emptyFlow<Long>()
+        override fun download() = emptyFlow<ModelDownload>()
         override suspend fun read(image: File, baseCurrency: String, categories: CategorySet): ReadResult {
             read += image.name
             return answer(image)

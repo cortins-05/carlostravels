@@ -31,8 +31,8 @@ enum class ModelStatus { AVAILABLE, DOWNLOADABLE, DOWNLOADING, UNAVAILABLE }
 interface AiReceiptReader : ReceiptReader {
     suspend fun status(): ModelStatus
 
-    /** Downloads the model, emitting the bytes received so far; fails with an exception. */
-    fun download(): Flow<Long>
+    /** Downloads the model, emitting how it goes; fails with an exception. */
+    fun download(): Flow<ModelDownload>
 
     /**
      * The lines of a ticket whose total has already been read, as a request of its own: whatever

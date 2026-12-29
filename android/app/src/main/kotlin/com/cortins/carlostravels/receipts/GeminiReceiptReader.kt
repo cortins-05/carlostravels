@@ -48,10 +48,15 @@ class GeminiReceiptReader(
         // Phones without AICore fail instead of answering UNAVAILABLE.
         ModelStatus.UNAVAILABLE
     }
-    override fun download(): Flow<Long> = flow {
+    override fun download(): Flow<ModelDownload> = flow {
+        var total: Long? = null
         model.download().collect { status ->
             when (status) {
-                is DownloadStatus.DownloadProgress -> emit(status.totalBytesDownloaded)
+                is DownloadStatus.DownloadStarted -> {
+                    total = status.bytesToDownload
+                    emit(ModelDownload(0, total))
+                }
+                is DownloadStatus.DownloadProgress -> emit(ModelDownload(status.totalBytesDownloaded, total))
                 is DownloadStatus.DownloadFailed -> throw status.e
                 else -> Unit
             }
