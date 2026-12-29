@@ -105,6 +105,14 @@ struct ConnectionView: View {
             if state.syncing { ProgressView() }
             if let problem = state.problem {
                 Text(problem.spanish(kind)).appFont(.body, 15).foregroundStyle(Theme.berryAccent)
+                if problem == .signInNeeded {
+                    Button {
+                        show(.drive(7))
+                    } label: {
+                        Text("Entrar con Google").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(ActionButtonStyle())
+                }
             }
             ForEach(state.details(kind), id: \.self) { line in
                 Text(line).appFont(.body, 14).foregroundStyle(Theme.muted)
