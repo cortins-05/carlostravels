@@ -68,6 +68,7 @@ import com.cortins.carlostravels.ui.components.AppIcons
 import com.cortins.carlostravels.ui.diary.DiaryActions
 import com.cortins.carlostravels.ui.diary.DiaryScreen
 import com.cortins.carlostravels.ui.edit.ExpenseEditor
+import com.cortins.carlostravels.ui.edit.IncomingLines
 import com.cortins.carlostravels.ui.edit.NoteEditor
 import com.cortins.carlostravels.ui.edit.OriginalState
 import com.cortins.carlostravels.ui.edit.OriginalViewer
@@ -476,12 +477,15 @@ private fun EditorContent(
         }
 
         Editor.REVIEW, Editor.BY_HAND -> {
+            val reader by container.reader.collectAsStateWithLifecycle()
             // The ticket stays known after someone else confirms it, to warn about duplicates.
             val receipt = state.receipts.firstOrNull { it.id == id } ?: return Gone()
             val base = state.trip.value.baseCurrency
             val proposal = remember {
                 state.pending.firstOrNull { it.receipt.id == id }?.proposal?.let {
-                    ReceiptProposal(it.merchant, it.date, it.amountMinor, it.currency, it.category)
+                    ReceiptProposal(
+                        it.merchant, it.date, it.amountMinor, it.currency, it.category, it.items.orEmpty(),
+                    )
                 }
             }
             val review = kind == Editor.REVIEW && proposal != null
@@ -503,6 +507,15 @@ private fun EditorContent(
                 prefill = if (review) Prefill.AI_PROPOSAL else Prefill.OCR_HINT,
                 hint = hint,
                 lookingForHint = looking,
+                // They arrive after the total, on this phone or from the one that read the ticket.
+                incomingLines = if (review) {
+                    state.pending.firstOrNull { it.receipt.id == id }?.proposal
+                        ?.takeIf { !it.items.isNullOrEmpty() }
+                        ?.let { IncomingLines(it.currency ?: base, it.items.orEmpty()) }
+                } else {
+                    null
+                },
+                lookingForLines = review && reader.readingLines == receipt.id,
                 alreadyConfirmed = state.expenses.any { it.value.receiptMediaId == receipt.value.mediaId },
                 onSave = {
                     // Confirming a ticket ends with its stamp.

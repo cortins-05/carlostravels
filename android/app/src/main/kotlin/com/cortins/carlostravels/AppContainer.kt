@@ -28,6 +28,7 @@ import com.cortins.carlostravels.receipts.OcrReceiptReader
 import com.cortins.carlostravels.receipts.ReadResult
 import com.cortins.carlostravels.receipts.ReceiptProcessor
 import com.cortins.carlostravels.receipts.ReceiptReader
+import com.cortins.carlostravels.receipts.linesOf
 import com.cortins.carlostravels.receipts.readingOf
 import com.cortins.carlostravels.ui.expenses.ReaderUi
 import com.cortins.carlostravels.ui.trips.TripDraft
@@ -70,8 +71,9 @@ class AppContainer(private val context: Context) {
     val repository = TripRepository(database, settings.deviceId)
     val images = ImageStore(context)
     private val gallery = Gallery(context)
-    private val aiReader: AiReceiptReader = GeminiReceiptReader()
-    val ocrReader: ReceiptReader = OcrReceiptReader()
+    private val textReader = OcrReceiptReader()
+    private val aiReader: AiReceiptReader = GeminiReceiptReader { textReader.text(it).orEmpty() }
+    val ocrReader: ReceiptReader = textReader
     val processor = ReceiptProcessor(repository, aiReader, images::file)
 
     val events = Channel<UiEvent>(Channel.BUFFERED)
@@ -346,15 +348,25 @@ class AppContainer(private val context: Context) {
                     is ReadResult.Failed -> result.partial
                     ReadResult.Deferred -> null
                 }
+                val ok = result is ReadResult.Read && result.proposal.ok
+                val readingId = newId()
+                val reading = readingOf(receiptId, repository.deviceId, System.currentTimeMillis(), ok, proposal)
                 if (result != ReadResult.Deferred) {
-                    repository.put(
-                        EntityType.RECEIPT_READING, tripId, newId(),
-                        readingOf(receiptId, repository.deviceId, System.currentTimeMillis(), result is ReadResult.Read, proposal),
-                    )
+                    repository.put(EntityType.RECEIPT_READING, tripId, readingId, reading)
                 }
+                // The form opens with the total; the lines join it when they are ready.
+                if (ok) readerState.update { it.copy(reading = null, readingLines = receiptId) }
                 events.trySend(UiEvent.OpenReceipt(tripId, receiptId))
+                if (ok) {
+                    val lines = aiReader.linesOf(
+                        images.file(image.mediaId), proposal?.currency ?: state.trip.value.baseCurrency,
+                    )
+                    if (lines.isNotEmpty()) {
+                        repository.put(EntityType.RECEIPT_READING, tripId, readingId, reading.copy(items = lines))
+                    }
+                }
             } finally {
-                readerState.update { it.copy(reading = null) }
+                readerState.update { it.copy(reading = null, readingLines = null) }
             }
         }
     }

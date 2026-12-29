@@ -228,6 +228,47 @@
     <string name="export_failed">No se ha podido crear el PDF. Puede que no quede espacio.</string>
     <string name="share_chooser">Compartir recuerdo</string>
 
+    <string name="lines_show">Ver desglose</string>
+    <string name="lines_add_all">Añadir desglose</string>
+    <string name="lines_hide">Ocultar desglose</string>
+    <plurals name="lines_count">
+        <item quantity="one">%d línea</item>
+        <item quantity="other">%d líneas</item>
+    </plurals>
+    <plurals name="lines_doubtful">
+        <item quantity="one">%d línea para revisar</item>
+        <item quantity="other">%d líneas para revisar</item>
+    </plurals>
+    <string name="lines_looking">Leyendo las líneas del ticket…</string>
+    <string name="lines_title">Desglose</string>
+    <string name="lines_help">Toca una línea para cambiarla o elegir quién la tomó.</string>
+    <string name="lines_empty">Sin líneas todavía. El gasto se puede guardar solo con el total.</string>
+    <string name="lines_incomplete">Hay una línea del desglose sin un importe válido: complétala o bórrala.</string>
+    <string name="line_add">Añadir línea</string>
+    <string name="line_delete">Borrar línea</string>
+    <string name="line_done">Listo</string>
+    <string name="line_name">Qué es</string>
+    <string name="line_quantity">Cantidad (opcional)</string>
+    <string name="line_amount">Importe de la línea</string>
+    <string name="line_discount">Es un descuento</string>
+    <string name="line_category">Categoría de la línea</string>
+    <string name="line_category_same">La del gasto</string>
+    <string name="line_who">Quién lo tomó</string>
+    <string name="line_unnamed">Sin nombre</string>
+    <string name="line_review">Revisar</string>
+    <string name="line_edit_action">cambiar la línea y quién la tomó</string>
+    <string name="line_close_action">cerrar la línea</string>
+    <string name="line_shared_by_all">Entre todos</string>
+    <string name="line_shared_by">Entre %1$s</string>
+    <string name="lines_sum">Suma de las líneas</string>
+    <string name="lines_unitemized">Sin desglosar</string>
+    <string name="lines_unitemized_help">Se reparte según lo que tomó cada uno.</string>
+    <string name="lines_over">Las líneas suman más que el total.</string>
+    <string name="lines_total">Total</string>
+    <string name="lines_shares">A cada uno</string>
+    <string name="by_category">Por categoría</string>
+    <string name="by_person">Por persona</string>
+
     <string name="pdf_places">Lugares</string>
     <string name="pdf_notes">Notas</string>
     <string name="pdf_expenses">Gastos</string>

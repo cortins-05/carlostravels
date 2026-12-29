@@ -86,6 +86,9 @@ data class Expense(
     val day: String,
     val participantIds: List<String>,
     val receiptMediaId: String? = null,
+    /** The lines of the ticket, see docs/desglose.md. They never change [amountMinor]. */
+    @Serializable(with = ExpenseItemsSerializer::class)
+    val items: List<ReceiptItem>? = null,
 )
 
 @Serializable
@@ -107,6 +110,8 @@ data class ReceiptReading(
     val amountMinor: Long? = null,
     val currency: String? = null,
     val category: String? = null,
+    @Serializable(with = ReadingItemsSerializer::class)
+    val items: List<ReceiptItem>? = null,
 )
 
 /** A live entity together with its identity and the clock of the event that produced it. */
