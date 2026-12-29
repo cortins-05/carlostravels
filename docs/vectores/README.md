@@ -13,6 +13,7 @@ Si cambia una regla, cambia primero `docs/arquitectura.md` y después estos arch
 | `desglose.json` | Tickets con líneas; las reglas están en `docs/desglose.md`. `codec`: datos de un `expense` o `receiptReading` y las líneas que se deben leer (`items`, o `null` si no hay o se ignoran). `cases`: gastos y resultado. `unitemized` y `shares` van en el orden de `expenses` (`null` si no hay desglose o si el gasto no cuenta); `consumed` es el total por persona y `byCategory`, por categoría. En `paid`, `consumed`, `balances` y `byCategory`, un cero puede figurar o no. |
 | `categorias.json` | Categorías editables; las reglas están en `docs/categorias.md` y más abajo, en «Categorías». |
 | `invitaciones.json` | Enlaces de emparejamiento. `valid`: enlace y la familia que da. `invalid`: enlace y motivo de rechazo. `build`: familia y los dos enlaces que se deben generar, carácter a carácter. |
+| `invitaciones-v2.json` | Lo mismo para la versión 2 (servidor propio): además `server`, `code` y los motivos `server` y `code`. |
 
 Las listas `balances` y `paid` se comparan tal cual: un saldo cero puede figurar como `0` o no figurar.
 
@@ -25,11 +26,18 @@ Reglas exactas, en este orden. El primer fallo da el motivo.
 1. `not_invitation`: se quitan los espacios, tabuladores y saltos de línea de los extremos. El resto debe medir 2048 caracteres como máximo, usar solo ASCII visible (de `!` a `~`), empezar exactamente (distinguiendo mayúsculas) por `https://cortins-05.github.io/carlostravels/unirse/#` o por `carlostravels://unirse?` y no tener ningún `#` después.
 2. `encoding`: los parámetros se separan por `&` (los trozos vacíos se ignoran) y cada uno por su primer `=` (sin `=`, el valor es vacío). Clave y valor se descodifican con porcentajes; el resultado debe ser UTF-8 estricto. `+` es un signo más, no un espacio.
 3. `duplicate`: ninguna clave descodificada puede repetirse, aunque no se conozca.
-4. `version`: `v` es exactamente `1`.
+4. `version`: `v` es exactamente `1` o `2`.
 5. `family_id`: `f` es un UUID con guiones (8-4-4-4-12). Se aceptan mayúsculas y se guarda en minúsculas.
 6. `name`: `n` tiene de 1 a 40 puntos de código Unicode; no son todos espacios (categoría Zs) y no contiene caracteres de control (categoría Cc), controles bidireccionales (propiedad `Bidi_Control`) ni U+2028 o U+2029. No se recorta.
 
-Los parámetros desconocidos se ignoran. Al generar un enlace se escribe `v`, `f`, `n` en ese orden y en `n` se codifica todo salvo `A-Z a-z 0-9 - . _ ~`, con las cifras hexadecimales en mayúsculas. El QR lleva el enlace `https`.
+Solo con `v=2`, después del nombre:
+
+7. `server`: `s` es una dirección canónica: `https://`, un dominio en minúsculas de al menos dos etiquetas (la última con alguna letra) y `:puerto` solo si no es 443. Nada más.
+8. `code`: `c` son exactamente 32 caracteres `A-Z2-7`.
+
+Con `v=1`, `t=drive` indica que la familia usa Google Drive; `s` y `c` se ignoran.
+
+Los parámetros desconocidos se ignoran. Al generar un enlace se escribe `v`, `f`, `n` en ese orden, seguidos de `t=drive` o de `s` y `c`, y en `n` y `s` se codifica todo salvo `A-Z a-z 0-9 - . _ ~`, con las cifras hexadecimales en mayúsculas. El QR lleva el enlace `https`.
 
 ## Categorías
 

@@ -2,7 +2,7 @@
 
 Un buzón pequeño, en tu casa, que puede sustituir a Google Drive. Guarda y entrega los lotes de cambios y las fotos de la familia. No mezcla viajes, no lee su contenido para decidir nada y no usa IA. Los móviles siguen funcionando sin conexión.
 
-> **Las apps todavía no saben usarlo.** El servicio está hecho y probado, pero la opción "Servidor propio" de Android y de iPhone está por programar (ver `docs/conexion.md`).
+> La app de **Android** ya sabe usarlo, desde **Mi familia → Conexión → Servidor propio**. La de iPhone, todavía no (ver `docs/conexion.md`).
 
 Cada familia solo ve lo suyo. Las fotos y los datos se guardan **sin cifrar** en el disco del servidor: quien administra la máquina puede verlos.
 
@@ -190,7 +190,7 @@ sudo docker compose up -d
 
 `restore` comprueba la copia entera antes de escribir y se niega a sobrescribir datos. Si cambiaste `CARLOS_DATA_DIR`, usa esa carpeta. Cuando veas que todo está bien, borra `datos.antiguo`.
 
-Los móviles detectan que el servidor ha vuelto atrás y deben volver a subir lo que tengan (las apps aún tienen que programarlo).
+Los móviles detectan que el servidor ha vuelto atrás y vuelven a subir todo lo que tienen, originales incluidos.
 
 Las invitaciones y los accesos quedan como estaban al hacer la copia: **si habías quitado un móvil después, quítalo otra vez**.
 
