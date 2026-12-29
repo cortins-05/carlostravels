@@ -159,9 +159,9 @@ struct ColorSwatches: View {
 }
 
 extension View {
-    /// The rows of a form or list, over the paper.
+    /// A form keeps its usual look in the light theme and goes over the paper in the dark one.
     func themedForm() -> some View {
-        scrollContentBackground(.hidden).background(Theme.paper)
+        scrollContentBackground(.hidden).background(Theme.formBackground)
     }
 }
 

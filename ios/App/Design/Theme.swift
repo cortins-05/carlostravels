@@ -42,6 +42,10 @@ enum Theme {
     static let onFill = color(Palette.onFill)
     static let shadow = color(Palette.shadow)
 
+    static let formBackground = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark ? UIColor(hex: Palette.paper.dark) : .systemGroupedBackground
+    })
+
     /// Only in the dark theme: a light edge for what is filled with a member or brand colour.
     static let memberRing = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark ? UIColor(hex: Palette.ink.dark) : .clear
