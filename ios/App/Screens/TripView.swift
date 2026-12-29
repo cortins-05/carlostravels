@@ -27,6 +27,7 @@ struct TripView: View {
     @Environment(AppModel.self) var model
     @State var sheet: TripSheet?
     @State var day = ""
+    @Namespace var photos
 
     var body: some View {
         Group {
@@ -44,6 +45,12 @@ struct TripView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { TabBar() }
         .overlay(alignment: .top) { progress }
+        .overlay {
+            if let stamp = model.stamp {
+                DoneStamp { model.clearStamp() }.id(stamp)
+            }
+        }
+        .environment(\.photoNamespace, photos)
         .sheet(item: $sheet) { item in sheetContent(item) }
         #if DEBUG
         .onAppear {
@@ -83,7 +90,7 @@ struct TripView: View {
         case .note(let record, let day): NoteForm(record: record, day: day)
         case .place(let record, let day): PlaceForm(record: record, day: day)
         case .expense(let draft): ExpenseForm(draft: draft)
-        case .photo(let id): PhotoDetail(photoId: id)
+        case .photo(let id): PhotoDetail(photoId: id).photoDestination(id, in: self.photos)
         case .ticket: TicketCapture()
         case .editTrip: TripFormView(editing: true)
         }
@@ -122,7 +129,7 @@ private struct TabBar: View {
             .background(selected ? Theme.teal : Color.clear, in: RoundedRectangle(cornerRadius: 14))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("tab-\(tab.rawValue)")
     }

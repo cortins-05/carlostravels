@@ -9,6 +9,7 @@ struct MapScreen: View {
     @State var selected: Int?
     @State var focusDay: String?
     @State var failed = false
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     var body: some View {
         let stops = Stops.of(state)
@@ -43,8 +44,11 @@ struct MapScreen: View {
 
     private func mapCard(_ stops: [Stop]) -> some View {
         let files = model.files
+        let animated = model.motion.enabled && !reduceMotion
         return TripMap(
             stops: stops, focusDay: focusDay, thumbnail: { files.thumbnail($0) },
+            animated: animated, reveal: animated && model.motion.shouldPlay("route"),
+            revealed: { model.motion.markPlayed("route") },
             selected: $selected, failed: $failed)
             .frame(height: 380)
             .overlay(alignment: .top) {
@@ -118,7 +122,7 @@ struct MapScreen: View {
                 if focusDay == day { RoundedRectangle(cornerRadius: 12).stroke(Theme.teal, lineWidth: 2) }
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityHint("Encuadra el mapa en este día")
     }
 }

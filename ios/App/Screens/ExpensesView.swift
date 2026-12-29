@@ -4,6 +4,8 @@ import SwiftUI
 struct ExpensesView: View {
     let state: TripState
     @Binding var sheet: TripSheet?
+    @Environment(AppModel.self) var model
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     private var base: String { state.trip.value.baseCurrency }
 
@@ -50,8 +52,7 @@ struct ExpensesView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Total del viaje").appFont(.bold, 15)
                 Spacer()
-                Text(Money.format(state.totals.totalMinor, currency: base)).appFont(.title, 34)
-                    .minimumScaleFactor(0.5).lineLimit(1)
+                total
             }
             .accessibilityElement(children: .combine)
             if let share = state.totals.perPersonMinor {
@@ -66,7 +67,13 @@ struct ExpensesView: View {
                 Text("Aún no hay gastos.").appFont(.body, 15).foregroundStyle(Theme.muted)
             }
             ForEach(state.expenses) { record in
-                ExpenseLine(record: record, state: state) { sheet = .expense(ExpenseDraft(record: record)) }
+                Entrance(
+                    .ticket, fresh: model.motion.isFresh(record.id), delay: MotionTiming.afterSheet,
+                    entered: { model.motion.entered(record.id) }
+                ) { _ in
+                    ExpenseLine(record: record, state: state) { sheet = .expense(ExpenseDraft(record: record)) }
+                }
+                .transition(Motion.peel(reduceMotion: reduceMotion))
             }
             if !state.expenses.isEmpty { paid }
         }
@@ -74,6 +81,17 @@ struct ExpensesView: View {
         .padding(16)
         .background(.white)
         .shadow(color: Theme.ink.opacity(0.14), radius: 8, y: 6)
+        .animation(Motion.remove, value: state.expenses.map(\.id))
+    }
+
+    private var total: some View {
+        let key = state.trip.id
+        let value = state.totals.totalMinor
+        return CountingAmount(
+            target: value, currency: base, previous: model.motion.previousTotal(key, current: value),
+            shownNow: { model.motion.showTotal(key, value) }
+        )
+        .appFont(.title, 34).minimumScaleFactor(0.5).lineLimit(1)
     }
 
     private var paid: some View {
@@ -134,6 +152,6 @@ private struct ExpenseLine: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
     }
 }

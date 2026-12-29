@@ -49,6 +49,9 @@ struct RecapView: View {
             .padding(20)
         }
         .background(Theme.teal)
+        .onAppear {
+            if !state.photos.isEmpty { model.motion.markPlayed("recap") }
+        }
         .sheet(isPresented: $showingAll) { AllPhotos(state: state) }
         .sheet(item: $shared) { ShareSheet(url: $0.url) }
     }
@@ -85,25 +88,46 @@ struct RecapView: View {
         return Array((first + state.photos.filter { !ids.contains($0.id) }).prefix(6))
     }
 
+    /// Two columns, built all at once so that scrolling never creates a card that drops again.
     private var collage: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible())], spacing: 18) {
-            ForEach(Array(highlights.enumerated()), id: \.element.id) { index, photo in
-                Button {
-                    sheet = .photo(id: photo.id)
-                } label: {
-                    Polaroid(
-                        caption: photo.value.caption ?? CalendarDay.short(photo.value.day),
-                        angle: index.isMultiple(of: 2) ? -3 : 3, taped: index.isMultiple(of: 3)
-                    ) {
-                        Color.clear.aspectRatio(1.1, contentMode: .fit)
-                            .overlay { LocalImage(url: model.files.thumbnail(photo.value.mediaId)) }
-                            .clipped()
+        let shown = highlights
+        let drop = model.motion.shouldPlay("recap")
+        return Grid(horizontalSpacing: 14, verticalSpacing: 18) {
+            ForEach(Array(stride(from: 0, to: shown.count, by: 2)), id: \.self) { start in
+                GridRow {
+                    ForEach(start..<min(start + 2, shown.count), id: \.self) { index in
+                        Entrance(
+                            .drop, fresh: drop,
+                            delay: Stagger.delay(
+                                index: index, count: shown.count,
+                                total: MotionTiming.recap, item: MotionTiming.recapDrop)
+                        ) { _ in
+                            card(shown[index], index: index)
+                        }
+                        .id(shown[index].id)
                     }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Foto del \(CalendarDay.full(photo.value.day))")
             }
         }
+        .animation(Motion.remove, value: shown.map(\.id))
+    }
+
+    private func card(_ photo: CarlosCore.Record<Photo>, index: Int) -> some View {
+        Button {
+            sheet = .photo(id: photo.id)
+        } label: {
+            Polaroid(
+                caption: photo.value.caption ?? CalendarDay.short(photo.value.day),
+                angle: index.isMultiple(of: 2) ? -3 : 3, taped: index.isMultiple(of: 3)
+            ) {
+                Color.clear.aspectRatio(1.1, contentMode: .fit)
+                    .overlay { LocalImage(url: model.files.thumbnail(photo.value.mediaId)) }
+                    .clipped()
+            }
+        }
+        .buttonStyle(.pressable)
+        .photoSource(photo.id)
+        .accessibilityLabel("Foto del \(CalendarDay.full(photo.value.day))")
     }
 
     private var stats: some View {
@@ -155,6 +179,7 @@ private struct AllPhotos: View {
     @Environment(AppModel.self) var model
     @Environment(\.dismiss) var dismiss
     @State var opened: CarlosCore.Record<Photo>?
+    @Namespace var grid
 
     var body: some View {
         NavigationStack {
@@ -168,7 +193,8 @@ private struct AllPhotos: View {
                                 .overlay { LocalImage(url: model.files.thumbnail(photo.value.mediaId), maxPixel: 360) }
                                 .clipped()
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
+                        .photoSource(photo.id)
                         .accessibilityLabel("Foto del \(CalendarDay.full(photo.value.day))")
                     }
                 }
@@ -179,7 +205,8 @@ private struct AllPhotos: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } }
             }
-            .sheet(item: $opened) { PhotoDetail(photoId: $0.id) }
+            .environment(\.photoNamespace, grid)
+            .sheet(item: $opened) { PhotoDetail(photoId: $0.id).photoDestination($0.id, in: grid) }
         }
     }
 }

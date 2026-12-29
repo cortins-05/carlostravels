@@ -82,6 +82,7 @@ struct FamilyView: View {
 
 private struct InviteView: View {
     let family: Family
+    @Environment(AppModel.self) var model
     @State var code: UIImage?
 
     var body: some View {
@@ -90,10 +91,15 @@ private struct InviteView: View {
             VStack(spacing: 18) {
                 Text(family.name).appFont(.title, 28).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
                 if let code {
-                    Image(uiImage: code).interpolation(.none).resizable().scaledToFit()
-                        .padding(20)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 16))
-                        .accessibilityLabel("Código QR de la invitación a \(family.name)")
+                    Entrance(
+                        .card, fresh: model.motion.shouldPlay("qr:\(family.id)"),
+                        entered: { model.motion.markPlayed("qr:\(family.id)") }
+                    ) { _ in
+                        Image(uiImage: code).interpolation(.none).resizable().scaledToFit()
+                            .padding(20)
+                            .background(.white, in: RoundedRectangle(cornerRadius: 16))
+                            .accessibilityLabel("Código QR de la invitación a \(family.name)")
+                    }
                 }
                 Text("Que lo escaneen desde \"Mi familia\" en Carlos Travels o con la cámara del móvil.")
                     .appFont(.body, 16).foregroundStyle(Theme.ink).multilineTextAlignment(.center)

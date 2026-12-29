@@ -1,3 +1,4 @@
+import CarlosCore
 import SwiftUI
 
 struct ScreenHeader: View {
@@ -21,13 +22,26 @@ struct ActionButtonStyle: ButtonStyle {
     var text: Color = .white
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .appFont(.bold, 17)
-            .foregroundStyle(text)
-            .padding(.horizontal, 20)
-            .frame(minHeight: 52)
-            .background(fill, in: Capsule())
-            .opacity(configuration.isPressed ? 0.8 : 1)
+        Pill(configuration: configuration, fill: fill, text: text)
+    }
+
+    private struct Pill: View {
+        let configuration: Configuration
+        let fill: Color
+        let text: Color
+        @Environment(\.accessibilityReduceMotion) var reduceMotion
+
+        var body: some View {
+            configuration.label
+                .appFont(.bold, 17)
+                .foregroundStyle(text)
+                .padding(.horizontal, 20)
+                .frame(minHeight: 52)
+                .background(fill, in: Capsule())
+                .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
+                .opacity(configuration.isPressed ? 0.85 : 1)
+                .animation(Motion.press, value: configuration.isPressed)
+        }
     }
 }
 
@@ -45,6 +59,8 @@ struct Polaroid<Content: View>: View {
     var caption: String
     var angle: Double = 0
     var taped = true
+    /// The tape goes on once the photo has landed.
+    var landed = true
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -56,7 +72,14 @@ struct Polaroid<Content: View>: View {
         .padding([.top, .horizontal], 7)
         .padding(.bottom, 4)
         .background(.white)
-        .overlay(alignment: .top) { if taped { Tape().offset(y: -9) } }
+        .overlay(alignment: .top) {
+            if taped {
+                Tape().offset(y: -9)
+                    .scaleEffect(x: landed ? 1 : 0.4)
+                    .opacity(landed ? 1 : 0)
+                    .animation(Motion.tape.delay(MotionTiming.photo), value: landed)
+            }
+        }
         .shadow(color: Theme.ink.opacity(0.18), radius: 7, y: 6)
         .rotationEffect(.degrees(angle))
     }

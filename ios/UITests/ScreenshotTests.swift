@@ -9,7 +9,7 @@ final class ScreenshotTests: XCTestCase {
     @MainActor
     private func capture(_ screen: String, waiting seconds: TimeInterval) {
         let app = XCUIApplication()
-        app.launchArguments = ["-sampleData", "-screen", screen]
+        app.launchArguments = ["-sampleData", "-noAnimations", "-screen", screen]
         app.launch()
         XCTAssertTrue(app.buttons["tab-\(screen)"].waitForExistence(timeout: 60), "no se abre \(screen)")
         // Pictures and, on the map, tiles load after the screen appears.

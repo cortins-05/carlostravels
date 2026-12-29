@@ -37,6 +37,9 @@ struct ExpenseForm: View {
     @State var payerId = ""
     @State var participants: Set<String> = []
     @State var loaded = false
+    /// Fields of a read ticket shown so far; they appear one after another.
+    @State var filled: Int?
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     private var base: String { model.tripState?.trip.value.baseCurrency ?? "EUR" }
     private var amountMinor: Int64? { Money.parse(amount, currency: currency) }
@@ -66,11 +69,31 @@ struct ExpenseForm: View {
         .onAppear(perform: load)
     }
 
+    /// Faint, never invisible: every field can be touched from the start.
+    private func fieldOpacity(_ index: Int) -> Double {
+        filled.map { index < $0 ? 1 : 0.05 } ?? 1
+    }
+
+    /// Only the first time the reading of a ticket is opened.
+    private func startFilling() {
+        guard let receipt = draft.receipt, draft.proposal != nil, !reduceMotion,
+              model.motion.shouldPlay("fields:\(receipt.id)")
+        else { return }
+        model.motion.markPlayed("fields:\(receipt.id)")
+        filled = 0
+        Task {
+            for count in 1...5 {
+                try? await Task.sleep(for: .seconds(MotionTiming.field))
+                withAnimation(Motion.fade) { filled = count }
+            }
+        }
+    }
+
     private var amountSection: some View {
         Section {
-            TextField("Concepto", text: $title)
-            TextField("Importe", text: $amount).keyboardType(.decimalPad)
-            CurrencyPicker(title: "Moneda", selection: $currency)
+            TextField("Concepto", text: $title).opacity(fieldOpacity(0))
+            TextField("Importe", text: $amount).keyboardType(.decimalPad).opacity(fieldOpacity(1))
+            CurrencyPicker(title: "Moneda", selection: $currency).opacity(fieldOpacity(2))
             if currency != base {
                 TextField("Cuántos \(base) es 1 \(currency)", text: $rate).keyboardType(.decimalPad)
             }
@@ -80,7 +103,8 @@ struct ExpenseForm: View {
                     Text(item.spanishName).tag(item.rawValue)
                 }
             }
-            DayPicker(title: "Día", day: $day)
+            .opacity(fieldOpacity(3))
+            DayPicker(title: "Día", day: $day).opacity(fieldOpacity(4))
         } footer: {
             if draft.proposal != nil {
                 Text("Leído del ticket. Compruébalo antes de guardar: lo dudoso está en blanco.")
@@ -108,6 +132,7 @@ struct ExpenseForm: View {
     private func load() {
         guard !loaded, let state = model.tripState else { return }
         loaded = true
+        startFilling()
         day = draft.day
         currency = base
         payerId = state.myMemberId
@@ -138,9 +163,11 @@ struct ExpenseForm: View {
             authorId: draft.expense?.authorId ?? state.myMemberId, payerId: payerId, title: trimmed,
             amountMinor: amountMinor, currency: currency, rateToBase: rateText, category: category,
             day: day, participantIds: participants.sorted(), receiptMediaId: mediaId)
-        return model.save {
+        let saved = model.save {
             [try .put(EntityType.expense, tripId: state.trip.id, id: draft.recordId ?? newID(), expense)]
         }
+        if saved && draft.recordId == nil && draft.receipt != nil { model.stampDone() }
+        return saved
     }
 
     private func delete() -> Bool {

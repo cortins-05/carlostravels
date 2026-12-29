@@ -5,6 +5,7 @@ struct PendingReceiptsSection: View {
     let state: TripState
     @Binding var sheet: TripSheet?
     @Environment(AppModel.self) var model
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     var body: some View {
         if !state.pending.isEmpty {
@@ -12,7 +13,7 @@ struct PendingReceiptsSection: View {
                 Text("Tickets pendientes").appFont(.title, 19).foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
                 ForEach(state.pending) { item in
-                    row(item)
+                    row(item).transition(Motion.peel(reduceMotion: reduceMotion))
                 }
                 if !ReceiptReader.isAvailable {
                     Text("Este iPhone no lee tickets. Todavía no hay sincronización entre móviles: de momento rellénalos a mano.")
@@ -20,6 +21,7 @@ struct PendingReceiptsSection: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .animation(Motion.remove, value: state.pending.map(\.id))
         }
     }
 
@@ -36,6 +38,7 @@ struct PendingReceiptsSection: View {
         HStack(alignment: .top, spacing: 12) {
             LocalImage(url: model.files.thumbnail(item.receipt.value.mediaId), maxPixel: 200)
                 .frame(width: 56, height: 72)
+                .modifier(ScanLine(active: model.readingReceiptId == item.id))
                 .accessibilityLabel("Foto del ticket")
             VStack(alignment: .leading, spacing: 6) {
                 Text(status(item.state)).appFont(.bold, 15).foregroundStyle(Theme.ink)
