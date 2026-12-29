@@ -56,8 +56,13 @@ private struct OAuthAndDrive: HTTPClient {
 
         // On mobile data everything goes but the original.
         a.network.unmetered = false
+        let before = await a.connection.state().backlog
+        #expect(before.photos.count == 1 && before.originals == SyncAmount(count: 1, bytes: 1000))
         await a.connection.sync()
         state = await a.connection.state()
+        // What was moved and what is left add up to what there was.
+        #expect(state.moved.changes == before.changes && state.moved.photos == before.photos)
+        #expect(state.backlog.originals == before.originals && state.backlog.changes == 0)
         #expect(state.problem == nil && state.pending == 1 && state.lastSync != nil)
         #expect(a.scheduler.asked.contains("originalsWaiting"))
         a.network.unmetered = true

@@ -17,6 +17,46 @@ public struct SyncReport: Sendable, Equatable {
     }
 }
 
+public struct SyncAmount: Sendable, Equatable {
+    public var count = 0
+    public var bytes: Int64 = 0
+
+    public init(count: Int = 0, bytes: Int64 = 0) {
+        self.count = count
+        self.bytes = bytes
+    }
+
+    mutating func add(_ more: Int64, count: Int = 1) {
+        self.count += count
+        bytes += more
+    }
+}
+
+/// Things by kind: what is still to move, or what this run has moved. Their sum is the run's
+/// total, so a progress bar made from both does not go back.
+public struct SyncTally: Sendable, Equatable {
+    public var changes = 0
+    public var photos = SyncAmount()
+    public var originals = SyncAmount()
+    /// Pictures of others that are being brought here. Their size is only known once they arrive.
+    public var downloads = SyncAmount()
+    /// Originals whose photo is already counted among the changes.
+    public var originalsWithTheirChange = 0
+
+    public init() {}
+
+    /// The number shown as pending: each thing counts once.
+    public var pending: Int { changes + originals.count - originalsWithTheirChange }
+}
+
+/// One thing that the mailbox has just confirmed, or that has just arrived.
+public enum SyncStep: Sendable, Equatable {
+    case changes(Int)
+    case photo(bytes: Int64)
+    case original(bytes: Int64)
+    case download(bytes: Int64)
+}
+
 /// One device's side of the mailbox. Every step is recorded only once the mailbox has confirmed
 /// it, so a run cut at any point is simply run again. The same rules as on Android.
 ///
@@ -36,16 +76,19 @@ public struct SyncEngine: Sendable {
     private let mediaURL: @Sendable (String) -> URL
     private let originalURL: @Sendable (String, String) -> URL
     private let destination: String
+    private let onStep: @Sendable (SyncStep) async -> Void
 
     public init(
         store: Store, transport: any SyncTransport, mediaURL: @escaping @Sendable (String) -> URL,
-        originalURL: (@Sendable (String, String) -> URL)? = nil, destination: String = ""
+        originalURL: (@Sendable (String, String) -> URL)? = nil, destination: String = "",
+        onStep: @escaping @Sendable (SyncStep) async -> Void = { _ in }
     ) {
         self.store = store
         self.transport = transport
         self.mediaURL = mediaURL
         self.originalURL = originalURL ?? { mediaId, ext in mediaURL(mediaId + "-original-" + ext) }
         self.destination = destination
+        self.onStep = onStep
     }
 
     /// Takes note of a new destination. Needs no network.
@@ -169,6 +212,7 @@ public struct SyncEngine: Sendable {
                 try store.setMeta(appliedKey(prefix, ref), "1")
                 try store.markSent(chunk.map(\.id))
                 sent += chunk.count
+                await onStep(.changes(Set(chunk.map { [$0.entity, $0.entityId] }).count))
             }
         }
         return (sent, problem)
@@ -225,6 +269,7 @@ public struct SyncEngine: Sendable {
             try await transport.writeMedia(tripId: tripId, mediaId: mediaId, source: file)
         }
         try store.setMeta(key, "1")
+        await onStep(.photo(bytes: (try? fileSize(file)) ?? 0))
     }
 
     private func pictures(_ state: TripState) -> [String] {
@@ -256,6 +301,7 @@ public struct SyncEngine: Sendable {
                 else { continue }
                 try files.moveItem(at: part, to: url)
                 try store.setMeta(mediaKey(prefix, trip.id, mediaId), "1")
+                await onStep(.download(bytes: (try? fileSize(url)) ?? 0))
             }
         }
     }
@@ -276,6 +322,7 @@ public struct SyncEngine: Sendable {
                         try await transport.writeOriginal(tripId: trip.id, mediaId: mediaId, ext: ext, source: file)
                     }
                     try store.setMeta(key, "1")
+                    await onStep(.original(bytes: original.bytes))
                 } catch let error as SyncError {
                     switch error.problem {
                     // One file that cannot go must not hold back the others.
@@ -312,24 +359,36 @@ public struct SyncEngine: Sendable {
 
     /// What this phone has that the mailbox has not confirmed: things changed, plus originals
     /// whose photo is not among them. Needs no network; call `prepare` first.
-    public func pending() throws -> Int {
+    public func pending() throws -> Int { try backlog().pending }
+
+    /// The same by kind, with sizes. Needs no network.
+    public func backlog() throws -> SyncTally {
         let prefix = try prefix()
         // An entity is its trip, type and id: the built in categories repeat ids in every trip.
         let things = Set(try store.outbox().map { [$0.tripId, $0.entity, $0.entityId] })
-        var count = things.count
+        var tally = SyncTally()
+        tally.changes = things.count
         for trip in try store.trips() {
             guard let state = try store.tripState(trip.id) else { continue }
+            for mediaId in pictures(state) {
+                let file = mediaURL(mediaId)
+                if !exists(file) {
+                    tally.downloads.count += 1
+                } else if try store.meta(mediaKey(prefix, trip.id, mediaId)) == nil {
+                    tally.photos.add((try? fileSize(file)) ?? 0)
+                }
+            }
             for photo in state.photos {
                 guard let original = photo.value.original else { continue }
                 let mediaId = photo.value.mediaId
-                if !things.contains([trip.id, EntityType.photo, photo.id]),
-                   try store.meta(originalKey(prefix, trip.id, mediaId)) == nil,
+                if try store.meta(originalKey(prefix, trip.id, mediaId)) == nil,
                    exists(originalURL(mediaId, original.ext)) {
-                    count += 1
+                    tally.originals.add(original.bytes)
+                    if things.contains([trip.id, EntityType.photo, photo.id]) { tally.originalsWithTheirChange += 1 }
                 }
             }
         }
-        return count
+        return tally
     }
 
     private func appliedKey(_ prefix: String, _ ref: BatchRef) -> String { "applied:\(prefix)\(ref.tripId)/\(ref.name)" }

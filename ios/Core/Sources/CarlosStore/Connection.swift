@@ -17,6 +17,10 @@ public struct ConnectionState: Sendable, Equatable {
     public var problem: Problem?
     /// Things on this phone that the mailbox has not confirmed.
     public var pending = 0
+    /// What is still to move, by kind.
+    public var backlog = SyncTally()
+    /// What the run in course has moved.
+    public var moved = SyncTally()
     public var used: Int64?
     public var quota: Int64?
     public var needsUpdate = false
@@ -68,6 +72,7 @@ public actor Connection {
     private let now: @Sendable () -> Int64
 
     private var syncing = false
+    private var moved = SyncTally()
     private var observer: (@Sendable (ConnectionState) -> Void)?
     private var busy = false
     private var waiters: [CheckedContinuation<Void, Never>] = []
@@ -120,7 +125,9 @@ public actor Connection {
         state.online = network.online
         state.lastSync = text(Key.lastSync).flatMap { Int64($0) }
         state.problem = text(Key.problem).flatMap(Problem.init)
-        state.pending = kind == .local ? 0 : (try? engine(InMemoryTransport()).pending()) ?? 0
+        if kind != .local { state.backlog = (try? engine(InMemoryTransport()).backlog()) ?? SyncTally() }
+        state.pending = state.backlog.pending
+        state.moved = moved
         state.used = text(Key.used).flatMap { Int64($0) }
         state.quota = text(Key.quota).flatMap { Int64($0) }
         state.needsUpdate = text(Key.update) == "1"
@@ -181,7 +188,20 @@ public actor Connection {
         let files = files
         return SyncEngine(
             store: store, transport: transport, mediaURL: { files.reduced($0) },
-            originalURL: { files.original($0, ext: $1) }, destination: destination)
+            originalURL: { files.original($0, ext: $1) }, destination: destination,
+            onStep: { [weak self] in await self?.step($0) })
+    }
+
+    private func step(_ step: SyncStep) {
+        switch step {
+        case .changes(let count): moved.changes += count
+        case .photo(let bytes): moved.photos = SyncAmount(count: moved.photos.count + 1, bytes: moved.photos.bytes + bytes)
+        case .original(let bytes):
+            moved.originals = SyncAmount(count: moved.originals.count + 1, bytes: moved.originals.bytes + bytes)
+        case .download(let bytes):
+            moved.downloads = SyncAmount(count: moved.downloads.count + 1, bytes: moved.downloads.bytes + bytes)
+        }
+        publish()
     }
 
     private var originalsAllowed: Bool { !wifiOnly || network.unmetered }
@@ -221,6 +241,7 @@ public actor Connection {
         defer { unlock() }
         if kind == .local { return }
         syncing = true
+        moved = SyncTally()
         publish()
         do {
             if let transport = try transport() {
