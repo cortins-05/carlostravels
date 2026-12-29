@@ -2500,7 +2500,7 @@
           "amountMinor": 5000,
           "currency": "EUR",
           "rateToBase": "1",
-          "category": "leisure",
+          "category": "activities",
           "day": "2026-10-09",
           "participantIds": [
             "00000001-0000-4000-8000-000000000000",
@@ -2576,7 +2576,7 @@
           "food": 2000,
           "shopping": 1500,
           "other": 500,
-          "leisure": 1000
+          "activities": 1000
         }
       }
     },
