@@ -118,8 +118,11 @@ class JourneyTest {
         field("¿Qué ha pasado?").performTextClearance()
         type("¿Qué ha pasado?", "Texto nuevo")
         press("Guardar")
-        await("Texto nuevo")
         stored { it!!.notes.single().value.text == "Texto nuevo" }
+        // The form closes a moment after the data is stored, and until then the same words
+        // are in its field: tapping them there would open nothing.
+        gone("Editar nota")
+        await("Texto nuevo")
 
         press("Texto nuevo")
         await("Editar nota")
@@ -150,6 +153,7 @@ class JourneyTest {
         press("Guardar")
         stored { it!!.expenses.singleOrNull()?.value?.amountMinor == 2450L }
 
+        gone("Nuevo gasto")
         await("Cena")
         compose.onAllNodesWithText("Cena", substring = true).onFirst().performScrollTo().performClick()
         await("Editar gasto")
@@ -158,6 +162,7 @@ class JourneyTest {
         press("Guardar")
         stored { it!!.expenses.singleOrNull()?.value?.amountMinor == 3000L }
 
+        gone("Editar gasto")
         await("Cena")
         compose.onAllNodesWithText("Cena", substring = true).onFirst().performScrollTo().performClick()
         await("Editar gasto")
