@@ -53,7 +53,11 @@ import com.cortins.carlostravels.ui.connection.ConnectionEntry
 import com.cortins.carlostravels.ui.connection.ConnectionRoute
 import com.cortins.carlostravels.ui.connection.DRIVE_SIGN_IN_STEP
 import com.cortins.carlostravels.ui.connection.FamilySharing
+import com.cortins.carlostravels.ui.connection.LocalSyncNotice
 import com.cortins.carlostravels.ui.connection.OriginalsSetting
+import com.cortins.carlostravels.ui.connection.SyncNotice
+import com.cortins.carlostravels.ui.connection.SyncScreen
+import com.cortins.carlostravels.ui.connection.noticeText
 import com.cortins.carlostravels.ui.connection.connectionPlace
 import com.cortins.carlostravels.ui.connection.connectionSummary
 import com.cortins.carlostravels.ui.family.FamilyActions
@@ -86,6 +90,7 @@ private object Routes {
     const val NEW_TRIP = "new-trip"
     const val PROFILE = "profile"
     const val FAMILY = "family"
+    const val SYNC = "sync"
     const val CONNECTION = "connection"
     const val TRIP = "trip/{tripId}"
     fun trip(id: String) = "trip/$id"
@@ -180,13 +185,16 @@ private fun Navigation(container: AppContainer, offerFamily: Boolean, onFamilyOf
                 val trips by remember { container.repository.trips() }.collectAsStateWithLifecycle(emptyList())
                 val family by container.settings.family.collectAsStateWithLifecycle()
                 val connection by container.connection.state.collectAsStateWithLifecycle()
+                val progress by container.connection.progress.collectAsStateWithLifecycle()
+                val notice = noticeText(connection, progress)
                 TripListScreen(
                     trips,
-                    sharing = if (connection.kind == Kind.LOCAL) {
+                    sharing = notice ?: if (connection.kind == Kind.LOCAL) {
                         null
                     } else {
                         connectionPlace(connection) + " · " + connectionSummary(connection)
                     },
+                    onSharing = if (notice != null) ({ open(Routes.SYNC) }) else null,
                     familyName = family?.name,
                     onFamily = { open(Routes.FAMILY) },
                     onOpen = { open(Routes.trip(it)) },
@@ -198,7 +206,17 @@ private fun Navigation(container: AppContainer, offerFamily: Boolean, onFamilyOf
                 Routes.CONNECTION + "?resume={resume}",
                 arguments = listOf(navArgument("resume") { defaultValue = "false" }),
             ) { entry ->
-                ConnectionRoute(container, { close(entry) }, entry.arguments?.getString("resume") == "true")
+                ConnectionRoute(
+                    container, { close(entry) }, entry.arguments?.getString("resume") == "true",
+                    onProgress = { open(Routes.SYNC) },
+                )
+            }
+            composable(Routes.SYNC) { entry ->
+                val connection by container.connection.state.collectAsStateWithLifecycle()
+                val progress by container.connection.progress.collectAsStateWithLifecycle()
+                val scope = rememberCoroutineScope()
+                LaunchedEffect(Unit) { container.connection.refresh() }
+                SyncScreen(connection, progress, { scope.launch { container.connection.sync() } }, { close(entry) })
             }
             composable(Routes.FAMILY) { entry ->
                 val family by container.settings.family.collectAsStateWithLifecycle()
@@ -294,12 +312,19 @@ private fun Navigation(container: AppContainer, offerFamily: Boolean, onFamilyOf
             }
             composable(Routes.TRIP) { entry ->
                 val tripId = entry.arguments?.getString("tripId") ?: return@composable
-                TripRoute(
-                    container, tripId,
-                    receiptToOpen = receiptToOpen,
-                    onReceiptOpened = { receiptToOpen = null },
-                    onLeave = { navigation.popBackStack(Routes.TRIPS, inclusive = false) },
-                )
+                val notice: @Composable () -> Unit = {
+                    val connection by container.connection.state.collectAsStateWithLifecycle()
+                    val progress by container.connection.progress.collectAsStateWithLifecycle()
+                    noticeText(connection, progress)?.let { SyncNotice(it) { open(Routes.SYNC) } }
+                }
+                CompositionLocalProvider(LocalSyncNotice provides notice) {
+                    TripRoute(
+                        container, tripId,
+                        receiptToOpen = receiptToOpen,
+                        onReceiptOpened = { receiptToOpen = null },
+                        onLeave = { navigation.popBackStack(Routes.TRIPS, inclusive = false) },
+                    )
+                }
             }
         }
         SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp))

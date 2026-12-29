@@ -10,6 +10,7 @@ import com.cortins.carlostravels.domain.EventCodec
 import com.cortins.carlostravels.domain.OriginalFile
 import java.io.File
 import java.io.RandomAccessFile
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
@@ -35,6 +36,7 @@ class SyncEngine(
     private val mediaFile: (String) -> File,
     private val originalFile: (mediaId: String, ext: String) -> File,
     private val destination: String = "",
+    private val tracker: SyncTracker = SyncTracker(),
 ) {
     /** Takes note of a new destination. Needs no network. */
     suspend fun prepare() {
@@ -74,6 +76,7 @@ class SyncEngine(
 
     private suspend fun run(originals: Boolean): SyncReport {
         val prefix = prefix()
+        tracker.include(remaining())
         val (sent, tooLarge) = push(prefix)
         var received = 0
         var needsUpdate = false
@@ -118,6 +121,8 @@ class SyncEngine(
             }
         }
 
+        // Now that the news are in, it is known what has to come down.
+        tracker.include(remaining())
         downloadMissingMedia(prefix)
         uploadMedia(prefix)
         val problem = (if (originals) uploadOriginals(prefix) else null) ?: tooLarge ?: Problem.CLOCK.takeIf { early }
@@ -142,6 +147,7 @@ class SyncEngine(
                 repository.setMeta(appliedKey(prefix, ref), "1")
                 repository.markSent(chunk.map { it.id })
                 sent += chunk.size
+                for (event in chunk) tracker.done(true, Load.CHANGES, changeKey(event))
             }
         }
         return sent to problem
@@ -192,8 +198,13 @@ class SyncEngine(
         val key = mediaKey(prefix, tripId, mediaId)
         val file = mediaFile(mediaId)
         if (repository.meta(key) != null || !file.exists()) return
-        if (!transport.hasMedia(tripId, mediaId)) transport.writeMedia(tripId, mediaId, file)
+        val item = "$tripId/$mediaId"
+        tracker.include(listOf(Item(true, Load.PHOTOS, item, file.length())))
+        withContext(SentBytes { tracker.sent(Load.PHOTOS, item, it) }) {
+            if (!transport.hasMedia(tripId, mediaId)) transport.writeMedia(tripId, mediaId, file)
+        }
         repository.setMeta(key, "1")
+        tracker.done(true, Load.PHOTOS, item)
     }
 
     /** Pictures the mailbox does not have yet although no event is waiting for them. */
@@ -219,6 +230,7 @@ class SyncEngine(
                 try {
                     if (transport.readMedia(trip.id, mediaId, part) && looksWhole(part) && part.renameTo(file)) {
                         repository.setMeta(mediaKey(prefix, trip.id, mediaId), "1")
+                        tracker.done(false, Load.PHOTOS, "${trip.id}/$mediaId")
                     }
                 } finally {
                     part.delete()
@@ -252,10 +264,15 @@ class SyncEngine(
                 val file = originalFile(mediaId, original.ext)
                 if (repository.meta(key) != null || !file.exists()) continue
                 try {
-                    if (!transport.hasOriginal(trip.id, mediaId, original.ext)) {
-                        transport.writeOriginal(trip.id, mediaId, original.ext, file)
+                    val item = "${trip.id}/$mediaId"
+                    tracker.include(listOf(Item(true, Load.ORIGINALS, item, file.length())))
+                    withContext(SentBytes { tracker.sent(Load.ORIGINALS, item, it) }) {
+                        if (!transport.hasOriginal(trip.id, mediaId, original.ext)) {
+                            transport.writeOriginal(trip.id, mediaId, original.ext, file)
+                        }
                     }
                     repository.setMeta(key, "1")
+                    tracker.done(true, Load.ORIGINALS, item)
                 } catch (e: SyncException) {
                     when (e.problem) {
                         // One file that cannot go must not hold back the others.
@@ -313,6 +330,34 @@ class SyncEngine(
         }
         return count
     }
+
+    /** Everything known to be still to travel, both ways. Needs no network; call [prepare] first. */
+    suspend fun remaining(): List<Item> {
+        val prefix = prefix()
+        val items = repository.outbox().map { Item(true, Load.CHANGES, changeKey(it)) }.distinct().toMutableList()
+        for (trip in repository.tripList()) {
+            val state = repository.tripStateNow(trip.id) ?: continue
+            for (mediaId in state.photos.map { it.value.mediaId } + state.receipts.map { it.value.mediaId }) {
+                val file = mediaFile(mediaId)
+                val item = "${trip.id}/$mediaId"
+                if (!file.exists()) {
+                    items += Item(false, Load.PHOTOS, item)
+                } else if (repository.meta(mediaKey(prefix, trip.id, mediaId)) == null) {
+                    items += Item(true, Load.PHOTOS, item, file.length())
+                }
+            }
+            for (photo in state.photos) {
+                val original = photo.value.original ?: continue
+                val file = originalFile(photo.value.mediaId, original.ext)
+                if (file.exists() && repository.meta(originalKey(prefix, trip.id, photo.value.mediaId)) == null) {
+                    items += Item(true, Load.ORIGINALS, "${trip.id}/${photo.value.mediaId}", file.length())
+                }
+            }
+        }
+        return items
+    }
+
+    private fun changeKey(event: Event) = "${event.tripId}/${event.entity}/${event.entityId}"
 
     private fun appliedKey(prefix: String, ref: BatchRef) = "applied:$prefix${ref.tripId}/${ref.name}"
 

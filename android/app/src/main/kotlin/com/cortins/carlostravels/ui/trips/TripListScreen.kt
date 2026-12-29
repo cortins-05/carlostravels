@@ -45,6 +45,8 @@ fun TripListScreen(
     onFamily: () -> Unit = {},
     /** Where the trips are and how far sharing has got; null while they are only here. */
     sharing: String? = null,
+    /** Opens the progress screen; set only while something moves or waits. */
+    onSharing: (() -> Unit)? = null,
 ) {
     Column(
         Modifier.fillMaxSize().background(Theme.colors.paper).windowInsetsPadding(WindowInsets.safeDrawing),
@@ -55,7 +57,9 @@ fun TripListScreen(
         Text(
             sharing ?: stringResource(R.string.data_only_here),
             style = Type.small, color = Theme.colors.muted,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
+            modifier = Modifier
+                .then(if (onSharing != null) Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onSharing) else Modifier)
+                .padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
         )
         LazyColumn(
             Modifier.weight(1f),

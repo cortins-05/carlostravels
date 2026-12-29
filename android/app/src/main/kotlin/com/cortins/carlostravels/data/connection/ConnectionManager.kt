@@ -12,6 +12,8 @@ import com.cortins.carlostravels.data.sync.ServerDevice
 import com.cortins.carlostravels.data.sync.ServerTransport
 import com.cortins.carlostravels.data.sync.SyncEngine
 import com.cortins.carlostravels.data.sync.SyncException
+import com.cortins.carlostravels.data.sync.SyncProgress
+import com.cortins.carlostravels.data.sync.SyncTracker
 import com.cortins.carlostravels.data.sync.SyncTransport
 import com.cortins.carlostravels.data.sync.TokenProvider
 import com.cortins.carlostravels.data.sync.UploadSessions
@@ -55,6 +57,8 @@ data class ConnectionState(
     val quota: Long? = null,
     val needsUpdate: Boolean = false,
     val wifiOnly: Boolean = true,
+    /** On a network paid by volume, where originals wait if [wifiOnly]. */
+    val metered: Boolean = false,
 )
 
 /** A photo whose original is not on this phone. */
@@ -84,6 +88,12 @@ class ConnectionManager(
     private val flow = MutableStateFlow(stored())
     val state: StateFlow<ConnectionState> = flow
 
+    /** The run in course, also when the system started it, or what is left for the next one. */
+    private val moving = MutableStateFlow(SyncProgress())
+    val progress: StateFlow<SyncProgress> = moving
+
+    @Volatile private var tracker: SyncTracker? = null
+
     init {
         scope.launch { settings.family.collectLatest { familyChanged(it) } }
         // Only a connected phone watches its database for things to send.
@@ -101,7 +111,7 @@ class ConnectionManager(
     private fun stored(syncing: Boolean = false, pending: Int = 0) = ConnectionState(
         kind = store.kind, server = store.server, account = store.account, syncing = syncing,
         online = network.online(), lastSync = store.lastSync, problem = store.problem, pending = pending,
-        used = store.used, quota = store.quota, needsUpdate = store.needsUpdate, wifiOnly = store.wifiOnly,
+        used = store.used, quota = store.quota, needsUpdate = store.needsUpdate, wifiOnly = store.wifiOnly, metered = !network.unmetered(),
     )
 
     private fun publish(syncing: Boolean = flow.value.syncing) {
@@ -110,7 +120,11 @@ class ConnectionManager(
 
     /** Reads again what may have changed outside: the network and what is waiting. */
     suspend fun refresh() {
-        val pending = if (store.kind == Kind.LOCAL) 0 else engine(Unreachable).pending()
+        val local = engine(Unreachable)
+        val pending = if (store.kind == Kind.LOCAL) 0 else local.pending()
+        val items = if (store.kind == Kind.LOCAL) emptyList() else local.remaining()
+        // What was added during a run joins its totals.
+        tracker?.include(items) ?: run { moving.value = SyncTracker.waiting(items) }
         flow.update { stored(it.syncing, pending) }
     }
 
@@ -137,8 +151,8 @@ class ConnectionManager(
         Kind.SERVER -> "server:${store.server}:${store.familyId}"
     }
 
-    private fun engine(transport: SyncTransport) =
-        SyncEngine(repository, transport, images::file, images::originalFile, destination())
+    private fun engine(transport: SyncTransport, counter: SyncTracker = SyncTracker()) =
+        SyncEngine(repository, transport, images::file, images::originalFile, destination(), counter)
 
     private fun originalsAllowed() = !store.wifiOnly || network.unmetered()
 
@@ -172,7 +186,9 @@ class ConnectionManager(
         try {
             run {
                 val transport = transport() ?: return@run
-                val report = engine(transport).sync(originalsAllowed())
+                val counter = SyncTracker({ moving.value = it })
+                tracker = counter
+                val report = engine(transport, counter).sync(originalsAllowed())
                 store.lastSync = now()
                 store.problem = report.problem
                 store.needsUpdate = report.needsUpdate
@@ -182,11 +198,14 @@ class ConnectionManager(
                 }
             }
         } catch (e: CancellationException) {
+            tracker = null
+            moving.update { it.copy(running = false) }
             flow.update { it.copy(syncing = false) }
             throw e
         } catch (e: Exception) {
             store.problem = problemOf(e)
         }
+        tracker = null
         refresh()
         flow.update { it.copy(syncing = false) }
         if (store.wifiOnly && !network.unmetered() && flow.value.pending > 0) scheduler.originalsWaiting()

@@ -1,5 +1,6 @@
 package com.cortins.carlostravels.ui.trip
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,6 +41,7 @@ import com.cortins.carlostravels.R
 import com.cortins.carlostravels.ui.components.AppIcons
 import com.cortins.carlostravels.ui.motion.pressable
 import com.cortins.carlostravels.ui.theme.DarkBackdrop
+import com.cortins.carlostravels.ui.connection.LocalSyncNotice
 import com.cortins.carlostravels.ui.theme.Theme
 import com.cortins.carlostravels.ui.theme.Type
 
@@ -69,6 +71,8 @@ fun TripScaffold(tab: Tab, onTab: (Tab) -> Unit, content: @Composable () -> Unit
             Modifier.weight(1f).fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
         ) { content() }
+        // Opens and closes gently: the content gives up the room, nothing is covered.
+        Column(Modifier.fillMaxWidth().animateContentSize()) { LocalSyncNotice.current() }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Theme.colors.line))
         BottomBar(tab, onTab)
     }

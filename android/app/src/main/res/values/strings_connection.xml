@@ -149,6 +149,49 @@
     <string name="original_fetch">Traer el original</string>
     <string name="original_fetch_failed">Todavía no está subido, o no hay conexión. Vuelve a probar luego.</string>
 
+    <!-- Progress -->
+    <string name="sync_title">Sincronización</string>
+    <string name="sync_open">Ver la sincronización</string>
+    <string name="sync_keep_wifi">No apagues el wifi todavía: faltan %1$s.</string>
+    <string name="sync_keep">No desconectes todavía: faltan %1$s.</string>
+    <string name="sync_done">Ya puedes desconectar. Todo está subido.</string>
+    <string name="sync_later">Puedes desconectar: lo que falta seguirá cuando vuelva la red.</string>
+    <string name="sync_later_originals">Quedan %1$s.</string>
+    <string name="sync_wifi">Esperando wifi para %1$s.</string>
+    <string name="sync_checking">Mirando si hay novedades…</string>
+    <string name="sync_never">Todavía no se ha sincronizado.</string>
+    <string name="sync_safe">Si desconectas a medias no se estropea nada: seguirá donde iba.</string>
+    <string name="sync_sized">%1$s (%2$s)</string>
+    <plurals name="sync_photos">
+        <item quantity="one">%d foto</item>
+        <item quantity="other">%d fotos</item>
+    </plurals>
+    <plurals name="sync_originals">
+        <item quantity="one">%d original</item>
+        <item quantity="other">%d originales</item>
+    </plurals>
+    <plurals name="sync_changes">
+        <item quantity="one">%d cambio</item>
+        <item quantity="other">%d cambios</item>
+    </plurals>
+    <string name="sync_up">Subiendo</string>
+    <string name="sync_down">Bajando</string>
+    <string name="sync_count">%1$d de %2$d</string>
+    <string name="sync_row">%1$s: %2$s</string>
+    <string name="sync_load_changes">Cambios</string>
+    <string name="sync_load_photos">Fotos</string>
+    <string name="sync_load_originals">Originales</string>
+    <string name="sync_bytes">%1$s de %2$s</string>
+    <string name="sync_notice_up">Subiendo %1$d de %2$d</string>
+    <string name="sync_notice_down">Bajando %1$d de %2$d</string>
+    <string name="sync_notice_missing">Por bajar: %1$s</string>
+    <string name="sync_from">Este móvil</string>
+    <string name="sync_to">El cuaderno común</string>
+    <string name="sync_stamp">Todo subido</string>
+    <string name="sync_label_moving">En marcha</string>
+    <string name="sync_label_waiting">En espera</string>
+    <string name="sync_label_done">Terminado</string>
+
     <!-- What fails and what to do -->
     <string name="problem_no_internet">Sin conexión. Se enviará solo cuando vuelva.</string>
     <string name="problem_unreachable">No se llega al servicio. Comprueba que el servidor está encendido y la dirección y el puerto son correctos.</string>
