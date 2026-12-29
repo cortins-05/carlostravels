@@ -72,6 +72,14 @@ Instantes en milisegundos UTC. Fechas de calendario como `AAAA-MM-DD`. Los ident
 | `receipt` | `mediaId`, `authorId`, `createdAt`, `day` |
 | `receiptReading` | `receiptId`, `readerDeviceId`, `readAt`, `ok`, `merchant?`, `date?`, `amountMinor?`, `currency?`, `category?` |
 
+Aclaraciones:
+
+- `category`: `food`, `transport`, `lodging`, `activities`, `shopping`, `other`. Un valor desconocido se muestra como `other`.
+- `authorId`, `payerId` y `participantIds` son identificadores de `member`.
+- `width` y `height` son los de la versión reducida.
+- Primero se convierte el importe a moneda base y después se reparte.
+- Al hacer la foto de un ticket se crea siempre un `receipt`, también en móviles con IA.
+
 ## Fotos
 
 Cada foto tiene dos versiones:
