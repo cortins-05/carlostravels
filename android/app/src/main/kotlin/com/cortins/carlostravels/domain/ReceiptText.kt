@@ -15,6 +15,8 @@ data class ReceiptProposal(
     val amountMinor: Long? = null,
     val currency: String? = null,
     val category: String? = null,
+    /** Lines of the ticket, read in a second request; empty when there are none. */
+    val items: List<ReceiptItem> = emptyList(),
 ) {
     /** A reading is only useful, and only marked ok, when it found the total. */
     val ok: Boolean get() = amountMinor != null
@@ -139,4 +141,73 @@ object OcrReceiptParser {
         line.count(Char::isLetter) >= 3 && line.count(Char::isDigit) < 3 &&
             !header.containsMatchIn(line.uppercase()) && !totalKeyword.containsMatchIn(line.uppercase())
     }?.take(80)
+}
+
+/**
+ * Turns the model's answer about the lines of a ticket, one per text line as
+ * `name|quantity|amount|category`, into items, by the reading rules of docs/desglose.md. The app
+ * does the sums and never invents a line to make them match.
+ */
+object ModelLinesParser {
+    const val MAX_LINES = 40
+    private const val MAX_ANSWER = 20_000
+
+    private val bullet = Regex("""^\s*([-*•]|\d{1,3}[.)])\s+""")
+    private val notLines = listOf("total", "subtotal", "iva", "base imponible", "efectivo", "tarjeta", "cambio")
+    private val marks = Regex("""\p{Mn}+""")
+    private val number = Regex("""[0-9.,]+""")
+    private val quantityPattern = Regex("""\d{1,6}([.,]\d{1,3})?""")
+
+    /**
+     * [ticketText] is the text recognised in the photo: an amount that is not written there is left
+     * at zero, to be checked. [truncated] when the model ran out of room: its last line is then
+     * only half written.
+     */
+    fun parse(
+        answer: String,
+        currency: String,
+        ticketText: String,
+        truncated: Boolean = false,
+        newId: () -> String,
+    ): List<ReceiptItem> {
+        var rows = answer.take(MAX_ANSWER).lines().filter { '|' in it }
+        if (truncated || answer.length > MAX_ANSWER) rows = rows.dropLast(1)
+        val written = amounts(ticketText, currency)
+        return rows.take(MAX_LINES).mapNotNull { line(it, currency, written, newId) }
+    }
+
+    /** Every number of the text that can be read as an amount of the currency. */
+    fun amounts(text: String, currency: String): Set<Long> =
+        number.findAll(text).mapNotNullTo(mutableSetOf()) { Money.parse(it.value.trim('.', ','), currency) }
+
+    private fun line(row: String, currency: String, written: Set<Long>, newId: () -> String): ReceiptItem? {
+        val fields = row.replace(bullet, "").trim().removePrefix("|").removeSuffix("|")
+            .split('|').map { it.trim().trim('*', '`').trim() }
+        if (fields.size !in 2..4) return null
+        val name = fields[0].take(80).trim()
+        // "name" is the header of a table, and a row of dashes is its rule.
+        if (name.none { it.isLetterOrDigit() } || name.equals("name", ignoreCase = true)) return null
+        val folded = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFD)
+            .replace(marks, "").lowercase()
+        if (notLines.any { folded == it || folded.startsWith("$it ") }) return null
+        val last = fields.last().lowercase()
+        val hasCategory = fields.size == 4 || (fields.size == 3 && (last in Category.all || last == "null"))
+        val amountIndex = if (hasCategory) fields.size - 2 else fields.size - 1
+        val quantity = fields.getOrNull(amountIndex - 1)?.takeIf { amountIndex > 1 }
+            ?.removeSuffix("x")?.trim()?.takeIf(quantityPattern::matches)?.replace(',', '.')?.take(12)
+        return ReceiptItem(
+            id = newId(),
+            name = name,
+            quantity = quantity,
+            amountMinor = amount(fields[amountIndex], currency, written),
+            category = last.takeIf { hasCategory && it in Category.all },
+        )
+    }
+
+    /** Zero when it cannot be understood or is not printed on the ticket. */
+    private fun amount(text: String, currency: String, written: Set<Long>): Long {
+        val bare = text.replace(currency, "", ignoreCase = true).filterNot { it in "€$£¥ \u00a0+" }
+        val value = Money.parse(bare.trim('-'), currency)?.takeIf { it in written } ?: return 0
+        return if (bare.startsWith('-') || bare.endsWith('-')) -value else value
+    }
 }

@@ -141,6 +141,59 @@ class SharedVectorsTest {
     }
 
     @Test
+    fun `breakdown codec`() {
+        load("desglose.json").list("codec").forEach { case ->
+            val name = case.text("name")
+            val expected = (case.jsonObject.getValue("items") as? JsonArray)?.map {
+                EventCodec.json.decodeFromJsonElement(ReceiptItem.serializer(), it)
+            }.orEmpty()
+            val data = case.obj("data")
+            // The expense or reading is read whatever happens to its lines.
+            val actual = when (case.text("entity")) {
+                EntityType.EXPENSE -> EventCodec.decodeData(Expense.serializer(), data)!!.items
+                else -> EventCodec.decodeData(ReceiptReading.serializer(), data)!!.items
+            }
+            assertEquals(name, expected, actual.orEmpty())
+        }
+    }
+
+    @Test
+    fun breakdown() {
+        load("desglose.json").list("cases").forEach { case ->
+            val name = case.text("name")
+            val base = case.text("baseCurrency")!!
+            val expenses = case.list("expenses").map { EventCodec.json.decodeFromJsonElement(Expense.serializer(), it) }
+            val totals = Ledger.totals(expenses, base, case.strings("memberIds"))
+            val expected = case.obj("expected")
+            fun Map<String, Long>.withoutZeros() = filterValues { it != 0L }
+
+            val unitemized = expected.list("unitemized").map { if (it == JsonNull) null else it.jsonPrimitive.long }
+            assertEquals(name, unitemized, expenses.map { Breakdown.unitemized(it) })
+            expected.list("shares").zip(expenses).forEach { (want, expense) ->
+                val amount = Ledger.baseAmount(expense, base)!!
+                if (want == JsonNull) return@forEach
+                assertEquals(
+                    name, want.jsonObject.mapValues { it.value.jsonPrimitive.long },
+                    Ledger.shares(expense, amount),
+                )
+            }
+            assertEquals(name, expected.number("totalMinor"), totals.totalMinor)
+            assertEquals(name, expected.amounts("paid").withoutZeros(), totals.paidByMember.withoutZeros())
+            assertEquals(name, expected.amounts("consumed").withoutZeros(), totals.consumedByMember.withoutZeros())
+            assertEquals(name, expected.amounts("balances").withoutZeros(), totals.balances.withoutZeros())
+            assertEquals(name, expected.amounts("byCategory").withoutZeros(), totals.byCategory.withoutZeros())
+            assertEquals(
+                name,
+                expected.list("transfers").map {
+                    Transfer(it.text("fromId")!!, it.text("toId")!!, it.number("amountMinor")!!)
+                },
+                totals.transfers,
+            )
+            assertEquals(name, expected.number("perPersonMinor"), totals.perPersonMinor)
+        }
+    }
+
+    @Test
     fun receipts() {
         fun <T> JsonElement.records(key: String, serializer: kotlinx.serialization.KSerializer<T>) = list(key).map {
             Record(

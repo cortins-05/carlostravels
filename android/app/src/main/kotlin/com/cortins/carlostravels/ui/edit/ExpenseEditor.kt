@@ -65,6 +65,7 @@ fun expenseFrom(blank: Expense, proposal: ReceiptProposal, baseCurrency: String)
     rateToBase = if ((proposal.currency ?: baseCurrency) == baseCurrency) "1" else "",
     category = proposal.category ?: blank.category,
     day = proposal.date ?: blank.day,
+    items = proposal.items.ifEmpty { null },
 )
 
 /**
@@ -86,6 +87,9 @@ fun ExpenseEditor(
     onDelete: (() -> Unit)?,
     onDiscardReceipt: (() -> Unit)?,
     onClose: () -> Unit,
+    /** Lines read from the ticket: applied once, and never over what the person did. */
+    incomingLines: IncomingLines? = null,
+    lookingForLines: Boolean = false,
 ) {
     val base = state.trip.value.baseCurrency
     var concept by rememberSaveable { mutableStateOf(initial.title) }
@@ -107,6 +111,18 @@ fun ExpenseEditor(
         if (",$field," !in touched) touched += "$field,"
     }
     fun untouched(field: String) = ",$field," !in touched
+    var lines by rememberSaveable(stateSaver = LinesSaver) {
+        mutableStateOf(initial.items.orEmpty().map { LineDraft.of(it, initial.currency) })
+    }
+    var linesShown by rememberSaveable { mutableStateOf(false) }
+    var linesApplied by rememberSaveable { mutableStateOf(lines.isNotEmpty()) }
+    // The currency whose decimals the lines are written with: the last valid one.
+    var linesCurrency by rememberSaveable { mutableStateOf(initial.currency) }
+    fun rewriteLines(code: String) {
+        if (!Money.isCurrency(code)) return
+        lines = lines.map { it.inCurrency(linesCurrency, code) }
+        linesCurrency = code
+    }
     val close = discardGuard(touched != ",", onClose)
     BackHandler(onBack = close)
 
@@ -116,6 +132,7 @@ fun ExpenseEditor(
         if (code == currency) return
         currency = code
         rate = if (code == base) "1" else ""
+        rewriteLines(code)
     }
 
     LaunchedEffect(hint) {
@@ -130,12 +147,23 @@ fun ExpenseEditor(
                 if (it != currency) {
                     currency = it
                     rate = if (it == base) "1" else ""
+                    rewriteLines(it)
                 }
             }
             amount = Money.toInput(hint.amountMinor, currency)
         }
         if (untouched("day")) hint.date?.let { day = it }
         if (untouched("category")) hint.category?.let { category = it }
+    }
+
+    LaunchedEffect(incomingLines) {
+        if (incomingLines == null || linesApplied) return@LaunchedEffect
+        linesApplied = true
+        if (untouched("lines") && lines.isEmpty()) {
+            lines = incomingLines.items.map {
+                LineDraft.of(it, incomingLines.currency).inCurrency(incomingLines.currency, linesCurrency)
+            }
+        }
     }
 
     val selected = participants.split(',').filter { it.isNotEmpty() }.toSet()
@@ -146,7 +174,10 @@ fun ExpenseEditor(
     } else {
         null
     }
-    val valid = concept.isNotBlank() && converted != null && selected.isNotEmpty() && payer.isNotEmpty()
+    // A line left completely empty is not a line; one with a name needs its amount.
+    val written = lines.filterNot { it.isEmpty }
+    val linesValid = written.all { it.amountMinor(currency) != null }
+    val valid = concept.isNotBlank() && converted != null && selected.isNotEmpty() && payer.isNotEmpty() && linesValid
 
     fun save() {
         onSave(
@@ -159,6 +190,7 @@ fun ExpenseEditor(
                 category = category,
                 day = day,
                 participantIds = selected.sorted(),
+                items = written.mapNotNull { it.toItem(currency, selected) }.ifEmpty { null },
             ),
         )
     }
@@ -216,6 +248,17 @@ fun ExpenseEditor(
             )
             if (converted != null) Text(stringResource(R.string.converted, Money.format(converted, base)), style = Type.bold)
         }
+        LinesSection(
+            state = state,
+            lines = lines,
+            onChange = { touch("lines"); lines = it },
+            shown = linesShown,
+            onShow = { linesShown = it },
+            currency = currency,
+            totalMinor = amountMinor,
+            participants = selected,
+            looking = lookingForLines,
+        )
         Chips(
             stringResource(R.string.category), Category.all,
             selected = { it == category },
@@ -241,6 +284,9 @@ fun ExpenseEditor(
             Text(stringResource(R.string.participants_required), style = Type.small, color = Palette.Berry)
         }
         DateField(stringResource(R.string.day), day, { touch("day"); day = it }, Modifier.field(2))
+        if (!linesValid) {
+            Text(stringResource(R.string.lines_incomplete), style = Type.small, color = Palette.Berry)
+        }
         PrimaryButton(
             stringResource(R.string.save),
             onClick = { if (alreadyConfirmed) warning = true else save() },

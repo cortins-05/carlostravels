@@ -29,7 +29,9 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.withResumed
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -113,6 +115,7 @@ private fun Navigation(container: AppContainer, offerFamily: Boolean, onFamilyOf
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var receiptToOpen by rememberSaveable { mutableStateOf<String?>(null) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
 
     LaunchedEffect(container) {
         container.events.receiveAsFlow().collect { event ->
@@ -125,7 +128,9 @@ private fun Navigation(container: AppContainer, offerFamily: Boolean, onFamilyOf
                         resources.getQuantityString(R.plurals.import_failed, event.count, event.count),
                     )
                 }
-                is UiEvent.Share -> share(context, event.file)
+                // The keepsake may be ready after the person has left the app, and the system does
+                // not let an app out of sight open anything: the sheet waits for their return.
+                is UiEvent.Share -> scope.launch { lifecycle.withResumed { share(context, event.file) } }
                 is UiEvent.OpenReceipt -> receiptToOpen = event.receiptId
             }
         }
